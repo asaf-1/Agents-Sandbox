@@ -5,8 +5,10 @@
 # line in this file and nothing else.
 #
 # Only non-secret values belong here: a ConfigMap is stored in plain text and
-# anyone who can read the namespace can read it. Nothing in this app is
-# sensitive today, which is why there is no Secret next to it.
+# anyone who can read the namespace can read it. The one secret, the one the
+# bank and the Insights service share, is a Secret that Terraform or the deploy
+# script makes in the cluster (sandbox-insights-secret); it is never written in
+# this folder.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -46,3 +48,7 @@ data:
   # Requests one personal API key may make in a minute (the Developer page).
   # The server's default, written out for the same reason.
   BANK_KEY_RATE_LIMIT: "60"
+
+  # Where the bank asks for a customer's Insights: the Insights service's
+  # Service (35-insights-service.yaml), by its name inside the cluster.
+  INSIGHTS_URL: "http://sandbox-insights:4175"

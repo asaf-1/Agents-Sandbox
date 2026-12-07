@@ -46,6 +46,8 @@ const { BusyError, signupLimit } = require("./limits");
 const security = require("../security-headers");
 // The bank's ready check (GET /api/bank/health/ready).
 const health = require("./health");
+// Insights: the customer's own rows, counted by the Insights service.
+const insights = require("./insights");
 
 // The /api/bank/* API. Every answer is JSON with Cache-Control: no-store and
 // the same security headers as the rest of the site, and every error has a
@@ -181,8 +183,13 @@ function checkFullName(value, errors) {
   return fullName;
 }
 
-function checkEmail(value, errors) {
-  const email = text(value).toLowerCase();
+// The email in lower case, which is how log-in looks it up.
+//
+// INTENTIONAL DEFECT (bankSignupEmailCase, REPORT): with keepCase (the flag
+// armed on sign-up, its only caller) the email is stored as typed, so log-in,
+// which lowers it, never finds the account.
+function checkEmail(value, errors, { keepCase = false } = {}) {
+  const email = keepCase ? text(value) : text(value).toLowerCase();
   if (!EMAIL_PATTERN.test(email) || email.length > 254) {
     errors.email = "Enter a valid email address.";
   }
@@ -446,12 +453,14 @@ function createRoutes(
   }
 
   // Sign-up: check the fields, create the user with their starter accounts,
-  // and sign them in.
-  async function register(request, response) {
+  // and sign them in. The flags carry the caller's planted faults.
+  async function register(request, response, flags = {}) {
     const body = await readJson(request);
     const errors = {};
     const fullName = checkFullName(body.fullName, errors);
-    const email = checkEmail(body.email, errors);
+    const email = checkEmail(body.email, errors, {
+      keepCase: Boolean(flags.bankSignupEmailCase),
+    });
     const password = checkNewPassword(body.password, errors);
     if (body.acceptTerms !== true) {
       errors.acceptTerms = "Accept the terms to create an account.";
@@ -969,6 +978,34 @@ function createRoutes(
     );
   }
 
+  // Insights: this month's spending against last month's, for all of the
+  // customer's accounts (?account=all, the default) or one of them by id. The
+  // bank answers even when the service can't: { available: false, reason }.
+  // The flags carry the caller's planted faults (bank/insights.js).
+  async function showInsights(response, user, requestUrl, flags) {
+    requireUser(user);
+    const account = String(requestUrl.searchParams.get("account") || "all");
+    if (account.length > 64) {
+      throw invalid({ account: "Use all, or one of your account ids." });
+    }
+    try {
+      sendJson(
+        response,
+        200,
+        await insights.insightsFor(db, user, account, { flags }),
+      );
+    } catch (error) {
+      if (error instanceof insights.AccountNotFoundError) {
+        throw new HttpError(
+          404,
+          "ACCOUNT_NOT_FOUND",
+          "There's no such account.",
+        );
+      }
+      throw error;
+    }
+  }
+
   // A statement as a CSV download: the last 30 days unless dates are given,
   // oldest first, with a total line.
   async function statement(response, user, accountId, requestUrl, flags) {
@@ -1208,7 +1245,8 @@ function createRoutes(
   }
 
   // The customer freezes or unfreezes their card, or changes its daily limit.
-  async function updateCardRoute(request, response, user, id) {
+  // The flags carry the caller's planted faults.
+  async function updateCardRoute(request, response, user, id, flags = {}) {
     requireUser(user);
     requireEditable(user);
     const body = await readJson(request);
@@ -1240,10 +1278,15 @@ function createRoutes(
       throw invalid({ status: "Change the status or the limit." });
     }
     // Only the bank undoes a bank freeze.
+    //
+    // INTENTIONAL DEFECT (bankCardUnfreezeOwn, REPORT): with the flag armed the
+    // check is skipped, so the customer unfreezes a card the bank froze. The
+    // same check in bank/graphql.js (updateCard) is skipped too.
     if (
       changes.status === "active" &&
       card.status === "frozen" &&
-      card.frozenBy === "admin"
+      card.frozenBy === "admin" &&
+      !flags.bankCardUnfreezeOwn
     ) {
       throw new HttpError(
         403,
@@ -1602,8 +1645,9 @@ function createRoutes(
     sendJson(response, 200, { loans: list, total: list.length });
   }
 
-  // Admin: approve or reject a loan; a rejection needs a reason.
-  async function decideLoan(request, response, user, loanId) {
+  // Admin: approve or reject a loan; a rejection needs a reason. The flags
+  // carry the caller's planted faults.
+  async function decideLoan(request, response, user, loanId, flags = {}) {
     requireRole(user, ["admin"]);
     const body = await readJson(request);
     const errors = {};
@@ -1645,6 +1689,7 @@ function createRoutes(
           deciderId: user.id,
           decision: body.decision,
           note,
+          rejectPaysBug: Boolean(flags.bankLoanRejectPays),
         }),
       });
     } catch (error) {
@@ -2391,27 +2436,28 @@ function createRoutes(
     return value;
   }
 
-  // Every product, and the signed-in customer's loyalty tier.
-  async function shopProductsRoute(response, user) {
+  // Every product, and the signed-in customer's loyalty tier. tierOptions
+  // carries the tier's planted fault (bank/shop.js, spentCents).
+  async function shopProductsRoute(response, user, tierOptions = {}) {
     const products = await shop.listProducts(db);
     sendJson(response, 200, {
       products,
       total: products.length,
-      loyalty: user ? await shop.loyalty(db, user.id) : null,
+      loyalty: user ? await shop.loyalty(db, user.id, tierOptions) : null,
     });
   }
 
   // One product, with what the signed-in customer would pay for one and how
   // many are already in their cart.
-  async function shopProductRoute(response, user, id) {
+  async function shopProductRoute(response, user, id, tierOptions = {}) {
     const product = await shop.findProduct(db, id);
     if (!product) {
       throw new HttpError(404, "PRODUCT_NOT_FOUND", "There's no such product.");
     }
     let yours = null;
     if (user) {
-      const tier = await shop.loyalty(db, user.id);
-      const cart = await shop.getCart(db, user.id);
+      const tier = await shop.loyalty(db, user.id, tierOptions);
+      const cart = await shop.getCart(db, user.id, tierOptions);
       const line = cart.lines.find((item) => item.productId === product.id);
       yours = {
         loyalty: tier,
@@ -2449,6 +2495,7 @@ function createRoutes(
       201,
       await shop.addToCart(db, user.id, text(body.productId), quantity, {
         backorderBug: Boolean(flags.bankShopBackorderBuyable),
+        countRefunds: Boolean(flags.bankLoyaltyCountsRefunds),
       }),
     );
   }
@@ -2475,6 +2522,7 @@ function createRoutes(
       200,
       await shop.setCartQuantity(db, user.id, productId, quantity, {
         backorderBug: Boolean(flags.bankShopBackorderBuyable),
+        countRefunds: Boolean(flags.bankLoyaltyCountsRefunds),
       }),
     );
   }
@@ -2517,6 +2565,7 @@ function createRoutes(
           oversellBug: Boolean(flags.bankShopOversell),
           clientPriceBug: Boolean(flags.bankShopClientPrice),
           backorderBug: Boolean(flags.bankShopBackorderBuyable),
+          countRefunds: Boolean(flags.bankLoyaltyCountsRefunds),
         }),
         account: money.toMoneyAccount(
           await money.findOwnAccount(tx, user.id, account.id),
@@ -3308,7 +3357,7 @@ function createRoutes(
       return sendJson(response, 200, info);
     }
     if (path === "/api/bank/register" && method === "POST") {
-      return register(request, response);
+      return register(request, response, getFlags(request, requestUrl) || {});
     }
     if (path === "/api/bank/login" && method === "POST") {
       return login(request, response);
@@ -3427,6 +3476,10 @@ function createRoutes(
     }
     if (path === "/api/bank/accounts" && method === "POST") {
       return openMoneyAccount(request, response, user);
+    }
+    // Statistics about the customer's own money (bank/insights.js).
+    if (path === "/api/bank/insights" && method === "GET") {
+      return showInsights(response, user, requestUrl, flags);
     }
     if (path === "/api/bank/activity" && method === "GET") {
       requireUser(user);
@@ -3601,7 +3654,7 @@ function createRoutes(
     if (cardMatch) {
       const cardId = decodeURIComponent(cardMatch[1]);
       if (!cardMatch[2] && method === "PATCH") {
-        return updateCardRoute(request, response, user, cardId);
+        return updateCardRoute(request, response, user, cardId, flags);
       }
       if (cardMatch[2] === "details" && method === "GET") {
         return cardDetailsRoute(response, user, cardId);
@@ -3694,8 +3747,12 @@ function createRoutes(
       );
     }
     // The gear shop: products, the cart, checkout and the customer's orders.
+    // The loyalty tier's planted fault, for every reader of the tier below.
+    const tierOptions = {
+      countRefunds: Boolean(flags.bankLoyaltyCountsRefunds),
+    };
     if (path === "/api/bank/shop/products" && method === "GET") {
-      return shopProductsRoute(response, user);
+      return shopProductsRoute(response, user, tierOptions);
     }
     const shopProductMatch = path.match(
       /^\/api\/bank\/shop\/products\/([^/]+)$/,
@@ -3705,11 +3762,16 @@ function createRoutes(
         response,
         user,
         decodeURIComponent(shopProductMatch[1]),
+        tierOptions,
       );
     }
     if (path === "/api/bank/shop/cart" && method === "GET") {
       requireUser(user);
-      return sendJson(response, 200, await shop.getCart(db, user.id));
+      return sendJson(
+        response,
+        200,
+        await shop.getCart(db, user.id, tierOptions),
+      );
     }
     if (path === "/api/bank/shop/cart" && method === "POST") {
       return addToCartRoute(request, response, user, flags);
@@ -3735,6 +3797,7 @@ function createRoutes(
           user.id,
           decodeURIComponent(cartMatch[1]),
           0,
+          tierOptions,
         ),
       );
     }
@@ -3819,6 +3882,7 @@ function createRoutes(
         response,
         user,
         decodeURIComponent(decideMatch[1]),
+        flags,
       );
     }
     // One account: its details, deposits, history and statement.

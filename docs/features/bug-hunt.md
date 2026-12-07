@@ -81,7 +81,7 @@ Each finding finds one planted bug at most, and the report says on the line
 under each finding why it matched: the place and the words in common. One
 GraphQL finding can no longer count as every GraphQL bug.
 
-**The walk today: found 0 of 44, 0 new.** No page crashes, gives a server error or has a
+**The walk's last run (with 44 planted bugs): found 0, 0 new.** No page crashes, gives a server error or has a
 dead link, even with every planted bug switched on. That is the honest limit of
 a walk with no AI: the planted bugs are quiet. The server answers 200 OK and
 the page loads, but the answer is wrong (someone else's payee deleted, money
@@ -113,14 +113,14 @@ isn't in `honesty.json`, or high confidence without being seen again).
 - **Capped:** at most 25 page visits and 60 requests sent by hand (10 and 25
   with `quick`). It runs on your Claude Code plan, not an API key, so every page
   uses some of that plan; the cap keeps a run short. One run sees part of the
-  bank's 40 pages, like one tester's session; `/bug-hunt shop` or
+  bank's 41 pages, like one tester's session; `/bug-hunt shop` or
   `/bug-hunt markets` spends it on one area.
 - **Its browser:** the Chrome DevTools tools, in a page of its own. Never the
   Playwright test tools' set-up, which writes a file into the repository.
-- **It never reaches 44:** one planted bug needs a back-office Editor to
-  delete a user (`/app/users`), which the hunt never presses, and up to six
-  need staff to refund or change an order first, while its staff only look.
-  About 37 are within reach.
+- **It never reaches all 54:** one planted bug needs a back-office Editor to
+  delete a user (`/app/users`), which the hunt never presses, and up to ten
+  need staff to act first (refund or change an order, decide a loan, freeze a
+  card), while its staff only look. About 43 are within reach.
 
 **Its first run: found 17 of 44, 3 maybe, and 2 real bugs** that were not
 planted (both still there with practice mode off): with euros and German

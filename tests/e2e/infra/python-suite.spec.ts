@@ -12,7 +12,9 @@ import {
 // The guard on the Python suite (md/plans/ui-only-tests-plan.md, B7): its
 // packages pinned with hashes, its workflow run only by hand and only reading,
 // tests/ holding only test files, and its virtual environment kept out of git
-// and the Docker image. Offline: it reads files as text.
+// and the Docker image. Since md/plans/insights-service-plan.md (8.1), also
+// the bank SDK's one package and the workflow's choice of suite. Offline: it
+// reads files as text.
 
 // The repository root, three folders up from this file.
 const ROOT = path.resolve(__dirname, "..", "..", "..");
@@ -193,6 +195,90 @@ test.describe("The Python suite (guard)", () => {
         "the daily run calls python-tests.yml as it is",
       ).toContain("uses: ./.github/workflows/python-tests.yml");
     });
+  });
+
+  // The bank's Python SDK (framework/python/bank_sdk,
+  // md/plans/insights-service-plan.md, 6.2) brings in one package, httpx, and
+  // everything httpx needs is pinned too, or pip's --require-hashes refuses
+  // the install.
+  test("the SDK imports only httpx and Python's own modules, and httpx and all it needs are pinned", () => {
+    expected(
+      "every import in framework/python/bank_sdk is the package itself, httpx, or a module of Python's own; httpx, httpcore, h11, anyio, certifi, idna and typing-extensions are in the requirements",
+    );
+    // The modules of Python's own that the SDK may use. A new one is added
+    // here on purpose, so a new package can't pass as one.
+    const STANDARD = new Set([
+      "json",
+      "typing",
+      "urllib",
+      "dataclasses",
+      "datetime",
+      "decimal",
+      "enum",
+      "uuid",
+    ]);
+    const imported = filesUnder("framework/python/bank_sdk")
+      .filter((file) => file.endsWith(".py"))
+      .flatMap((file) =>
+        [
+          ...read(file).matchAll(
+            /^\s*(?:from\s+([A-Za-z_][\w.]*)\s+import|import\s+([A-Za-z_][\w.]*))/gm,
+          ),
+        ].map((match) => (match[1] ?? match[2]).split(".")[0]),
+      );
+    const packages = [...new Set(imported)].filter(
+      (name) => !STANDARD.has(name) && name !== "bank_sdk",
+    );
+    fact("imported", [...new Set(imported)].sort());
+    expect(packages, "httpx is the SDK's only package").toEqual(["httpx"]);
+
+    const pinned = codeLines(
+      read("config/python-requirements.txt").replace(/\\\r?\n\s*/g, " "),
+    ).map((entry) => entry.split("==")[0]);
+    for (const name of [
+      "httpx",
+      "httpcore",
+      "h11",
+      "anyio",
+      "certifi",
+      "idna",
+      "typing-extensions",
+    ]) {
+      expect(pinned, `${name} is pinned`).toContain(name);
+    }
+  });
+
+  // A run by hand picks the tests (6.4); the daily run always runs them all.
+  test("a run by hand can pick all, api or e2e, and the daily run always runs all", () => {
+    expected(
+      "workflow_dispatch input suite: a choice of all, api and e2e, default all; the step reads it through SUITE in its environment, with all when none is given; anything else stops the run; the daily run passes no suite",
+    );
+    const workflow = read(WORKFLOW);
+    const input = workflow.match(/^ {6}suite:\n((?: {8}.+\n)+)/m)?.[1] ?? "";
+    fact("suite input", codeLines(input));
+    expect(input, "a choice").toMatch(/^ {8}type: choice$/m);
+    expect(
+      [...input.matchAll(/^ {10}- (\S+)$/gm)].map((match) => match[1]),
+      "of all, api and e2e",
+    ).toEqual(["all", "api", "e2e"]);
+    expect(input, "all by default").toMatch(/^ {8}default: all$/m);
+
+    // The step alone: from its name to the next step's.
+    const start = workflow.indexOf("- name: Run the Python suite");
+    const end = workflow.indexOf("- name:", start + 1);
+    const step = workflow.slice(start, end === -1 ? undefined : end);
+    expect(step, "the input arrives through the environment").toContain(
+      "SUITE: ${{ inputs.suite || 'all' }}",
+    );
+    const script = step.slice(step.indexOf("run: |"));
+    expect(script, "nothing pasted into the script").not.toMatch(/\$\{\{/);
+    expect(script, "anything else stops the run").toMatch(
+      /\*\) echo "::error::[^\n]*; exit 1 ;;/,
+    );
+    expect(
+      read(".github/workflows/daily-regression.yml"),
+      "the daily run passes no suite",
+    ).not.toMatch(/^\s+suite:/m);
   });
 
   // tests/ holds only tests: in Python, only test_*.py files.

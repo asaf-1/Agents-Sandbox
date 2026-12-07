@@ -58,6 +58,8 @@ export interface AppFlags {
   bankNegativeTransfer?: boolean;
   bankDoubleSubmit?: boolean;
   bankStaleBalance?: boolean;
+  // Insights (web/src/pages/InsightsPage.tsx).
+  insightsShareOfIncome?: boolean;
 }
 
 // The flags answer.

@@ -8,7 +8,7 @@
 
 ## Validation Rules
 
-- If changes touch `public/`, `server.js`, `framework/`, or `tests/`, run relevant Playwright coverage before finishing.
+- If changes touch `public/`, `server.js`, `bank/`, `services/`, `framework/`, or `tests/`, run relevant Playwright coverage before finishing.
 - Prefer the smallest relevant command first, then expand if needed.
 - Report the exact validation command you ran and whether it passed.
 - Before a push from a local clone, require the tracked pre-push gate to pass: full `npm run test:e2e`, plus the Docker build only when `pipeline.config.json -> preMerge.dockerEnabled` is `true`.

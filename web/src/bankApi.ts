@@ -434,6 +434,72 @@ export function recentActivity(
   return request(withRunKey("/api/bank/activity", runKey));
 }
 
+// --- Insights (md/plans/insights-service-plan.md, Part 3) ---------------------
+
+// The spending types, in the order the service sends them.
+export type InsightsTypeId = "bills" | "shop" | "cards" | "coins" | "transfers";
+
+// One type: this month, last month, and the change, in cents.
+export interface InsightsType {
+  type: InsightsTypeId;
+  label: string;
+  thisMonthCents: number;
+  lastMonthCents: number;
+  changeCents: number;
+}
+
+// Where money went: a payee's name, its type, and how much and how often.
+export interface InsightsPayee {
+  name: string;
+  type: InsightsTypeId;
+  spentCents: number;
+  payments: number;
+}
+
+// The statistics the Insights service worked out.
+export interface Insights {
+  month: string;
+  lastMonth: string;
+  types: InsightsType[];
+  spentCents: number;
+  lastMonthSpentCents: number;
+  moneyInCents: number;
+  moneyOutCents: number;
+  refundsCents: number;
+  topPayees: InsightsPayee[];
+  ownTransfersLeftOut: number;
+  countedRows: number;
+  skippedRows: number;
+}
+
+// Why Insights can't answer right now.
+export type InsightsReason =
+  | "NOT_SET_UP"
+  | "TIMED_OUT"
+  | "UNREACHABLE"
+  | "SERVICE_ERROR"
+  | "TOO_MUCH_HISTORY";
+
+// The bank's answer: the statistics, or the reason there are none. The
+// customer's own accounts come either way, for the account dropdown.
+export interface InsightsResponse {
+  available: boolean;
+  month: string;
+  account: string;
+  accounts: Pick<MoneyAccount, "id" | "name" | "number" | "kind">[];
+  insights?: Insights;
+  reason?: InsightsReason;
+  message?: string;
+}
+
+// This month's Insights for all accounts ("all") or one by id.
+export function getInsights(
+  account: string,
+  runKey: string,
+): Promise<InsightsResponse> {
+  return request(withRunKey("/api/bank/insights", runKey, { account }));
+}
+
 // Send money to an account number. The Idempotency-Key makes a second send of
 // the same transfer a replay, not a second payment.
 export function makeTransfer(

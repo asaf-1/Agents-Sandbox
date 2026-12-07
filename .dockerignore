@@ -32,3 +32,9 @@ obsidian-vault
 # that npm run k8s:tf:up tags the image with, forcing a rollout for nothing.
 terraform
 terraform-github
+
+# The services the bank calls, each built into an image of its own from its
+# own folder (services/insights/Dockerfile). The bank never runs their code, and
+# a change to one would otherwise give the bank's image a new ID and a rollout
+# for nothing.
+services

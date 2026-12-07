@@ -30,7 +30,8 @@ Pipeline: `senior leader → pod plan → planner/generator or diagnostician →
 - A Vite + React + TypeScript SPA at `/app` (Sandbox Bank, with the back office's Orders, Users, Products + detail, and Sign-in status) using React Router, TanStack Query, React Hook Form + Zod, and Radix UI — built to `public/app` and served by the same Node server with a client-side routing fallback
 - An OpenAPI 3.1 spec (`bank/openapi.json`) served at `/api/openapi.json` with Swagger UI at `/api/docs`
 - The bank's API under `/api/bank` with its own health checks (`/api/bank/health/live` and `/ready`), plus the back office's routes for orders loading (stable, slow, flaky), products, users with RBAC-gated changes (Delete is Admin-only), the back-office sign-in (`/api/login`, `/api/logout`, `/api/session`), and a per-runKey drift flag store (`/api/test/flags`)
-- A Playwright suite of `734` tests (732 run + 2 opt-in skips), 37 of them UI-only (`@ui-only`: everything through the page, never the API), covering sanity, functional positive/negative, non-functional quality, API contracts, OpenAPI schema contracts, self-healing, diagnosis, orchestration, policy/planning, QA/staging repair flows, authentication/session and RBAC scenarios, the React `/app` surface and its injected defects, OpenAI narrative-enrichment fallback paths, and a real-agent proof with an opt-in live OpenAI smoke — plus `18` Vitest component/unit tests (Testing Library + MSW), k6 load tests in six stages (`tests/k6/`), and a Python suite of `12` tests (pytest and Playwright for Python, `tests/python/`; see `docs/features/ui-only-and-python-tests.md`)
+- A Playwright suite of `779` tests (777 run + 2 opt-in skips), 40 of them UI-only (`@ui-only`: everything through the page, never the API), covering sanity, functional positive/negative, non-functional quality, API contracts, OpenAPI schema contracts, self-healing, diagnosis, orchestration, policy/planning, QA/staging repair flows, authentication/session and RBAC scenarios, the React `/app` surface and its injected defects, OpenAI narrative-enrichment fallback paths, and a real-agent proof with an opt-in live OpenAI smoke — plus `18` Vitest component/unit tests (Testing Library + MSW), k6 load tests in six stages (`tests/k6/`), and a Python suite of `15` tests (pytest and Playwright for Python, `tests/python/`, its API tests through the bank's own Python SDK in `framework/python/bank_sdk/`; see `docs/features/ui-only-and-python-tests.md`)
+- The Insights service (`services/insights/`): the bank's first microservice, a Node program with no packages that works out a customer's spending statistics for `/app/insights`. The bank calls it with a shared secret and waits 2 seconds at most (`bank/insights.js`); it runs beside the bank on the PC (`npm run dev:all`), in Docker (profile `services`), in the kind cluster (`k8s/25-`, `35-`, `45-insights-*.yaml`) and on Render (`agents-sandbox-insights`); see `docs/features/insights.md`
 - Agent modules under `framework/agents/` grouped by `recovery/`, `diagnosis/`, `validation/`, `repair/`, `reporting/`, `llm/`, and `obsidian/`, with explicit scenario artifact output under `.artifacts/scenarios/`, patch-plan output under `.artifacts/patches/`, and local bug-report evidence under `.artifacts/bug-reports/`
 - Page-level self-healing through shared page objects, page profiles, page contracts, and fixture-backed UI actions under `framework/pom/`, `framework/agents/recovery/pageProfiles/`, `framework/agents/validation/contracts.ts`, and `framework/fixtures/baseTest.ts`
 - Multi-agent orchestration layer under `framework/orchestrator/` (`IncidentRouter`, `AgentRegistry`, `PolicyEngine`, `ExecutionPlanner`) with a local `framework/memory/IncidentMemoryStore`
@@ -120,7 +121,7 @@ Grouped by what you are trying to do. Every one of these is a script in
 | `npm test`             | Alias for the full Playwright suite                                                                                                                                          |
 | `npm run test:e2e`     | Full Playwright regression                                                                                                                                                   |
 | `npm run test:unit`    | Vitest component and unit tests                                                                                                                                              |
-| `npm run test:ui-only` | The 37 UI-only tests (`@ui-only`); `test:ui-only:headed` shows Chrome, one test at a time                                                                                    |
+| `npm run test:ui-only` | The 40 UI-only tests (`@ui-only`); `test:ui-only:headed` shows Chrome, one test at a time                                                                                    |
 | `npm run py:setup`     | Makes `.venv/` and installs the Python suite's pinned packages (exact versions and hashes)                                                                                   |
 | `npm run test:py`      | The Python suite (pytest and Playwright for Python) on its own fresh bank; `test:py:headed` shows Chrome                                                                     |
 | `npm run test:sanity`  | Fastest confidence check, one spec                                                                                                                                           |
@@ -131,13 +132,14 @@ Grouped by what you are trying to do. Every one of these is a script in
 
 ### Build and serve
 
-| Command           | What it does                            |
-| ----------------- | --------------------------------------- |
-| `npm run build`   | Build the React surface to `public/app` |
-| `npm start`       | Serve the app on `127.0.0.1:4173`       |
-| `npm run dev:web` | Vite dev server for the React surface   |
+| Command           | What it does                                           |
+| ----------------- | ------------------------------------------------------ |
+| `npm run build`   | Build the React surface to `public/app`                |
+| `npm start`       | Serve the app on `127.0.0.1:4173`                      |
+| `npm run dev:all` | The app, with its Insights service on `127.0.0.1:4175` |
+| `npm run dev:web` | Vite dev server for the React surface                  |
 
-A local test run frees port 4173 first: a node server left running there
+A local test run frees ports 4173 and 4175 (the Insights service) first: a node server left running there
 (with old code or other settings) is stopped and a fresh one is started, so a
 run never reuses it. CI, `--list`, the test workers and the cluster run are
 left alone (`framework/helpers/freeLocalPort.ts`). Every run also writes
@@ -322,6 +324,8 @@ npm run obsidian:closeout -- --title <title> --summary <summary>
 ## Important Paths
 
 - `server.js`: route mapping, the back office's API, and the test hooks
+- `services/insights/`: the Insights service (`server.js`, `insights.js`, its own `Dockerfile`); `bank/insights.js` is the bank's side of it, `scripts/dev-all.js` starts both on the PC, and `scripts/k8s-deploy.js` builds and deploys both images to the kind cluster
+- `framework/python/bank_sdk/`: the bank's Python SDK (`BankClient`, `BankApiError`), used by `tests/python/test_insights_api.py`
 - `web/src/pages/`: the bank's pages (Orders, Users, ProductDetail and Account carry the AI agents' demo surfaces)
 - `framework/agents/`: deterministic recovery, diagnosis, validation, repair, local bug reporting, real LLM self-healing, and Obsidian memory agents grouped by responsibility
 - `framework/agents/llm/`: bounded `SelfHealingLlmAgent` plus the opt-in `OpenAiSelfHealingProvider`
@@ -350,6 +354,6 @@ npm run obsidian:closeout -- --title <title> --summary <summary>
 - `tests/e2e/generated/`: home for official-agent (generator) output; run with `npm run test:generated`
 - `specs/`: planner output (test plans)
 - `md/PORTABLE_AGENT_ADOPTION_GUIDE.md`: workspace-agnostic guide for adopting these agents anywhere
-- `tests/e2e/`: category folders plus scenario and `app/` specs (`734` Playwright tests across the `default`/`authenticated`/`setup` projects, plus `18` Vitest component/unit tests under `web/src/`; the live OpenAI proof and the healer-demo fixme are skipped unless explicitly enabled)
+- `tests/e2e/`: category folders plus scenario and `app/` specs (`779` Playwright tests across the `default`/`authenticated`/`setup` projects, plus `18` Vitest component/unit tests under `web/src/`; the live OpenAI proof and the healer-demo fixme are skipped unless explicitly enabled)
 - `obsidian-vault/Snapshots/`: point-in-time session-state snapshots for cold resume across sessions or agent handoffs (write via the `/snapshot` skill)
 - `obsidian-vault/STATUS.md`: the latest session status, rewritten by `/docs` and read back by `/recall` at the start of the next session

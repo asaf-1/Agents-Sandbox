@@ -240,18 +240,24 @@ function tierFor(spentCents) {
 
 // What a customer has spent in the shop, refunds left out. q is the database
 // or a transaction.
-async function spentCents(q, userId) {
+//
+// INTENTIONAL DEFECT (bankLoyaltyCountsRefunds, REPORT): with countRefunds (the
+// flag armed for the caller) refunded orders count too, so money that came
+// back still buys the bigger discount. Every reader of the tier passes it: the
+// cart, a product's price, the products list and checkout, over REST and
+// GraphQL.
+async function spentCents(q, userId, { countRefunds = false } = {}) {
   const { rows } = await q.query(
     `SELECT COALESCE(SUM(total_cents), 0) AS total FROM bank_shop_orders
-      WHERE user_id = $1 AND status <> 'refunded'`,
-    [userId],
+      WHERE user_id = $1 AND (status <> 'refunded' OR $2::boolean)`,
+    [userId, countRefunds],
   );
   return cents(rows[0].total);
 }
 
-// The customer's discount now.
-async function loyalty(db, userId) {
-  return tierFor(await spentCents(db, userId));
+// The customer's discount now. options: { countRefunds }, the planted fault.
+async function loyalty(db, userId, options = {}) {
+  return tierFor(await spentCents(db, userId, options));
 }
 
 // The share off, in whole cents, rounded down so the bank never gives away a
@@ -386,10 +392,11 @@ function priceLines(lines, basisPoints) {
 }
 
 // The cart as the API shows it: each line, whether it can be bought as it is,
-// the money, and the loyalty tier it was priced at.
-async function getCart(db, userId) {
+// the money, and the loyalty tier it was priced at. options: { countRefunds },
+// the planted fault.
+async function getCart(db, userId, options = {}) {
   const lines = await cartRows(db, userId);
-  const tier = await loyalty(db, userId);
+  const tier = await loyalty(db, userId, options);
   return {
     lines: lines.map((line) => ({
       ...line,
@@ -421,7 +428,7 @@ async function addToCart(
   userId,
   productId,
   quantity,
-  { backorderBug = false } = {},
+  { backorderBug = false, countRefunds = false } = {},
 ) {
   const product = await findProductRow(db, productId);
   if (!product) {
@@ -446,7 +453,7 @@ async function addToCart(
      ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = EXCLUDED.quantity`,
     [userId, product.id, total],
   );
-  return getCart(db, userId);
+  return getCart(db, userId, { countRefunds });
 }
 
 // Sets how many of a product are in the cart; 0 takes it out.
@@ -455,7 +462,7 @@ async function setCartQuantity(
   userId,
   productId,
   quantity,
-  { backorderBug = false } = {},
+  { backorderBug = false, countRefunds = false } = {},
 ) {
   const product = await findProductRow(db, productId);
   if (!product) {
@@ -466,7 +473,7 @@ async function setCartQuantity(
       "DELETE FROM bank_shop_cart_items WHERE user_id = $1 AND product_id = $2",
       [userId, product.id],
     );
-    return getCart(db, userId);
+    return getCart(db, userId, { countRefunds });
   }
   checkBuyable(product, quantity, backorderBug);
   await db.query(
@@ -475,7 +482,7 @@ async function setCartQuantity(
      ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = EXCLUDED.quantity`,
     [userId, product.id, quantity],
   );
-  return getCart(db, userId);
+  return getCart(db, userId, { countRefunds });
 }
 
 // --- Checkout -------------------------------------------------------------------
@@ -532,6 +539,7 @@ async function checkout(
     oversellBug = false,
     clientPriceBug = false,
     backorderBug = false,
+    countRefunds = false,
   },
 ) {
   // The bug's unlocked read, before the transaction, and its wait.
@@ -557,7 +565,7 @@ async function checkout(
     }
 
     // The price at the customer's tier, and what is actually charged.
-    const tier = tierFor(await spentCents(tx, userId));
+    const tier = tierFor(await spentCents(tx, userId, { countRefunds }));
     const price = priceLines(lines, tier.basisPoints);
     let chargedCents = price.totalCents;
     if (expectedTotalCents !== price.totalCents) {

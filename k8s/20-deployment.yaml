@@ -70,6 +70,17 @@ spec:
             - configMapRef:
                 name: agents-playground-config
 
+          # The secret the bank sends the Insights service, from the Secret
+          # that Terraform or the deploy script makes. Optional: without it the
+          # bank still starts, and Insights says it isn't set up.
+          env:
+            - name: INSIGHTS_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: sandbox-insights-secret
+                  key: secret
+                  optional: true
+
           # Guards the boot window. While a startupProbe is running, Kubernetes
           # suspends both other probes, which removes a real trap: without it,
           # liveness starts its own clock, and a host slow enough to miss that

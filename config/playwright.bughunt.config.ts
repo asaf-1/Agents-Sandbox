@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 import path from "node:path";
-// Frees port 4173 before a local run, so a server left running is never reused.
+// Frees ports 4173 and 4175 before a local run, so a server left running is
+// never reused.
 import { freePort, isLocalTestRun } from "../framework/helpers/freeLocalPort";
 
 // The repository root, one folder up from config/. Every path below starts
@@ -25,10 +26,15 @@ const ROOT = path.resolve(__dirname, "..");
 // which load this file too, all write to the same one.
 
 const port = 4173;
+// The Insights service beside the bank, as in the main config, with the same
+// fixed local-only secret (playwright.config.ts says why it is fixed).
+const insightsPort = 4175;
+const insightsSecret = "local-test-run-insights-secret";
 // The hunt walks the site as it is now, never a server left running with old
 // code or other settings (framework/helpers/freeLocalPort.ts, 2026-11-17).
 if (isLocalTestRun()) {
   freePort(port);
+  freePort(insightsPort);
 }
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 process.env.BUG_HUNT_DIR ||= path.join(ROOT, ".artifacts", "bug-hunt", stamp);
@@ -61,13 +67,33 @@ export default defineConfig({
     { name: "walk", testMatch: /walk\.spec\.ts$/, dependencies: ["logic"] },
     { name: "score", testMatch: /score\.spec\.ts$/, dependencies: ["walk"] },
   ],
-  // The local site: always a fresh one, since a server left on 4173 is stopped
-  // above; Playwright stops it at the end. Never the live site on Render.
-  webServer: {
-    command: `npm run build && node server.js ${port}`,
-    cwd: ROOT,
-    port,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  // The local site and its Insights service: always fresh ones, since servers
+  // left on 4173 and 4175 are stopped above; Playwright stops them at the end.
+  // Never the live site on Render.
+  webServer: [
+    {
+      command: `node services/insights/server.js ${insightsPort}`,
+      cwd: ROOT,
+      url: `http://127.0.0.1:${insightsPort}/health/live`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 15_000,
+      env: {
+        ...process.env,
+        HOST: "127.0.0.1",
+        INSIGHTS_SECRET: insightsSecret,
+      },
+    },
+    {
+      command: `npm run build && node server.js ${port}`,
+      cwd: ROOT,
+      port,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: {
+        ...process.env,
+        INSIGHTS_URL: `http://127.0.0.1:${insightsPort}`,
+        INSIGHTS_SECRET: insightsSecret,
+      },
+    },
+  ],
 });

@@ -1,5 +1,6 @@
-# Render blueprint. Two services, and the distinction between them is the whole
-# architecture of this repository:
+# Render blueprint. Three services. The first two, and the distinction between
+# them, are the whole architecture of this repository; the third is a service
+# the website calls (agents-sandbox-insights, at the end of this file):
 #
 #   agents-playground-test-runner  - the RUNNER. Its own UI, own login, own
 #                                    server. People sign in here and start
@@ -155,4 +156,56 @@ services:
       # back to PGlite in memory, whose start-up needs about 1 GB, more than
       # the free plan's 512 MB, so the deploy fails out of memory.
       - key: DATABASE_URL
+        sync: false
+
+      # Where the bank asks for a customer's Insights: the public address
+      # Render gives agents-sandbox-insights (below), as its dashboard shows
+      # it, e.g. https://agents-sandbox-insights.onrender.com. Not written
+      # here, because Render may add a suffix to the name. Unset, the bank
+      # still works and Insights says it isn't set up.
+      - key: INSIGHTS_URL
+        sync: false
+      # The secret the bank sends: the same value as INSIGHTS_SECRET on
+      # agents-sandbox-insights.
+      - key: INSIGHTS_SECRET
+        sync: false
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # The Insights service (services/insights, md/plans/insights-service-plan.md,
+  # Part 5): works out a customer's spending statistics for the website. It
+  # has no screens and keeps no data; only the website calls it.
+  #
+  # Public, because a free service cannot receive private traffic, so the
+  # shared secret is what keeps everyone else out: without it every call is
+  # 401. Free services sleep after 15 minutes without a call and take about a
+  # minute to wake. The website waits 2 seconds, then Insights says "waking
+  # up, try again in a minute", and the rest of the bank works meanwhile. It
+  # shares the workspace's 750 free hours a month with the two above.
+  - type: web
+    name: agents-sandbox-insights
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    # Built from its own folder only: no npm packages, no build step.
+    dockerfilePath: ./services/insights/Dockerfile
+    dockerContext: ./services/insights
+    # Answers without the secret and touches nothing.
+    healthCheckPath: /health/live
+    autoDeployTrigger: commit
+
+    envVars:
+      # As for the website: Render's port, and every interface, since the
+      # service defaults to 127.0.0.1.
+      - key: PORT
+        value: 10000
+      - key: HOST
+        value: 0.0.0.0
+
+      # --- set this in the dashboard (sync:false means "prompt me") ---------
+
+      # At least 16 characters, or the service refuses to start. Make one
+      # with: node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+      # and put the same value in agents-playground-app's INSIGHTS_SECRET.
+      - key: INSIGHTS_SECRET
         sync: false

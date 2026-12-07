@@ -6,12 +6,13 @@
 // The Terraform path to the local kind cluster: npm run k8s:tf:up, k8s:tf:down,
 // and k8s:tf:full (up, the whole suite, then down).
 //
-// Terraform (terraform/) owns the cluster, the image load and the manifests.
-// Building the image stays out here, because Terraform can only learn an image's
-// identity after the build, and it needs that identity at plan time to decide
-// whether anything changed.
+// Terraform (terraform/) owns the cluster, the image loads, the manifests and
+// the secret the bank and the Insights service share. Building the two images
+// (the app, and services/insights) stays out here, because Terraform can only
+// learn an image's identity after the build, and it needs that identity at
+// plan time to decide whether anything changed.
 //
-// So the tag is taken from the built image's content ID. Docker's build cache
+// So each tag is taken from the built image's content ID. Docker's build cache
 // makes an unchanged working tree produce the same ID, hence the same tag, and
 // `apply` reports no changes. A code change produces a new ID, a new tag, a
 // changed Deployment spec and a real rollout - no `rollout restart` needed, which
@@ -30,6 +31,9 @@ const { findTerraform, onPath } = require("./terraform-bin");
 const TF = `${findTerraform()} -chdir=terraform`;
 // The app image's name.
 const IMAGE = "agents-playground";
+// The Insights service's image, built from its own folder (services/insights).
+const INSIGHTS_IMAGE = "sandbox-insights";
+const INSIGHTS_CONTEXT = "services/insights";
 
 // The kind provider writes the cluster's admin kubeconfig here on apply and
 // leaves it behind on destroy. It is gitignored, but credentials for a cluster
@@ -93,14 +97,14 @@ function read(command) {
 }
 
 // Every up after a code change builds a new tag, and Docker never deletes an
-// image by itself, so without this each run would leave another ~700 MB image
+// image by itself, so without this each run would leave another ~950 MB image
 // behind. Nothing on the host needs the old ones: `kind load` gave the node its
 // own copy of the image it runs. A failed removal only warns, so it never turns
 // a successful apply or destroy into a failure.
-function removeImages(keep) {
-  // The tags of this app's images, minus the ones to keep. Only valid tag names
-  // pass, because they go into a command.
-  const tags = read(`docker images ${IMAGE} --format "{{.Tag}}"`)
+function removeImages(image, keep) {
+  // The tags of this image, minus the ones to keep. Only valid tag names pass,
+  // because they go into a command.
+  const tags = read(`docker images ${image} --format "{{.Tag}}"`)
     .split(/\r?\n/)
     .filter((t) => /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/.test(t))
     .filter((t) => !keep.includes(t));
@@ -111,7 +115,7 @@ function removeImages(keep) {
   }
 
   // Remove them all in one command, shown first.
-  const command = `docker rmi ${tags.map((t) => `${IMAGE}:${t}`).join(" ")}`;
+  const command = `docker rmi ${tags.map((t) => `${image}:${t}`).join(" ")}`;
   console.log(`\n> ${command}\n`);
 
   // Run it.
@@ -120,20 +124,22 @@ function removeImages(keep) {
   // A failed removal only warns.
   if (result.error || result.status !== 0) {
     console.warn(
-      `\nCould not remove old ${IMAGE} images. List them with: docker images ${IMAGE}\n`,
+      `\nCould not remove old ${image} images. List them with: docker images ${image}\n`,
     );
   }
 }
 
-// Build the app image, tag it by its content, and apply Terraform with that
-// tag.
-function up() {
+// Builds an image as name:local from a folder, and tags it by its content too.
+// Returns that tag.
+function buildTagged(image, context) {
   // --provenance/--sbom off, as in k8s-canary.yml: buildx otherwise emits an OCI
   // index that some kind versions decline to load.
-  run(`docker build --provenance=false --sbom=false -t ${IMAGE}:local .`);
+  run(
+    `docker build --provenance=false --sbom=false -t ${image}:local ${context}`,
+  );
 
   // The image's content ID, cut to a 12-character tag.
-  const id = read(`docker image inspect ${IMAGE}:local --format "{{.Id}}"`);
+  const id = read(`docker image inspect ${image}:local --format "{{.Id}}"`);
   const tag = id.replace(/^sha256:/, "").slice(0, 12);
 
   // Anything but 12 hex characters is refused, because the tag goes into
@@ -142,13 +148,25 @@ function up() {
     throw new StepError(`Unexpected image ID from docker: ${id}`, 1);
   }
 
-  // Tag the image, then let Terraform create or update the cluster with it.
-  run(`docker tag ${IMAGE}:local ${IMAGE}:${tag}`);
-  run(`${TF} init -input=false`);
-  run(`${TF} apply -input=false -auto-approve -var image_tag=${tag}`);
+  run(`docker tag ${image}:local ${image}:${tag}`);
+  return tag;
+}
 
-  // Keep only the image the cluster now runs (the same image as :local).
-  removeImages([tag, "local"]);
+// Build the two images (the app and the Insights service), tag each by its
+// content, and apply Terraform with those tags.
+function up() {
+  const tag = buildTagged(IMAGE, ".");
+  const insightsTag = buildTagged(INSIGHTS_IMAGE, INSIGHTS_CONTEXT);
+
+  // Let Terraform create or update the cluster with them.
+  run(`${TF} init -input=false`);
+  run(
+    `${TF} apply -input=false -auto-approve -var image_tag=${tag} -var insights_image_tag=${insightsTag}`,
+  );
+
+  // Keep only the images the cluster now runs (the same images as :local).
+  removeImages(IMAGE, [tag, "local"]);
+  removeImages(INSIGHTS_IMAGE, [insightsTag, "local"]);
 }
 
 // Not `terraform destroy`: its plan prints every attribute it removes, and
@@ -202,11 +220,12 @@ function down() {
   run(`${TF} init -input=false`);
   destroyQuietly();
 
-  // Delete what the run made: the cluster (above), its app images and its
+  // Delete what the run made: the cluster (above), its two images and its
   // kubeconfig. Keep the cache - the kindest/node image and terraform/.terraform
   // are identical on every run, so deleting them would only make the next up
   // download about 1.4 GB again.
-  removeImages([]);
+  removeImages(IMAGE, []);
+  removeImages(INSIGHTS_IMAGE, []);
   fs.rmSync(KUBECONFIG_FILE, { force: true });
 }
 

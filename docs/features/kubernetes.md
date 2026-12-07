@@ -26,7 +26,16 @@ flowchart LR
 - **The app runs in its own namespace**, `agents-playground`, with its settings
   in a ConfigMap, as a non-root user, on a read-only filesystem, and under the
   runtime's default seccomp profile. A NetworkPolicy limits it to its own port
-  inbound and DNS outbound.
+  inbound, and DNS and the Insights service outbound.
+- **A second service beside it: Insights.** Its own image (built from
+  `services/insights/` alone), Deployment, ClusterIP Service and NetworkPolicy,
+  all named `sandbox-insights`, with the same security settings as the bank.
+  Only the bank's pods may call it, on its one port, and it may call nothing.
+  The secret the two share is a Kubernetes Secret made at deploy time
+  (Terraform's `random_password`, or a random value from `npm run
+k8s:deploy`), never written down or printed. `npm run k8s:test` checks the
+  bank's pod reaches it before any test. See the
+  [Insights documentation](insights.md).
 - **Two ways in.** `127.0.0.1:4273` goes straight to the app, which is what the
   tests use. `127.0.0.1:4280` is the ingress controller — ingress-nginx, kept
   unchanged in `ingress-nginx/` with its version and checksum beside it — which
@@ -50,7 +59,7 @@ flowchart LR
   namespace, `:q` quits. It never prints the kubeconfig (it holds the
   cluster's admin key).
 - **The website's tests inside the cluster.** `npm run k8s:test:jobs` runs
-  the website's Playwright tests (652 of them; the repo's own checks in
+  the website's Playwright tests (688 of them; the repo's own checks in
   `tests/e2e/infra/` are left out) inside the cluster, next to the app, as
   seven Kubernetes Jobs named like the test runner's headings:
   `tests-bank-screens`, `tests-bank-api`, `tests-planted-faults`,
@@ -69,7 +78,8 @@ flowchart LR
 </p>
 
 - **The canary**, `.github/workflows/k8s-canary.yml`, builds a cluster on a
-  GitHub runner, deploys the exact commit, and runs the bank canary
+  GitHub runner, deploys the exact commit (both images, the bank's and
+  Insights'), and runs the bank canary
   (`npm run test:canary`) against it. It builds the cluster with Terraform or with the kind CLI,
   one per run: `kubernetes.provisioner` in `pipeline.config.json` is the switch,
   and a manual run can override it. It runs after every merge to `main`, because

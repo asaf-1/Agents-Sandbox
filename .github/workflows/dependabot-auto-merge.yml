@@ -79,7 +79,7 @@ jobs:
       # Dependabot's files: the two Terraform folders.
       DEPENDABOT_FILES: "^terraform(-github)?/"
       # The tools bot's files: what scripts/infra-versions.js edits (FILES).
-      TOOLS_FILES: '^(package\.json|package-lock\.json|Dockerfile|Dockerfile\.e2e|test-runner/Dockerfile|terraform/versions\.tf|terraform-github/versions\.tf|terraform/\.terraform\.lock\.hcl|ingress-nginx/VERSION\.md|README\.md|docs/repo-guide\.md|obsidian-vault/09 Infrastructure and CI Map\.md|\.github/workflows/[A-Za-z0-9._-]+\.yml)$'
+      TOOLS_FILES: '^(package\.json|package-lock\.json|Dockerfile|Dockerfile\.e2e|test-runner/Dockerfile|services/insights/Dockerfile|terraform/versions\.tf|terraform-github/versions\.tf|terraform/\.terraform\.lock\.hcl|ingress-nginx/VERSION\.md|README\.md|docs/repo-guide\.md|obsidian-vault/09 Infrastructure and CI Map\.md|\.github/workflows/[A-Za-z0-9._-]+\.yml)$'
       # Never merged by a bot: the hand-kept gate, and this workflow itself.
       NEVER_FILES: '^\.github/workflows/(pr-validation|dependabot-auto-merge)\.yml$'
     steps:
@@ -240,7 +240,7 @@ jobs:
             fi
 
             # A change that reaches the cluster builds a real one first.
-            if grep -qE '^terraform/|^Dockerfile$|^\.github/workflows/k8s-canary\.yml$' <<< "$files" \
+            if grep -qE '^terraform/|^Dockerfile$|^services/insights/Dockerfile$|^\.github/workflows/k8s-canary\.yml$' <<< "$files" \
               && ! canary "$branch"; then
               say "- #$pr: the cluster canary failed: not merged"
               failed=1

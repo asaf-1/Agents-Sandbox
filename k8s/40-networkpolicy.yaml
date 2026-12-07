@@ -43,7 +43,7 @@ spec:
           port: 4173
 
   egress:
-    # DNS, and nothing else. The app makes no outbound calls: it serves from
+    # DNS, and the Insights service, and nothing else. The app serves from
     # memory, and without DATABASE_URL its database (PGlite) runs inside the
     # process. So a compromised app here cannot phone home, download a tool, or
     # reach anything else in the cluster.
@@ -56,3 +56,15 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+
+    # The Insights service's pods only, on their one port (its own policy,
+    # 45-insights-networkpolicy.yaml, lets the bank in and nothing else).
+    # Without this, Insights says "can't be reached" and the rest of the bank
+    # works as before.
+    - to:
+        - podSelector:
+            matchLabels:
+              app: sandbox-insights
+      ports:
+        - protocol: TCP
+          port: 4175

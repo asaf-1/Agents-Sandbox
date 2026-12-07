@@ -1,7 +1,8 @@
 import { defineConfig, type ReporterDescription } from "@playwright/test";
 // Builds the paths below from this file's own folder.
 import path from "node:path";
-// Frees port 4173 before a local run, so a server left running is never reused.
+// Frees ports 4173 and 4175 before a local run, so a server left running is
+// never reused.
 import { freePort, isLocalTestRun } from "./framework/helpers/freeLocalPort";
 
 // The repository root, where this file lives. Every path below starts here, and
@@ -9,6 +10,14 @@ import { freePort, isLocalTestRun } from "./framework/helpers/freeLocalPort";
 // config from its own folder and still find the same tests, outputs and server.
 const ROOT = __dirname;
 const port = 4173;
+// The Insights service (services/insights) beside the bank, on a port of its
+// own (4174 is k6's), so the suite's bank answers Insights with real numbers.
+const insightsPort = 4175;
+// The secret the two share. Fixed, not random, because a local run may reuse a
+// bank left on 4173 and a fresh service would then expect another one. It
+// guards nothing real: the service listens on 127.0.0.1 only, for this run.
+// The cluster and Render make random ones.
+const insightsSecret = "local-test-run-insights-secret";
 // Tracing (`npm run test:traced`): with OTEL_EXPORTER_OTLP_ENDPOINT set, each
 // test's steps also go to Jaeger, under the test's own trace (see
 // framework/reporting/otelReporter.ts). Not set, as in CI and every normal
@@ -28,10 +37,12 @@ const slowMo = Number(process.env.PLAYWRIGHT_SLOW_MO || 0);
 const externalTarget = process.env.PLAYWRIGHT_EXTERNAL_TARGET === "true";
 // A server left on 4173 serves old code or other settings, and the run below
 // would reuse it (277 failures on 2026-11-17). So a local run stops it first
-// and starts a fresh one. Not on CI, not for --list, not in a worker, and not
-// when the target is elsewhere (framework/helpers/freeLocalPort.ts).
+// and starts a fresh one, and the same for a service left on 4175. Not on CI,
+// not for --list, not in a worker, and not when the target is elsewhere
+// (framework/helpers/freeLocalPort.ts).
 if (!externalTarget && isLocalTestRun()) {
   freePort(port);
+  freePort(insightsPort);
 }
 // Cross-browser selection for the remote test runner. Playwright refuses the
 // --browser CLI flag once a config defines projects, so the browser arrives as
@@ -113,23 +124,43 @@ export default defineConfig({
       testIgnore: [/auth\.setup\.ts$/, /(auth-session|rbac)\.spec\.ts$/],
     },
   ],
+  // Two servers: the Insights service, then the bank that calls it. Neither
+  // waits for the other: the bank asks the service on each Insights call.
   webServer: externalTarget
     ? undefined
-    : {
-        command: `npm run build && node server.js ${port}`,
-        // Started from the root, as it always was, even when a config in
-        // another folder reuses this one.
-        cwd: ROOT,
-        port,
-        reuseExistingServer,
-        timeout: 120000,
-        // The hold on failed bank log-ins lasts 15 minutes by default. The
-        // suite's server holds for 4 seconds instead, so one spec can watch a
-        // hold start and then release itself. The limit on attempts stays at
-        // its default; only the wait is shortened.
-        env: {
-          ...process.env,
-          BANK_LOGIN_HOLD_SECONDS: process.env.BANK_LOGIN_HOLD_SECONDS ?? "4",
+    : [
+        {
+          // No packages and no build: it starts in well under a second.
+          command: `node services/insights/server.js ${insightsPort}`,
+          cwd: ROOT,
+          url: `http://127.0.0.1:${insightsPort}/health/live`,
+          reuseExistingServer,
+          timeout: 15000,
+          env: {
+            ...process.env,
+            HOST: "127.0.0.1",
+            INSIGHTS_SECRET: insightsSecret,
+          },
         },
-      },
+        {
+          command: `npm run build && node server.js ${port}`,
+          // Started from the root, as it always was, even when a config in
+          // another folder reuses this one.
+          cwd: ROOT,
+          port,
+          reuseExistingServer,
+          timeout: 120000,
+          // The hold on failed bank log-ins lasts 15 minutes by default. The
+          // suite's server holds for 4 seconds instead, so one spec can watch a
+          // hold start and then release itself. The limit on attempts stays at
+          // its default; only the wait is shortened. INSIGHTS_URL and the
+          // secret point it at the service above.
+          env: {
+            ...process.env,
+            BANK_LOGIN_HOLD_SECONDS: process.env.BANK_LOGIN_HOLD_SECONDS ?? "4",
+            INSIGHTS_URL: `http://127.0.0.1:${insightsPort}`,
+            INSIGHTS_SECRET: insightsSecret,
+          },
+        },
+      ],
 });

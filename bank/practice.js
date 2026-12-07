@@ -546,6 +546,130 @@ const BUGS = [
     reveal:
       "The money goes back to the account but no history row is written, so the balance no longer equals the sum of the history. The customer's statement is short by the refund, and the books check lists the account as out of balance. Every balance change needs its record in the same transaction.",
   },
+
+  // --- Insights (md/plans/insights-service-plan.md, Part 7) ------------------
+  // Three live in the Insights service, which holds no run keys: the bank
+  // sends the ones armed for the caller with each call (bank/insights.js).
+  {
+    flag: "insightsOpeningCounted",
+    value: true,
+    title: "Insights counts your opening balance as money in",
+    where: "/app/insights, as a customer who signed up this month",
+    kind: "Reporting",
+    verdict: "REPORT",
+    hint: "Sign up, open Insights, and read Money in next to the page's own note on what counts.",
+    reveal:
+      "The service adds the opening row to money in, so a new customer's first month shows their whole starting balance as income, while the note on the same page says the opening balance isn't money in. It is real money, so the figure looks plausible; only reading the rule next to it gives it away.",
+  },
+  {
+    flag: "insightsShareOfIncome",
+    value: true,
+    title: "The spending shares on Insights don't add up to 100%",
+    where: "/app/insights, the percentage after each bar",
+    kind: "Reporting",
+    verdict: "REPORT",
+    hint: "Spend money two or three ways, add some money in, then add up the percentages next to the bars.",
+    reveal:
+      "Each share is divided by money in instead of by what was spent, so the column adds up to spending as a share of income: 30%, or 240%, never 100%. The bars and amounts are right, so only adding the column catches it. A share of a whole has to be divided by that whole.",
+  },
+  {
+    flag: "insightsOwnTransferCounted",
+    value: true,
+    title: "Moving money to your own Savings counts as spending and as income",
+    where:
+      "/app/insights with All accounts picked, after a transfer from Checking to your own Savings",
+    kind: "Business logic",
+    verdict: "REPORT",
+    hint: "Move money between your own two accounts, then compare All accounts with each account on its own.",
+    reveal:
+      "With both accounts shown, a move between them never left you, so it is neither spending nor income. The service stops pairing its two sides, so the move counts once as Transfers and again as money in, and the 'left out' line disappears. Each account on its own still looks right, which is where most people check.",
+  },
+  {
+    flag: "insightsRefundAsSpend",
+    value: true,
+    title: "A shop refund makes Shop spending go up",
+    where:
+      "/app/insights after a shop order is refunded (an Admin refunds it on /app/admin/shop-orders, alex@sandboxbank.test)",
+    kind: "Business logic",
+    verdict: "REPORT",
+    hint: "Buy something in the shop, have an Admin refund it, then compare Shop on Insights with what you kept.",
+    reveal:
+      "A refund is stored as plus and should lower Shop. The service adds its size instead, so a refunded order counts as spending twice. It takes a second person, staff, to set up, which is why it is rarely tried.",
+  },
+  {
+    flag: "insightsAccountIdor",
+    value: true,
+    title: "Insights answers for someone else's account",
+    where: "GET /api/bank/insights?account=<another customer's account id>",
+    kind: "Security / IDOR",
+    verdict: "REPORT",
+    hint: "Sign up twice, in two browsers. Signed in as the first, ask Insights about the second customer's account id.",
+    reveal:
+      "The bank checks that the id is a real account, not that it is yours, so another customer's spending, payees and income come back. The page only offers your own accounts, so it never shows there; only a request with someone else's id does. Every other route asks 'is this account the caller's?'; this one forgot.",
+  },
+
+  // --- More of the bank (Part 7): parts that had no planted bug ----------------
+  {
+    flag: "bankSignupEmailCase",
+    value: true,
+    title:
+      "Signing up with capitals in the email makes an account you can't log in to",
+    where:
+      "/app/signup with an email like New.Person@example.com, then /app/login",
+    kind: "Validation",
+    verdict: "REPORT",
+    hint: "Sign up with capital letters in your email, log out, then log in with exactly what you typed.",
+    reveal:
+      "Sign-up stores the email as typed, but log-in lowers it before looking it up, so the two never match: the account exists and can't be entered. The email column compares letter for letter, so Maya.New@ and maya.new@ also become two accounts. One identifier needs one rule everywhere it is written or read.",
+  },
+  {
+    flag: "bankLoanRejectPays",
+    value: true,
+    title: "A rejected loan still pays the money in",
+    where:
+      "/app/admin/loans (an Admin rejects the loan, alex@sandboxbank.test), then the customer's /app/bank",
+    kind: "Workflow / state",
+    verdict: "REPORT",
+    hint: "Ask for a loan as a customer, reject it as an Admin, then read the customer's balance and history.",
+    reveal:
+      "The loan is saved as rejected and the customer is told so, but the money is paid in as if it were approved, with a loan payment row in the history. The status is right everywhere you look first; only the balance shows it.",
+  },
+  {
+    flag: "bankLoyaltyCountsRefunds",
+    value: true,
+    title: "A refunded order still counts towards your loyalty discount",
+    where:
+      "/app/shop/cart after a big order is refunded (an Admin refunds it on /app/admin/shop-orders)",
+    kind: "Business logic",
+    verdict: "REPORT",
+    hint: "Spend past a loyalty tier in one order, have an Admin refund it, then put something in the cart and read the discount.",
+    reveal:
+      "The tier adds up every order the customer placed, refunded ones too, so money that came back still buys the bigger discount, and checkout charges the lower price. The rule is that refunds are left out. The cart, the product page and checkout read the same tier through REST and GraphQL.",
+  },
+  {
+    flag: "bankAlertRepeats",
+    value: true,
+    title: "A price alert tells you again on every visit",
+    where:
+      "/app/markets/BTC (set an alert the price has already reached), then the bell",
+    kind: "State",
+    verdict: "REPORT",
+    hint: "Set an alert the price has already passed, then use the bank for a minute and count the bell's notifications.",
+    reveal:
+      "An alert should fire once and be marked fired. It is never marked, so every request checks it again and adds another notification, and the alert still reads as armed. A state change that never happens repeats forever.",
+  },
+  {
+    flag: "bankCardUnfreezeOwn",
+    value: true,
+    title: "A customer can unfreeze a card the bank froze",
+    where:
+      "PATCH /api/bank/cards/<id> with status active (or GraphQL updateCard), after an Admin freezes the card on /app/admin/users",
+    kind: "Access control",
+    verdict: "REPORT",
+    hint: "Have an Admin freeze your card. The Cards page won't let you unfreeze it; send the unfreeze through the API.",
+    reveal:
+      "Only the bank may undo a bank freeze, so the customer's unfreeze should be refused with CARD_FROZEN_BY_BANK. The check is skipped, so the card works again. The page disables the button, which hides it from anyone who only clicks; both doors, the cards route and GraphQL's updateCard, skip the same check.",
+  },
 ];
 
 // How hard each bug is to find, by how you find it (not by how bad it is):
@@ -564,6 +688,8 @@ const LEVELS = {
     "bankNotificationCount",
     "bankProfitSign",
     "bankCryptoFloat",
+    "insightsOpeningCounted",
+    "insightsShareOfIncome",
   ],
   medium: [
     "usersSearchStale",
@@ -583,6 +709,10 @@ const LEVELS = {
     "bankCardLimitPerCharge",
     "bankSellLimitInverted",
     "bankRefundNoEntry",
+    "insightsOwnTransferCounted",
+    "bankSignupEmailCase",
+    "bankLoanRejectPays",
+    "bankAlertRepeats",
   ],
   hard: [
     "rbacBug",
@@ -604,6 +734,10 @@ const LEVELS = {
     "bankShopSupportRefund",
     "bankIdempotencyMismatch",
     "bankAuditGraphqlGap",
+    "insightsRefundAsSpend",
+    "insightsAccountIdor",
+    "bankLoyaltyCountsRefunds",
+    "bankCardUnfreezeOwn",
   ],
 };
 

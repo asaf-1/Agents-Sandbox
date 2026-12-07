@@ -1,0 +1,39 @@
+# Who may talk to the Insights service, and who it may talk to: the bank's pods
+# in, nothing out.
+#
+# The secret already refuses a caller without it; this is a second lock that
+# does not depend on the service's own code. Even a pod in the same namespace
+# that learned the secret cannot reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox-insights
+  namespace: agents-playground
+  labels:
+    app: sandbox-insights
+spec:
+  # Only the service's own pods.
+  podSelector:
+    matchLabels:
+      app: sandbox-insights
+
+  # Both named, so both are locked down (40-networkpolicy.yaml says why
+  # Egress is the half people forget).
+  policyTypes:
+    - Ingress
+    - Egress
+
+  ingress:
+    # The bank's pods only, in this namespace, on the service's one port. The
+    # bank's own policy (40-networkpolicy.yaml) lets it out to here and
+    # nowhere else.
+    - from:
+        - podSelector:
+            matchLabels:
+              app: agents-playground
+      ports:
+        - protocol: TCP
+          port: 4175
+
+  # Nothing out, not even DNS: it calls nothing and looks nothing up.
+  egress: []

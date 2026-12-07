@@ -1,0 +1,104 @@
+# The Insights service (services/insights): works out a customer's spending
+# statistics for the bank (md/plans/insights-service-plan.md, 4.3). It has no
+# screens and keeps no data; only the bank's pod may call it
+# (45-insights-networkpolicy.yaml), and only with the shared secret.
+#
+# Its own name and label, sandbox-insights, never app: agents-playground. The
+# bank's Service and NetworkPolicy pick pods by that label, so wearing it would
+# send the bank's visitors here and give this pod the bank's rules.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sandbox-insights
+  namespace: agents-playground
+  labels:
+    app: sandbox-insights
+spec:
+  # It keeps nothing between calls, so a second copy would be safe; one is
+  # enough on a one-node cluster.
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: sandbox-insights
+
+  template:
+    metadata:
+      labels:
+        app: sandbox-insights
+    spec:
+      # It never talks to the Kubernetes API, so it carries no key for it.
+      automountServiceAccountToken: false
+
+      containers:
+        - name: insights
+          # terraform/main.tf swaps the tag in memory, k8s-canary.yml with sed,
+          # as for the bank's image. npm run k8s:deploy uses :local as written.
+          image: sandbox-insights:local
+
+          # Never, as for the bank: the image only arrives by
+          # `kind load docker-image` and exists in no registry.
+          imagePullPolicy: Never
+
+          ports:
+            - name: http
+              containerPort: 4175
+
+          env:
+            # server.js defaults HOST to 127.0.0.1, which inside a pod the
+            # Service cannot reach (the bank's ConfigMap says the same).
+            - name: HOST
+              value: "0.0.0.0"
+            - name: PORT
+              value: "4175"
+            # The secret the bank sends, from the Secret that Terraform or the
+            # deploy script makes; it is never written in this folder. Not
+            # optional: the service refuses to start without one.
+            - name: INSIGHTS_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: sandbox-insights-secret
+                  key: secret
+
+          # /health/live answers without the secret and touches nothing. The
+          # service starts in well under a second, so no startupProbe.
+          readinessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          # Small: no packages and no database. The most one call carries is
+          # 20,000 history rows, 8 MB.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+
+          # The bank's settings, for the same reasons (k8s/20-deployment.yaml
+          # explains each): not root, no privilege escalation, no
+          # capabilities, nothing writable, the runtime's default seccomp.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault

@@ -8,6 +8,11 @@ output "image" {
   value       = local.image
 }
 
+output "insights_image" {
+  description = "The image the Insights service's Deployment runs."
+  value       = local.insights_image
+}
+
 output "kube_context" {
   description = "The kubectl context for this cluster."
   value       = "kind-${module.cluster.name}"

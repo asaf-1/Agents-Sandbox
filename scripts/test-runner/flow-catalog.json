@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 275,
-    "specFiles": 136,
-    "e2eTests": 733,
+    "flows": 291,
+    "specFiles": 144,
+    "e2eTests": 778,
     "visualTests": 1,
     "unitTestFiles": 6,
-    "pythonTests": 12
+    "pythonTests": 15
   },
   "flows": [
     {
@@ -66,7 +66,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 733,
+      "testCount": 778,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -112,7 +112,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 243,
+      "testCount": 261,
       "maxShards": 4,
       "needsApp": true,
       "tags": [
@@ -130,12 +130,13 @@
       "area": "groups",
       "runner": "pytest",
       "specs": [
-        "tests/python/test_bank_api.py"
+        "tests/python/test_bank_api.py",
+        "tests/python/test_insights_api.py"
       ],
       "grep": null,
       "path": null,
-      "testCount": 6,
-      "specFileCount": 1,
+      "testCount": 9,
+      "specFileCount": 2,
       "maxShards": 1,
       "needsApp": false,
       "tags": [
@@ -157,7 +158,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 309,
+      "testCount": 317,
       "maxShards": 4,
       "needsApp": true,
       "tags": [
@@ -203,8 +204,10 @@
         "tests/e2e/app/bank-backoffice-bugs.spec.ts",
         "tests/e2e/app/bank-card-bugs.spec.ts",
         "tests/e2e/app/bank-data-bugs.spec.ts",
+        "tests/e2e/app/bank-insights-bugs.spec.ts",
         "tests/e2e/app/bank-key-bugs.spec.ts",
         "tests/e2e/app/bank-money-bugs.spec.ts",
+        "tests/e2e/app/bank-more-bugs.spec.ts",
         "tests/e2e/app/bank-order-bugs.spec.ts",
         "tests/e2e/app/bank-rules-bugs.spec.ts",
         "tests/e2e/app/bank-schedule-bugs.spec.ts",
@@ -213,7 +216,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 36,
+      "testCount": 46,
       "maxShards": 2,
       "needsApp": true,
       "tags": [
@@ -297,7 +300,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 81,
+      "testCount": 90,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -615,6 +618,26 @@
       ]
     },
     {
+      "id": "spec-app-api-bank-insights",
+      "kind": "spec",
+      "name": "app:api-bank-insights",
+      "description": "7 checks in tests/e2e/app/api-bank-insights.spec.ts; under a minute",
+      "summary": "GET /api/bank/insights (bank/insights.js, md/plans/insights-service-plan.md, Part 2): the bank checks who is asking, reads only that customer's history, and asks the Insights service to count it.",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/api-bank-insights.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/app/api-bank-insights.spec.ts",
+      "testCount": 7,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
       "id": "spec-app-api-bank-keys",
       "kind": "spec",
       "name": "app:api-bank-keys",
@@ -855,6 +878,26 @@
       ]
     },
     {
+      "id": "spec-app-api-insights-service",
+      "kind": "spec",
+      "name": "app:api-insights-service",
+      "description": "11 checks in tests/e2e/app/api-insights-service.spec.ts; under a minute",
+      "summary": "The Insights service on its own (services/insights, md/plans/insights-service-plan.md, Part 1): only the bank calls it, with a shared secret, sending one customer's history rows; it answers with the…",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/api-insights-service.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/app/api-insights-service.spec.ts",
+      "testCount": 11,
+      "maxShards": 2,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
       "id": "spec-app-api-openapi-contract",
       "kind": "spec",
       "name": "app:api-openapi-contract",
@@ -1015,6 +1058,26 @@
       ]
     },
     {
+      "id": "spec-app-bank-insights-bugs",
+      "kind": "spec",
+      "name": "app:bank-insights-bugs",
+      "description": "5 checks in tests/e2e/app/bank-insights-bugs.spec.ts; under a minute",
+      "summary": "Insights' five planted bugs (md/plans/insights-service-plan.md, Part 7), each armed for one run key only.",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/bank-insights-bugs.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/app/bank-insights-bugs.spec.ts",
+      "testCount": 5,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
       "id": "spec-app-bank-key-bugs",
       "kind": "spec",
       "name": "app:bank-key-bugs",
@@ -1049,6 +1112,26 @@
       "path": "tests/e2e/app/bank-money-bugs.spec.ts",
       "testCount": 18,
       "maxShards": 2,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
+      "id": "spec-app-bank-more-bugs",
+      "kind": "spec",
+      "name": "app:bank-more-bugs",
+      "description": "5 checks in tests/e2e/app/bank-more-bugs.spec.ts; under a minute",
+      "summary": "Five planted bugs in parts of the bank that had none (md/plans/insights-service-plan.md, Part 7): sign-up, loans, the shop's loyalty tier, price alerts and a bank freeze on a card.",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/bank-more-bugs.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/app/bank-more-bugs.spec.ts",
+      "testCount": 5,
+      "maxShards": 1,
       "needsApp": true,
       "tags": [
         "app"
@@ -1451,6 +1534,47 @@
       "grep": null,
       "path": "tests/e2e/app/react-bank-graphql.spec.ts",
       "testCount": 8,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
+      "id": "spec-app-react-bank-insights-flow",
+      "kind": "spec",
+      "name": "app:react-bank-insights-flow",
+      "description": "3 checks in tests/e2e/app/react-bank-insights-flow.spec.ts; seconds",
+      "summary": "The demo customer and password, and money the way the pages print it (plain values; none of them calls anything).",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/react-bank-insights-flow.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/app/react-bank-insights-flow.spec.ts",
+      "testCount": 3,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app",
+        "ui-only"
+      ]
+    },
+    {
+      "id": "spec-app-react-bank-insights",
+      "kind": "spec",
+      "name": "app:react-bank-insights",
+      "description": "5 checks in tests/e2e/app/react-bank-insights.spec.ts; under a minute",
+      "summary": "The Insights page (/app/insights, md/plans/insights-service-plan.md, Part 3), with the customer's history set up through the API and every check made on the page: the figures and how they add up,…",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/react-bank-insights.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/app/react-bank-insights.spec.ts",
+      "testCount": 5,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -2553,7 +2677,7 @@
       "id": "spec-infra-infra-versions",
       "kind": "spec",
       "name": "infra:versions",
-      "description": "15 checks in tests/e2e/infra/infra-versions.spec.ts; under a minute",
+      "description": "16 checks in tests/e2e/infra/infra-versions.spec.ts; under a minute",
       "summary": "The logic of scripts/infra-versions.js, which keeps the pinned infra tools current and in line with each other.",
       "area": "infra",
       "runner": "playwright",
@@ -2562,8 +2686,28 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/infra-versions.spec.ts",
-      "testCount": 15,
+      "testCount": 16,
       "maxShards": 2,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "spec-infra-insights-service",
+      "kind": "spec",
+      "name": "infra:insights-service",
+      "description": "3 checks in tests/e2e/infra/insights-service.spec.ts; seconds",
+      "summary": "The service's counting and its planted faults, the bank's side of them, and the practice catalogue.",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/insights-service.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/infra/insights-service.spec.ts",
+      "testCount": 3,
+      "maxShards": 1,
       "needsApp": true,
       "tags": [
         "infra"
@@ -2653,7 +2797,7 @@
       "id": "spec-infra-python-suite",
       "kind": "spec",
       "name": "infra:python-suite",
-      "description": "4 checks in tests/e2e/infra/python-suite.spec.ts; under a minute",
+      "description": "6 checks in tests/e2e/infra/python-suite.spec.ts; under a minute",
       "summary": "The guard on the Python suite (md/plans/ui-only-tests-plan.md, B7): its packages pinned with hashes, its workflow run only by hand and only reading, tests/ holding only test files, and its virtual…",
       "area": "infra",
       "runner": "playwright",
@@ -2662,7 +2806,27 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/python-suite.spec.ts",
-      "testCount": 4,
+      "testCount": 6,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "spec-infra-render-blueprint",
+      "kind": "spec",
+      "name": "infra:render-blueprint",
+      "description": "3 checks in tests/e2e/infra/render-blueprint.spec.ts; seconds",
+      "summary": "The guard on render.yaml, the blueprint of the three free services on Render (md/plans/insights-service-plan.md, 8.1): the test runner, the website and the Insights service.",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/render-blueprint.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/infra/render-blueprint.spec.ts",
+      "testCount": 3,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -3391,6 +3555,26 @@
       ]
     },
     {
+      "id": "suite-app-api-bank-insights-insights-through-the-bank-get-api-bank-insights",
+      "kind": "suite",
+      "name": "app:api-bank-insights > through-get",
+      "description": "7 checks in \"Insights through the bank (GET /api/bank/insights)\"; under a minute",
+      "title": "Insights through the bank (GET /api/bank/insights)",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/api-bank-insights.spec.ts"
+      ],
+      "grep": "Insights through the bank \\(GET /api/bank/insights\\)",
+      "path": "tests/e2e/app/api-bank-insights.spec.ts",
+      "testCount": 7,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
       "id": "suite-app-api-bank-keys-api-keys-api-bank-keys",
       "kind": "suite",
       "name": "app:api-bank-keys > all",
@@ -3691,6 +3875,26 @@
       ]
     },
     {
+      "id": "suite-app-api-insights-service-insights-service-services-insights",
+      "kind": "suite",
+      "name": "app:api-insights-service > services",
+      "description": "11 checks in \"Insights service (services/insights)\"; under a minute",
+      "title": "Insights service (services/insights)",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/api-insights-service.spec.ts"
+      ],
+      "grep": "Insights service \\(services/insights\\)",
+      "path": "tests/e2e/app/api-insights-service.spec.ts",
+      "testCount": 11,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
       "id": "suite-app-api-openapi-contract-openapi-contract-live-responses-match-the-published-spec",
       "kind": "suite",
       "name": "app:api-openapi-contract > live-responses",
@@ -3851,6 +4055,26 @@
       ]
     },
     {
+      "id": "suite-app-bank-insights-bugs-insights-planted-bugs",
+      "kind": "suite",
+      "name": "app:bank-insights-bugs > planted",
+      "description": "5 checks in \"Insights' planted bugs\"; under a minute",
+      "title": "Insights' planted bugs",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/bank-insights-bugs.spec.ts"
+      ],
+      "grep": "Insights' planted bugs",
+      "path": "tests/e2e/app/bank-insights-bugs.spec.ts",
+      "testCount": 5,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
       "id": "suite-app-bank-money-bugs-sandbox-bank-planted-money-bugs",
       "kind": "suite",
       "name": "app:bank-money-bugs > sandbox-planted",
@@ -3864,6 +4088,26 @@
       "grep": "Sandbox Bank planted money bugs",
       "path": "tests/e2e/app/bank-money-bugs.spec.ts",
       "testCount": 18,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
+      "id": "suite-app-bank-more-bugs-planted-bugs-in-sign-up-loans-loyalty-alerts-and-cards",
+      "kind": "suite",
+      "name": "app:bank-more-bugs > planted-sign",
+      "description": "5 checks in \"Planted bugs in sign-up, loans, loyalty, alerts and cards\"; under a minute",
+      "title": "Planted bugs in sign-up, loans, loyalty, alerts and cards",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/bank-more-bugs.spec.ts"
+      ],
+      "grep": "Planted bugs in sign-up, loans, loyalty, alerts and cards",
+      "path": "tests/e2e/app/bank-more-bugs.spec.ts",
+      "testCount": 5,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -4207,6 +4451,47 @@
       "grep": "Sandbox Bank GraphQL explorer",
       "path": "tests/e2e/app/react-bank-graphql.spec.ts",
       "testCount": 8,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
+      "id": "suite-app-react-bank-insights-flow-insights-ui-only",
+      "kind": "suite",
+      "name": "app:react-bank-insights-flow > ui-only",
+      "description": "3 checks in \"Insights (UI only)\"; seconds",
+      "title": "Insights (UI only)",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/react-bank-insights-flow.spec.ts"
+      ],
+      "grep": "Insights \\(UI only\\)",
+      "path": "tests/e2e/app/react-bank-insights-flow.spec.ts",
+      "testCount": 3,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app",
+        "ui-only"
+      ]
+    },
+    {
+      "id": "suite-app-react-bank-insights-insights-page-app-insights",
+      "kind": "suite",
+      "name": "app:react-bank-insights > page",
+      "description": "5 checks in \"Insights page (/app/insights)\"; under a minute",
+      "title": "Insights page (/app/insights)",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/react-bank-insights.spec.ts"
+      ],
+      "grep": "Insights page \\(/app/insights\\)",
+      "path": "tests/e2e/app/react-bank-insights.spec.ts",
+      "testCount": 5,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -5249,7 +5534,7 @@
       "id": "suite-infra-infra-versions-infra-versions-alignment",
       "kind": "suite",
       "name": "infra:versions > alignment",
-      "description": "5 checks in \"Infra versions: alignment\"; under a minute",
+      "description": "6 checks in \"Infra versions: alignment\"; under a minute",
       "title": "Infra versions: alignment",
       "area": "infra",
       "runner": "playwright",
@@ -5258,7 +5543,7 @@
       ],
       "grep": "Infra versions: alignment",
       "path": "tests/e2e/infra/infra-versions.spec.ts",
-      "testCount": 5,
+      "testCount": 6,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -5279,6 +5564,26 @@
       "grep": "Infra versions: k6",
       "path": "tests/e2e/infra/infra-versions.spec.ts",
       "testCount": 2,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "suite-infra-insights-service-the-insights-service-guard",
+      "kind": "suite",
+      "name": "infra:insights-service > guard",
+      "description": "3 checks in \"The Insights service (guard)\"; seconds",
+      "title": "The Insights service (guard)",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/insights-service.spec.ts"
+      ],
+      "grep": "The Insights service \\(guard\\)",
+      "path": "tests/e2e/infra/insights-service.spec.ts",
+      "testCount": 3,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -5389,7 +5694,7 @@
       "id": "suite-infra-python-suite-the-python-suite-guard",
       "kind": "suite",
       "name": "infra:python-suite > guard",
-      "description": "4 checks in \"The Python suite (guard)\"; under a minute",
+      "description": "6 checks in \"The Python suite (guard)\"; under a minute",
       "title": "The Python suite (guard)",
       "area": "infra",
       "runner": "playwright",
@@ -5398,7 +5703,27 @@
       ],
       "grep": "The Python suite \\(guard\\)",
       "path": "tests/e2e/infra/python-suite.spec.ts",
-      "testCount": 4,
+      "testCount": 6,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "suite-infra-render-blueprint-the-render-blueprint-guard",
+      "kind": "suite",
+      "name": "infra:render-blueprint > guard",
+      "description": "3 checks in \"The Render blueprint (guard)\"; seconds",
+      "title": "The Render blueprint (guard)",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/render-blueprint.spec.ts"
+      ],
+      "grep": "The Render blueprint \\(guard\\)",
+      "path": "tests/e2e/infra/render-blueprint.spec.ts",
+      "testCount": 3,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

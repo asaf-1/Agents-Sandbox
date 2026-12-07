@@ -637,6 +637,146 @@
         "tests/e2e/app/bank-rules-bugs.spec.ts",
         "tests/e2e/app/react-bank-rules.spec.ts"
       ]
+    },
+    {
+      "id": "fault:insightsOpeningCounted",
+      "kind": "fault",
+      "flag": "insightsOpeningCounted",
+      "title": "Insights counts your opening balance as money in",
+      "family": "Reporting",
+      "verdict": "REPORT",
+      "where": "/app/insights, as a customer who signed up this month",
+      "meaning": "The service adds the opening row to money in, so a new customer's first month shows their whole starting balance as income, while the note on the same page says the opening balance isn't money in. It is real money, so the figure looks plausible; only reading the rule next to it gives it away.",
+      "hint": "Sign up, open Insights, and read Money in next to the page's own note on what counts.",
+      "specs": [
+        "tests/e2e/app/bank-insights-bugs.spec.ts"
+      ]
+    },
+    {
+      "id": "fault:insightsShareOfIncome",
+      "kind": "fault",
+      "flag": "insightsShareOfIncome",
+      "title": "The spending shares on Insights don't add up to 100%",
+      "family": "Reporting",
+      "verdict": "REPORT",
+      "where": "/app/insights, the percentage after each bar",
+      "meaning": "Each share is divided by money in instead of by what was spent, so the column adds up to spending as a share of income: 30%, or 240%, never 100%. The bars and amounts are right, so only adding the column catches it. A share of a whole has to be divided by that whole.",
+      "hint": "Spend money two or three ways, add some money in, then add up the percentages next to the bars.",
+      "specs": [
+        "tests/e2e/app/bank-insights-bugs.spec.ts"
+      ]
+    },
+    {
+      "id": "fault:insightsOwnTransferCounted",
+      "kind": "fault",
+      "flag": "insightsOwnTransferCounted",
+      "title": "Moving money to your own Savings counts as spending and as income",
+      "family": "Business logic",
+      "verdict": "REPORT",
+      "where": "/app/insights with All accounts picked, after a transfer from Checking to your own Savings",
+      "meaning": "With both accounts shown, a move between them never left you, so it is neither spending nor income. The service stops pairing its two sides, so the move counts once as Transfers and again as money in, and the 'left out' line disappears. Each account on its own still looks right, which is where most people check.",
+      "hint": "Move money between your own two accounts, then compare All accounts with each account on its own.",
+      "specs": [
+        "tests/e2e/app/bank-insights-bugs.spec.ts"
+      ]
+    },
+    {
+      "id": "fault:insightsRefundAsSpend",
+      "kind": "fault",
+      "flag": "insightsRefundAsSpend",
+      "title": "A shop refund makes Shop spending go up",
+      "family": "Business logic",
+      "verdict": "REPORT",
+      "where": "/app/insights after a shop order is refunded (an Admin refunds it on /app/admin/shop-orders, alex@sandboxbank.test)",
+      "meaning": "A refund is stored as plus and should lower Shop. The service adds its size instead, so a refunded order counts as spending twice. It takes a second person, staff, to set up, which is why it is rarely tried.",
+      "hint": "Buy something in the shop, have an Admin refund it, then compare Shop on Insights with what you kept.",
+      "specs": [
+        "tests/e2e/app/bank-insights-bugs.spec.ts"
+      ]
+    },
+    {
+      "id": "fault:insightsAccountIdor",
+      "kind": "fault",
+      "flag": "insightsAccountIdor",
+      "title": "Insights answers for someone else's account",
+      "family": "Security / IDOR",
+      "verdict": "REPORT",
+      "where": "GET /api/bank/insights?account=<another customer's account id>",
+      "meaning": "The bank checks that the id is a real account, not that it is yours, so another customer's spending, payees and income come back. The page only offers your own accounts, so it never shows there; only a request with someone else's id does. Every other route asks 'is this account the caller's?'; this one forgot.",
+      "hint": "Sign up twice, in two browsers. Signed in as the first, ask Insights about the second customer's account id.",
+      "specs": [
+        "tests/e2e/app/bank-insights-bugs.spec.ts"
+      ]
+    },
+    {
+      "id": "fault:bankSignupEmailCase",
+      "kind": "fault",
+      "flag": "bankSignupEmailCase",
+      "title": "Signing up with capitals in the email makes an account you can't log in to",
+      "family": "Validation",
+      "verdict": "REPORT",
+      "where": "/app/signup with an email like New.Person@example.com, then /app/login",
+      "meaning": "Sign-up stores the email as typed, but log-in lowers it before looking it up, so the two never match: the account exists and can't be entered. The email column compares letter for letter, so Maya.New@ and maya.new@ also become two accounts. One identifier needs one rule everywhere it is written or read.",
+      "hint": "Sign up with capital letters in your email, log out, then log in with exactly what you typed.",
+      "specs": [
+        "tests/e2e/app/bank-more-bugs.spec.ts"
+      ]
+    },
+    {
+      "id": "fault:bankLoanRejectPays",
+      "kind": "fault",
+      "flag": "bankLoanRejectPays",
+      "title": "A rejected loan still pays the money in",
+      "family": "Workflow / state",
+      "verdict": "REPORT",
+      "where": "/app/admin/loans (an Admin rejects the loan, alex@sandboxbank.test), then the customer's /app/bank",
+      "meaning": "The loan is saved as rejected and the customer is told so, but the money is paid in as if it were approved, with a loan payment row in the history. The status is right everywhere you look first; only the balance shows it.",
+      "hint": "Ask for a loan as a customer, reject it as an Admin, then read the customer's balance and history.",
+      "specs": [
+        "tests/e2e/app/bank-more-bugs.spec.ts"
+      ]
+    },
+    {
+      "id": "fault:bankLoyaltyCountsRefunds",
+      "kind": "fault",
+      "flag": "bankLoyaltyCountsRefunds",
+      "title": "A refunded order still counts towards your loyalty discount",
+      "family": "Business logic",
+      "verdict": "REPORT",
+      "where": "/app/shop/cart after a big order is refunded (an Admin refunds it on /app/admin/shop-orders)",
+      "meaning": "The tier adds up every order the customer placed, refunded ones too, so money that came back still buys the bigger discount, and checkout charges the lower price. The rule is that refunds are left out. The cart, the product page and checkout read the same tier through REST and GraphQL.",
+      "hint": "Spend past a loyalty tier in one order, have an Admin refund it, then put something in the cart and read the discount.",
+      "specs": [
+        "tests/e2e/app/bank-more-bugs.spec.ts"
+      ]
+    },
+    {
+      "id": "fault:bankAlertRepeats",
+      "kind": "fault",
+      "flag": "bankAlertRepeats",
+      "title": "A price alert tells you again on every visit",
+      "family": "State",
+      "verdict": "REPORT",
+      "where": "/app/markets/BTC (set an alert the price has already reached), then the bell",
+      "meaning": "An alert should fire once and be marked fired. It is never marked, so every request checks it again and adds another notification, and the alert still reads as armed. A state change that never happens repeats forever.",
+      "hint": "Set an alert the price has already passed, then use the bank for a minute and count the bell's notifications.",
+      "specs": [
+        "tests/e2e/app/bank-more-bugs.spec.ts"
+      ]
+    },
+    {
+      "id": "fault:bankCardUnfreezeOwn",
+      "kind": "fault",
+      "flag": "bankCardUnfreezeOwn",
+      "title": "A customer can unfreeze a card the bank froze",
+      "family": "Access control",
+      "verdict": "REPORT",
+      "where": "PATCH /api/bank/cards/<id> with status active (or GraphQL updateCard), after an Admin freezes the card on /app/admin/users",
+      "meaning": "Only the bank may undo a bank freeze, so the customer's unfreeze should be refused with CARD_FROZEN_BY_BANK. The check is skipped, so the card works again. The page disables the button, which hides it from anyone who only clicks; both doors, the cards route and GraphQL's updateCard, skip the same check.",
+      "hint": "Have an Admin freeze your card. The Cards page won't let you unfreeze it; send the unfreeze through the API.",
+      "specs": [
+        "tests/e2e/app/bank-more-bugs.spec.ts"
+      ]
     }
   ]
 }

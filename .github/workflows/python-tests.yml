@@ -4,8 +4,9 @@ name: Python Tests
 # started on the runner (tests/python, its helpers in framework/python). UI
 # tests, API tests, and one test that uses both in a single flow.
 #
-# By hand, or once a day from the Daily Regression (workflow_call; Asaf's yes,
-# 2026-12-01). Never on a pull request: the Python tests repeat checks the
+# By hand (every test, or one of the two suites: api or e2e), or once a day
+# from the Daily Regression (workflow_call; Asaf's yes, 2026-12-01), which
+# runs every test. Never on a pull request: the Python tests repeat checks the
 # Playwright suite already makes, so they are not part of PR Validation and
 # no required check. The test runner's Python suites run the same set-up
 # (.github/actions/python-suite).
@@ -15,6 +16,18 @@ name: Python Tests
 
 on:
   workflow_dispatch:
+    inputs:
+      # Which of the tests to run, in the test runner's two Python suites
+      # (scripts/test-runner/catalog.js, pythonTypeOf). The Daily Regression
+      # calls this workflow with no inputs, so it always runs all of them.
+      suite:
+        description: "all; api (files ending _api.py, no browser); or e2e (the rest, with the browser)"
+        type: choice
+        options:
+          - all
+          - api
+          - e2e
+        default: all
   workflow_call:
 
 permissions:
@@ -54,9 +67,22 @@ jobs:
         timeout-minutes: 12
         uses: ./.github/actions/python-suite
 
-      # Builds the pages, starts the bank, runs every test in tests/python.
+      # Builds the pages, starts the bank, and runs the files the suite input
+      # picks: every one (all, and the daily run), those ending _api.py (api),
+      # or the rest (e2e). The input reaches the script through the
+      # environment, never pasted into it, and anything else stops the run.
       - name: Run the Python suite
-        run: npm run test:py
+        env:
+          SUITE: ${{ inputs.suite || 'all' }}
+        run: |
+          case "$SUITE" in
+            all) files=() ;;
+            api) files=(tests/python/test_*_api.py) ;;
+            e2e) mapfile -t files < <(ls tests/python/test_*.py | grep -v '_api\.py$') ;;
+            *) echo "::error::Unknown suite '$SUITE': use all, api or e2e."; exit 1 ;;
+          esac
+          echo "Suite: $SUITE (${files[*]:-every file in tests/python})"
+          npm run test:py -- "${files[@]}"
 
       # The JUnit report and the bank's log, kept for a week.
       - name: Upload the report

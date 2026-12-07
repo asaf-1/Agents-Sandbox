@@ -58,6 +58,8 @@ jobs:
       # so every kubectl below passes it rather than looking in `default`.
       NAMESPACE: agents-playground
       DEPLOYMENT: deployment/agents-playground
+      # The Insights service the bank calls (k8s/25-insights-deployment.yaml).
+      INSIGHTS_DEPLOYMENT: deployment/sandbox-insights
       # Pinned to the version verified locally. kind is a single static binary,
       # so this is an exact-version install rather than a floating action.
       KIND_VERSION: v0.33.0
@@ -236,6 +238,20 @@ jobs:
           echo "::error::The app image failed to build three times. A 429 or 'toomanyrequests' in the log above means Docker Hub is still refusing (did the log-in step run?); anything else is a real build failure."
           exit 1
 
+      - name: Build Insights image
+        if: steps.policy.outputs.should_run == 'true'
+        shell: bash
+        run: |
+          # The Insights service (services/insights), from its own folder, with
+          # the same SHA tag and flags as the app's. Its base is the app's
+          # (node:26-bookworm-slim), which the step above already pulled, so it
+          # downloads nothing new and needs no retry.
+          docker build \
+            --provenance=false \
+            --sbom=false \
+            -t "sandbox-insights:$CANARY_SHA" \
+            services/insights
+
       # --- provisioner: kind ---------------------------------------------------
 
       - name: Create cluster (kind)
@@ -250,7 +266,7 @@ jobs:
           # replaced by `docker push` to a registry, and the Deployment's
           # imagePullPolicy moves from Never to IfNotPresent. Nothing else in
           # this workflow changes.
-          kind load docker-image "agents-playground:$CANARY_SHA" --name "$CLUSTER_NAME"
+          kind load docker-image "agents-playground:$CANARY_SHA" "sandbox-insights:$CANARY_SHA" --name "$CLUSTER_NAME"
 
       - name: Install the ingress controller (kind)
         if: steps.policy.outputs.should_run == 'true' && steps.policy.outputs.provisioner == 'kind'
@@ -292,12 +308,14 @@ jobs:
           # debugging a later, unrelated failure chasing a ghost. Rewriting the
           # copy rather than the checkout keeps the working tree clean.
           image="agents-playground:$CANARY_SHA"
+          insights_image="sandbox-insights:$CANARY_SHA"
           dir="$RUNNER_TEMP/k8s"
 
           rm -rf "$dir"
           mkdir -p "$dir"
           cp k8s/*.yaml "$dir/"
           sed -i "s|image: agents-playground:local|image: $image|" "$dir/20-deployment.yaml"
+          sed -i "s|image: sandbox-insights:local|image: $insights_image|" "$dir/25-insights-deployment.yaml"
 
           # An unmatched sed would quietly deploy the nonexistent :local tag and
           # surface three minutes later as a rollout timeout. Fail here, named.
@@ -305,6 +323,19 @@ jobs:
             echo "::error::Image substitution failed. k8s/20-deployment.yaml no longer contains the literal 'image: agents-playground:local' that this step rewrites."
             exit 1
           }
+          grep -q "image: $insights_image" "$dir/25-insights-deployment.yaml" || {
+            echo "::error::Image substitution failed. k8s/25-insights-deployment.yaml no longer contains the literal 'image: sandbox-insights:local' that this step rewrites."
+            exit 1
+          }
+
+          # The secret the bank and the Insights service share: a random value
+          # made here, masked, and never written in k8s/ (Terraform makes its
+          # own with random_password). The namespace first, for the Secret.
+          kubectl apply -f "$dir/00-namespace.yaml"
+          secret=$(openssl rand -hex 24)
+          echo "::add-mask::$secret"
+          kubectl create secret generic sandbox-insights-secret \
+            -n "$NAMESPACE" --from-literal=secret="$secret"
 
           kubectl apply -f "$dir"
 
@@ -331,19 +362,24 @@ jobs:
         if: steps.policy.outputs.should_run == 'true' && steps.policy.outputs.provisioner == 'terraform'
         shell: bash
         run: |
-          # The same terraform/ as npm run k8s:tf:up, fed the SHA-tagged image
-          # built above: the cluster from kind/kind-config.yaml, kind load, then
-          # the two manifests with only the tag swapped. Apply itself waits for
-          # the rollout. A first apply shows the cluster's credentials only as
-          # "(known after apply)", so nothing secret reaches this public log.
+          # The same terraform/ as npm run k8s:tf:up, fed the two SHA-tagged
+          # images built above: the cluster from kind/kind-config.yaml, kind
+          # load, the shared secret, then the manifests with only the tags
+          # swapped. Apply itself waits for the rollouts. A first apply shows
+          # the cluster's credentials only as "(known after apply)", and the
+          # secret as "(sensitive value)", so nothing secret reaches this
+          # public log.
           terraform -chdir=terraform init -input=false
-          terraform -chdir=terraform apply -input=false -auto-approve -var "image_tag=$CANARY_SHA"
+          terraform -chdir=terraform apply -input=false -auto-approve -var "image_tag=$CANARY_SHA" -var "insights_image_tag=$CANARY_SHA"
 
       # --- shared: everything after the cluster is up --------------------------
 
       - name: Wait for rollout
         if: steps.policy.outputs.should_run == 'true'
-        run: kubectl rollout status "$DEPLOYMENT" -n "$NAMESPACE" --timeout=180s
+        shell: bash
+        run: |
+          kubectl rollout status "$DEPLOYMENT" -n "$NAMESPACE" --timeout=180s
+          kubectl rollout status "$INSIGHTS_DEPLOYMENT" -n "$NAMESPACE" --timeout=180s
 
       - name: Probe health through the Service
         if: steps.policy.outputs.should_run == 'true'
@@ -366,6 +402,10 @@ jobs:
 
       - name: Run the bank canary against the cluster
         if: steps.policy.outputs.should_run == 'true'
+        # First scripts/k8s-test.js checks that the bank's pod gets Insights
+        # from the service's pod (the traffic rules and the shared Secret),
+        # one sign-up and one call. Then the bank canary.
+        #
         # scripts/k8s-test.js pins PLAYWRIGHT_EXTERNAL_TARGET so Playwright can
         # only reach the cluster. Without it, CI would abort with "port already
         # used" because the kind node holds the port and reuseExistingServer is
@@ -381,6 +421,8 @@ jobs:
           kubectl describe "$DEPLOYMENT" -n "$NAMESPACE" > .artifacts/k8s-canary-deployment.txt 2>&1 || true
           kubectl describe pods -l app=agents-playground -n "$NAMESPACE" > .artifacts/k8s-canary-pods.txt 2>&1 || true
           kubectl logs -l app=agents-playground -n "$NAMESPACE" --tail=500 --all-containers > .artifacts/k8s-canary-app.log 2>&1 || true
+          kubectl describe pods -l app=sandbox-insights -n "$NAMESPACE" > .artifacts/k8s-canary-insights-pods.txt 2>&1 || true
+          kubectl logs -l app=sandbox-insights -n "$NAMESPACE" --tail=500 --all-containers > .artifacts/k8s-canary-insights.log 2>&1 || true
           kubectl get events -n "$NAMESPACE" --sort-by=.lastTimestamp > .artifacts/k8s-canary-events.txt 2>&1 || true
 
       - name: Upload canary artifacts

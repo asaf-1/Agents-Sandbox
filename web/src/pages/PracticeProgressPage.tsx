@@ -88,7 +88,7 @@ function ProgressLine({
     return <p className="state">Loading your progress…</p>;
   }
   const count = progress.found.length;
-  // "3 of 44 found", or only "3 found" until the list says how many there are.
+  // "3 of 54 found", or only "3 found" until the list says how many there are.
   return (
     <div className="practice-progress">
       <p data-testid="practice-progress">

@@ -377,7 +377,14 @@ async function requestLoan(
 // Approving pays the loan into its account, in the same transaction that
 // marks it approved, so a loan is never approved without its money or paid
 // twice. A loan that was already decided can't be decided again.
-async function decideLoan(db, { loanId, deciderId, decision, note }) {
+//
+// INTENTIONAL DEFECT (bankLoanRejectPays, REPORT): with rejectPaysBug (the
+// flag armed for the Admin who decides) a rejected loan is paid in too, with
+// its history row, while it is saved and announced as rejected.
+async function decideLoan(
+  db,
+  { loanId, deciderId, decision, note, rejectPaysBug = false },
+) {
   await db.transaction(async (tx) => {
     // Lock the loan's row so two decisions at once cannot both pass.
     const { rows } = await tx.query(
@@ -389,7 +396,7 @@ async function decideLoan(db, { loanId, deciderId, decision, note }) {
       throw new AlreadyDecidedError("already decided");
     }
     // Approved: pay the amount into the account, with its history row.
-    if (decision === "approve") {
+    if (decision === "approve" || rejectPaysBug) {
       const credit = await tx.query(
         `UPDATE bank_money_accounts SET balance_cents = balance_cents + $2
           WHERE id = $1 RETURNING balance_cents`,

@@ -29,7 +29,7 @@ This vault is the shared **second brain** for every agent and human on this proj
 ## Project Notes
 
 - [[01 Project Map]] — canonical code layout
-- [[02 Test Map]] — canonical test inventory (143 Playwright: 141 pass / 2 skip + 4 Vitest) + per-suite commands
+- [[02 Test Map]] — canonical test inventory (779 Playwright: 777 pass / 2 skip, 18 Vitest, 15 Python) + per-suite commands
 - [[03 Agent and Obsidian Workflow]] — how agents and the vault work together
 - [[04 Daily Regression Automation]] — scheduled regression _(CI/merge policy superseded by [[09 Infrastructure and CI Map]])_
 - [[05 Enterprise Infrastructure Rules]] — infra rules _(merge-gate policy superseded by [[09 Infrastructure and CI Map]])_
@@ -65,6 +65,7 @@ This vault is the shared **second brain** for every agent and human on this proj
 ## Quick Commands
 
 - `npm run start`
+- `npm run dev:all` (the app with its Insights service on 4175)
 - `npm run test:sanity`
 - `npm run test:canary` (the bank canary, run after a merge)
 - `npm run k6:baseline` (k6 load test on a fresh bank on this PC; also `load`, `stress`, `spike`, `soak`, `breakpoint`; the test runner's Performance (k6) suites run them on GitHub)

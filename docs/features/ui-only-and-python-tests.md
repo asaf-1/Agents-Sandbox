@@ -5,13 +5,14 @@
 Two more ways the bank is tested, next to the fast browser tests that set up
 their data through the API.
 
-- **UI-only tests (TypeScript):** 37 Playwright tests that do everything a
+- **UI-only tests (TypeScript):** 40 Playwright tests that do everything a
   person does, through the page. They sign up with the form, click and type,
   and read every result off the screen. They never call the API. They cover
   every screen of the bank and both sides of every flow: the sender and the
   receiver, the asker and the payer, the customer and the staff member.
-- **The Python suite:** 12 tests with [pytest](https://pytest.org) and
-  Playwright for Python. A test can use the page, the API, or both in one flow.
+- **The Python suite:** 15 tests with [pytest](https://pytest.org) and
+  Playwright for Python. A test can use the page, the API, or both in one flow,
+  and the Insights tests use the bank's own Python SDK.
 
 ```mermaid
 flowchart LR
@@ -50,6 +51,7 @@ What they cover, file by file in `tests/e2e/app/`:
 | `react-bank-sign-in-form.spec.ts`        | Sign up's errors; a wrong password; sent to log in and brought back                                                                  |
 | `react-bank-profile-form.spec.ts`        | Cancel keeps the profile; a country the bank refuses                                                                                 |
 | `react-bank-payee-form.spec.ts`          | The payee form's errors; Cancel on Delete keeps the payee                                                                            |
+| `react-bank-insights-flow.spec.ts`       | Insights signed out and back; a new customer's empty month; money moved with the forms, read from both accounts                      |
 
 Two people means two browsers in one test, each signed up with the form.
 Staff sign in with the bank's own Log in form. Their helpers are in
@@ -79,7 +81,13 @@ npm run test:py -- -k transfer   # only tests with "transfer" in the name
   files), the helpers and fixtures in `framework/python/`, the settings in
   `config/pytest.ini`.
 - **Its own bank:** the suite starts its own copy of the bank on a free port,
-  on an in-memory database. It never uses port 4173 or a real database.
+  on an in-memory database, with the Insights service beside it on a port of
+  its own. It never uses port 4173 or a real database.
+- **The bank's Python SDK:** `framework/python/bank_sdk/`, written by hand
+  with httpx: a method per API call, and `BankApiError` with the status and
+  the bank's code when the answer isn't the one the API documents. The
+  `new_client` fixture gives a test a client of its own per customer. See the
+  [Insights documentation](insights.md).
 - **Pinned packages:** `config/python-requirements.txt` pins each package to
   one version with the SHA256 of each file pip may install, on Windows and on
   Linux. pip refuses anything else (`--require-hashes`).
@@ -91,11 +99,12 @@ npm run test:py -- -k transfer   # only tests with "transfer" in the name
   money on the Transfer page, then asks the API for the balances and the
   history.
 
-| File                | Tests | What                                                                                    |
-| ------------------- | ----- | --------------------------------------------------------------------------------------- |
-| `test_bank_ui.py`   | 5     | Sign up, sign out and in, a transfer, a bill, a log-in redirect                         |
-| `test_bank_api.py`  | 6     | Sign-up, a wrong password, a transfer, zero refused, someone else's account, signed out |
-| `test_bank_both.py` | 1     | Money moved on the page, checked through the API                                        |
+| File                   | Tests | What                                                                                            |
+| ---------------------- | ----- | ----------------------------------------------------------------------------------------------- |
+| `test_bank_ui.py`      | 5     | Sign up, sign out and in, a transfer, a bill, a log-in redirect                                 |
+| `test_bank_api.py`     | 6     | Sign-up, a wrong password, a transfer, zero refused, someone else's account, signed out         |
+| `test_bank_both.py`    | 1     | Money moved on the page, checked through the API                                                |
+| `test_insights_api.py` | 3     | Through the SDK: every Insights figure equals the history added up; an own move; someone else's |
 
 ## In the test runner
 
@@ -112,7 +121,9 @@ Run sets Python up on the GitHub machine by itself.
 ## On GitHub
 
 - **Python Tests** (`python-tests.yml`) runs the suite by hand, and once a day
-  inside the Daily Regression.
+  inside the Daily Regression. By hand it can run every test (`all`, the
+  default) or one suite: `api` (the files ending `_api.py`) or `e2e` (the
+  rest). The daily run always runs all of them.
 - It is never on a pull request. The Python tests repeat checks the
   Playwright suite already makes, so they don't slow down every PR.
 - The UI-only tests are part of the normal suite, so they run on every PR

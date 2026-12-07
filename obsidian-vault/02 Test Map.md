@@ -186,7 +186,7 @@ When a new UI-heavy page is added, extend the fixture model instead of scatterin
 - Scenario artifacts are written to `.artifacts/scenarios/<scenario>/`
 - Test run output is written to `.artifacts/test-results`
 - HTML reports are written to `.artifacts/playwright-report`
-- The current full suite count is `62` tests across the `setup`, `authenticated`, and `default` projects (60 passed / 2 skipped); the skips are the live OpenAI smoke (unless `RUN_LIVE_OPENAI_AGENT_TEST=true` and `OPENAI_API_KEY` are set) and the `test.fixme()` stale-CTA healer demo in `tests/e2e/generated/`
+- The current full suite count is `779` tests across the `setup`, `authenticated`, and `default` projects (777 passed / 2 skipped); the skips are the live OpenAI smoke (unless `RUN_LIVE_OPENAI_AGENT_TEST=true` and `OPENAI_API_KEY` are set) and the `test.fixme()` stale-CTA healer demo in `tests/e2e/generated/`
 - Auth storageState is written to `.artifacts/auth/admin.json` by the `setup` project
 
 ## Exact Commands
@@ -197,7 +197,7 @@ When a new UI-heavy page is added, extend the fixture model instead of scatterin
 npm.cmd run test:e2e
 ```
 
-Use this for full regression. Success looks like 60 deterministic tests passing with 2 skipped by default (the live OpenAI smoke and the `tests/e2e/generated/` stale-CTA healer demo), and the HTML report under `.artifacts/playwright-report/`.
+Use this for full regression. Success looks like 777 deterministic tests passing with 2 skipped by default (the live OpenAI smoke and the `tests/e2e/generated/` stale-CTA healer demo), and the HTML report under `.artifacts/playwright-report/`.
 
 ### Run the category suites
 

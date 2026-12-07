@@ -44,6 +44,8 @@ const FILES = {
   e2eDocker: "Dockerfile.e2e",
   appDocker: "Dockerfile",
   runnerDocker: "test-runner/Dockerfile",
+  // The Insights service's image, on the bank's own base (since 2026-12-07).
+  insightsDocker: "services/insights/Dockerfile",
   workflows: ".github/workflows",
   tfValidate: ".github/workflows/terraform-validate.yml",
   k8sCanary: ".github/workflows/k8s-canary.yml",
@@ -249,8 +251,9 @@ function readPins() {
     /^FROM mcr\.microsoft\.com\/playwright:v(\S+?)-(\w+)@(sha256:[0-9a-f]{64})/m,
   );
 
-  // Every copy of Node's major version: the workflows, then the two
-  // Dockerfiles.
+  // Every copy of Node's major version: the workflows, then the three
+  // Dockerfiles built on a Node image (the guard in infra-versions.spec.ts
+  // fails if one is added that isn't read here).
   const nodeCopies = [];
   for (const file of workflowFiles()) {
     for (const major of nodeVersionsIn(read(file))) {
@@ -265,6 +268,17 @@ function readPins() {
     nodeCopies.push({
       file: FILES.appDocker,
       major: +appNode[1],
+      kind: "docker",
+    });
+  }
+  const insightsNode = read(FILES.insightsDocker).match(
+    /^FROM node:(\d+)-bookworm-slim/m,
+  );
+  // The Insights service's Dockerfile.
+  if (insightsNode) {
+    nodeCopies.push({
+      file: FILES.insightsDocker,
+      major: +insightsNode[1],
       kind: "docker",
     });
   }
@@ -930,10 +944,11 @@ async function planUpdates(pins, { now = Date.now() } = {}) {
     const to = eligible.major;
     const tags = {
       [FILES.appDocker]: `${to}-bookworm-slim`,
+      [FILES.insightsDocker]: `${to}-bookworm-slim`,
       [FILES.runnerDocker]: `${to}-alpine`,
     };
     // Both Docker images must exist first.
-    for (const tag of Object.values(tags)) {
+    for (const tag of new Set(Object.values(tags))) {
       if (!(await dockerHubTagExists("node", tag))) {
         notes.push(
           `Node ${to} is LTS, but the Docker image node:${tag} is not on Docker Hub yet, so Node waits.`,
@@ -951,7 +966,7 @@ async function planUpdates(pins, { now = Date.now() } = {}) {
       edits: files.map((file) => ({
         file,
         apply: (t) =>
-          file === FILES.appDocker
+          file === FILES.appDocker || file === FILES.insightsDocker
             ? t.replace(
                 /^FROM node:\d+-bookworm-slim/m,
                 `FROM node:${tags[file]}`,

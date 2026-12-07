@@ -257,6 +257,24 @@ const FLAG_DEFAULTS = {
   bankIdempotencyMismatch: false,
   bankAuditGraphqlGap: false,
   bankRefundNoEntry: false,
+  // Insights (md/plans/insights-service-plan.md, Part 7): three in the
+  // Insights service (services/insights/insights.js; the bank sends the armed
+  // ones with each call), one on the page (web/src/pages/InsightsPage.tsx),
+  // one in the bank (bank/insights.js).
+  insightsOpeningCounted: false,
+  insightsShareOfIncome: false,
+  insightsOwnTransferCounted: false,
+  insightsRefundAsSpend: false,
+  insightsAccountIdor: false,
+  // Parts of the bank that had none (Part 7): sign-up (bank/routes.js), loans
+  // (bank/loans.js), the shop's loyalty tier (bank/shop.js), price alerts
+  // (bank/exchange.js) and a bank freeze on a card (bank/routes.js,
+  // bank/graphql.js).
+  bankSignupEmailCase: false,
+  bankLoanRejectPays: false,
+  bankLoyaltyCountsRefunds: false,
+  bankAlertRepeats: false,
+  bankCardUnfreezeOwn: false,
 };
 // The values each flag may be set to; anything else is refused.
 const FLAG_CATALOG = {
@@ -308,6 +326,16 @@ const FLAG_CATALOG = {
   bankIdempotencyMismatch: { values: [true, false] },
   bankAuditGraphqlGap: { values: [true, false] },
   bankRefundNoEntry: { values: [true, false] },
+  insightsOpeningCounted: { values: [true, false] },
+  insightsShareOfIncome: { values: [true, false] },
+  insightsOwnTransferCounted: { values: [true, false] },
+  insightsRefundAsSpend: { values: [true, false] },
+  insightsAccountIdor: { values: [true, false] },
+  bankSignupEmailCase: { values: [true, false] },
+  bankLoanRejectPays: { values: [true, false] },
+  bankLoyaltyCountsRefunds: { values: [true, false] },
+  bankAlertRepeats: { values: [true, false] },
+  bankCardUnfreezeOwn: { values: [true, false] },
 };
 
 // The back office keeps its state in memory: managed users, flaky-order

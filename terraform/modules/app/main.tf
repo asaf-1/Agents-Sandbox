@@ -1,7 +1,8 @@
 # The app: every manifest in k8s/, applied as written, the namespace and the
-# ConfigMap first. The root reads the folder and rewrites the one Deployment
-# (image tag, config checksum); this module applies what it is handed and
-# guards the two rewrites.
+# ConfigMap first. The root reads the folder and rewrites the two Deployments
+# (the bank's image tag and config checksum, the Insights service's image tag);
+# this module applies what it is handed, guards the rewrites, and makes the one
+# object that is not in k8s/: the Secret the bank and the service share.
 
 # Only a lower bound: the exact version is pinned once, in terraform/versions.tf
 # and the lock file, so a Dependabot bump has no second copy to miss.
@@ -10,6 +11,10 @@ terraform {
     kubectl = {
       source  = "alekc/kubectl"
       version = ">= 2.4"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = ">= 3.0"
     }
   }
 }
@@ -49,6 +54,55 @@ variable "config_source" {
   type        = string
 }
 
+variable "insights_deployment_name" {
+  description = "The Insights service's Deployment, whose image tag the root also rewrites."
+  type        = string
+}
+
+variable "insights_deployment_source" {
+  description = "That Deployment as it is on disk, before the rewrite, for the guard."
+  type        = string
+}
+
+variable "insights_source_image_line" {
+  description = "The image line the root replaces in it; it must exist on disk."
+  type        = string
+}
+
+variable "namespace" {
+  description = "The namespace k8s/00-namespace.yaml creates, for the Secret made here."
+  type        = string
+}
+
+# The secret the bank and the Insights service share (the bank sends it, the
+# service checks it). Made here, so it is never written in this repository;
+# it lives only in the state, on the machine that ran apply, and in the cluster.
+# Letters and digits only, as it travels in a header.
+resource "random_password" "insights_secret" {
+  length  = 48
+  special = false
+}
+
+# The Secret both Deployments read it from. After the namespace, and before
+# the Deployments, so the service's pod never starts without it. yaml_body is
+# sensitive in the provider, so a plan shows "(sensitive value)", never the
+# secret.
+resource "kubectl_manifest" "insights_secret" {
+  yaml_body = yamlencode({
+    apiVersion = "v1"
+    kind       = "Secret"
+    type       = "Opaque"
+    metadata = {
+      name      = "sandbox-insights-secret"
+      namespace = var.namespace
+      labels    = { app = "sandbox-insights" }
+    }
+    data = { secret = base64encode(random_password.insights_secret.result) }
+  })
+
+  depends_on = [kubectl_manifest.first]
+}
+
 # The namespace and the ConfigMap, applied before the rest. Only the ones that
 # exist: the module still works with a folder that has neither.
 resource "kubectl_manifest" "first" {
@@ -71,15 +125,20 @@ resource "kubectl_manifest" "app" {
     update = "3m"
   }
 
-  depends_on = [kubectl_manifest.first]
+  depends_on = [kubectl_manifest.first, kubectl_manifest.insights_secret]
 
   lifecycle {
     # An unmatched replace() would quietly deploy the :local tag, which does not
     # exist on the node, and surface minutes later as a rollout timeout. Checked
-    # only for the one file that is rewritten.
+    # only for the two files that are rewritten.
     precondition {
       condition     = each.key != var.deployment_name || strcontains(var.deployment_source, var.source_image_line)
       error_message = "k8s/${var.deployment_name} no longer contains the literal '${var.source_image_line}' that terraform/main.tf rewrites."
+    }
+
+    precondition {
+      condition     = each.key != var.insights_deployment_name || strcontains(var.insights_deployment_source, var.insights_source_image_line)
+      error_message = "k8s/${var.insights_deployment_name} no longer contains the literal '${var.insights_source_image_line}' that terraform/main.tf rewrites."
     }
 
     # Without this the annotation would keep its placeholder value, a settings
@@ -98,8 +157,9 @@ resource "kubectl_manifest" "app" {
 #
 # Marked sensitive because the provider marks yaml_body sensitive - a manifest
 # may carry a Secret - and the mark travels with the value. Nothing in k8s/ is
-# secret, but an output has to say so explicitly or Terraform refuses it. The
-# tests can still read the bodies; they only cannot print them.
+# secret (the one Secret is made above and is not in these maps), but an output
+# has to say so explicitly or Terraform refuses it. The tests can still read
+# the bodies; they only cannot print them.
 output "applied_first" {
   value     = { for name, manifest in kubectl_manifest.first : name => manifest.yaml_body }
   sensitive = true

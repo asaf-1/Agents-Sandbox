@@ -1,6 +1,7 @@
 # The cluster: a kind cluster built from the decoded kind/kind-config.yaml the
-# root hands in, plus the load of the app image onto its node. Everything the
-# kubectl provider at the root needs comes back out as outputs.
+# root hands in, plus the load of the two images (the bank and the Insights
+# service) onto its node. Everything the kubectl provider at the root needs
+# comes back out as outputs.
 #
 # A module is a folder of Terraform with inputs and outputs, like a function.
 # Splitting the root into cluster, ingress and app made each part readable on
@@ -27,6 +28,11 @@ variable "kind_config" {
 
 variable "image" {
   description = "The app image to load onto the node, name:tag, already built in the local Docker engine."
+  type        = string
+}
+
+variable "insights_image" {
+  description = "The Insights service's image (services/insights) to load onto the node, name:tag, already built in the local Docker engine."
   type        = string
 }
 
@@ -99,6 +105,16 @@ resource "terraform_data" "image_load" {
 
   provisioner "local-exec" {
     command = "kind load docker-image ${var.image} --name ${kind_cluster.this.name}"
+  }
+}
+
+# The Insights service's image, loaded the same way. A resource of its own, so a
+# change to one image loads only that one: the bank's is about 950 MB.
+resource "terraform_data" "insights_image_load" {
+  triggers_replace = [kind_cluster.this.id, var.insights_image]
+
+  provisioner "local-exec" {
+    command = "kind load docker-image ${var.insights_image} --name ${kind_cluster.this.name}"
   }
 }
 

@@ -8,6 +8,8 @@ and each test a fresh browser context:
 - `api`: a request context of its own, for tests that only call the API.
 - `new_context`: makes more contexts (a second customer, staff), each closed
   when the test ends.
+- `new_client`: makes clients of the bank's Python SDK (framework/python/
+  bank_sdk), one visitor each, with no browser; each closed when the test ends.
 
 Every test prints its [RESULT] block when it ends (framework/python/result_block.py).
 """
@@ -29,6 +31,7 @@ from playwright.sync_api import (
 )
 
 import result_block
+from bank_sdk import BankClient
 from bank_server import BankServer
 
 # Every check waits up to 10 seconds, enough for a slow GitHub runner.
@@ -103,6 +106,23 @@ def page(new_context: Callable[[], BrowserContext]) -> Iterator[Page]:
 @pytest.fixture
 def api(new_context: Callable[[], BrowserContext]) -> APIRequestContext:
     return new_context().request
+
+
+# Makes SDK clients on the bank's address, each a visitor with its own
+# cookies. Every call they make goes into the [RESULT] block, and every one is
+# closed at the end.
+@pytest.fixture
+def new_client(bank: BankServer) -> Iterator[Callable[[], BankClient]]:
+    made: list = []
+
+    def make() -> BankClient:
+        client = BankClient(bank.base_url, on_call=result_block.record_call)
+        made.append(client)
+        return client
+
+    yield make
+    for client in made:
+        client.close()
 
 
 # Keeps each phase's report on the test, so the block can say how it ended.

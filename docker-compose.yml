@@ -29,5 +29,36 @@ services:
       - "127.0.0.1:16686:16686"
       - "127.0.0.1:4318:4318"
 
+  # Sandbox Bank and its Insights service as two containers that talk
+  # (md/plans/insights-service-plan.md, 4.2). Only when asked: the "services"
+  # profile keeps them out of a plain `docker compose up`. Name the two, or
+  # qa-runner (above, no profile) starts with them:
+  #   docker compose --profile services up --build sandbox-bank sandbox-insights
+  # then http://127.0.0.1:4373/app/insights (not 4173, which the dev server and
+  # the tests use). Ctrl+C stops both;
+  #   docker compose --profile services rm -sf sandbox-bank sandbox-insights
+  # removes them. Never in CI.
+  sandbox-bank:
+    profiles: ["services"]
+    build:
+      context: .
+    # Only what is listed here reaches the container, so no DATABASE_URL:
+    # the bank runs PGlite in memory and never touches Neon.
+    environment:
+      INSIGHTS_URL: http://sandbox-insights:4175
+      INSIGHTS_SECRET: ${INSIGHTS_SECRET:-compose-local-only-insights-secret}
+    ports:
+      - "127.0.0.1:4373:4173"
+
+  sandbox-insights:
+    profiles: ["services"]
+    build:
+      context: services/insights
+    # The default secret guards nothing real: no port is published, so only
+    # the bank reaches the service, on the network the two share. The cluster
+    # and Render make random ones.
+    environment:
+      INSIGHTS_SECRET: ${INSIGHTS_SECRET:-compose-local-only-insights-secret}
+
 volumes:
   qa_runner_node_modules:

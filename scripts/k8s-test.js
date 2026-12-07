@@ -26,8 +26,9 @@ const { spawnSync } = require("node:child_process");
 const PORT = process.env.K8S_CANARY_PORT || "4273";
 // The address the tests reach the cluster on.
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-// The app's deployment in the cluster.
+// The app's deployment in the cluster, and the Insights service's.
 const DEPLOYMENT = "deployment/agents-playground";
+const INSIGHTS_DEPLOYMENT = "deployment/sandbox-insights";
 
 // --full (npm run k8s:test:full) runs the whole Playwright suite against the
 // cluster instead of the bank canary. k8s-canary.yml keeps calling plain
@@ -85,6 +86,63 @@ if (ready.status !== 0) {
   process.exit(1);
 }
 
+// The Insights service's Deployment too (k8s/25-insights-deployment.yaml).
+const insightsReady = run(
+  `kubectl wait --for=condition=available ${INSIGHTS_DEPLOYMENT} -n agents-playground --timeout=60s`,
+);
+if (insightsReady.status !== 0) {
+  console.error(
+    `\n${INSIGHTS_DEPLOYMENT} is not available. See: kubectl describe ${INSIGHTS_DEPLOYMENT} -n agents-playground\n`,
+  );
+  process.exit(1);
+}
+
+// The Insights service answers through the bank (md/plans/insights-service-
+// plan.md, 4.3). No test on the PC can show these parts: the bank's way out to
+// the service (k8s/40-networkpolicy.yaml), the service letting only the bank in
+// (k8s/45-insights-networkpolicy.yaml), and the Secret the two share. A new
+// customer signs up and asks the bank for Insights; the bank asks the service's
+// pod. A few tries, since traffic rules can take a moment on a new cluster.
+async function probeInsights() {
+  const signUp = await fetch(`${BASE_URL}/api/bank/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      fullName: "Cluster Insights Probe",
+      email: `k8s-insights-${Date.now()}@example.test`,
+      password: "practice123",
+      acceptTerms: true,
+    }),
+  });
+  if (signUp.status !== 201) {
+    console.error(
+      `\nSign-up for the Insights probe answered ${signUp.status}.\n`,
+    );
+    process.exit(1);
+  }
+  const cookie = (signUp.headers.get("set-cookie") || "").split(";")[0];
+
+  let last = {};
+  for (let attempt = 1; attempt <= 10; attempt += 1) {
+    const answer = await fetch(`${BASE_URL}/api/bank/insights`, {
+      headers: { cookie },
+    });
+    last = await answer.json().catch(() => ({}));
+    if (answer.ok && last.available === true) {
+      console.log(
+        `\n> Insights through the bank: available for ${last.month} (try ${attempt}): the bank's pod reached the service's pod with the shared secret.\n`,
+      );
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  console.error(
+    `\nThe bank could not get Insights from the service: ${last.reason || "no answer"} (${last.message || ""}).\n` +
+      `See: kubectl logs -l app=sandbox-insights -n agents-playground\n`,
+  );
+  process.exit(1);
+}
+
 // The tests aim at the cluster only: no local server, and the cluster's
 // address.
 const env = {
@@ -93,29 +151,32 @@ const env = {
   PLAYWRIGHT_BASE_URL: BASE_URL,
 };
 
-// Run each suite in turn.
-for (const suite of SUITES) {
-  // Say which suite runs, and where.
-  console.log(`\n> ${suite} against ${BASE_URL} (kind cluster)\n`);
+// The probe, then each suite in turn.
+(async () => {
+  await probeInsights();
+  for (const suite of SUITES) {
+    // Say which suite runs, and where.
+    console.log(`\n> ${suite} against ${BASE_URL} (kind cluster)\n`);
 
-  // --retries=0 mirrors post-merge-canary.yml, for the reason
-  // docs/pre-merge-review-and-canary.md records: an intermittent failure must be
-  // reported, not silently retried. playwright.config.ts sets retries to 2
-  // whenever CI is set, so without this flag a pod failing one request in three
-  // passes on a later attempt and the canary reports green - the precise fault a
-  // canary exists to catch. It only bites on a runner, which is exactly where it
-  // would never be noticed.
-  //
-  // With each test run once, playwright.config.ts's "record the second run"
-  // never fires, so the short bank canary records every test and keeps the
-  // recording of a failed one (--trace=retain-on-failure, a second or two).
-  // The full suite does not: recording all of it was measured on 2026-11-19 at
-  // twice the time, with long tests running out of it.
-  const trace = FULL ? "" : " --trace=retain-on-failure";
-  const result = run(`npm run ${suite} -- --retries=0${trace}`, env);
+    // --retries=0 mirrors post-merge-canary.yml, for the reason
+    // docs/pre-merge-review-and-canary.md records: an intermittent failure must be
+    // reported, not silently retried. playwright.config.ts sets retries to 2
+    // whenever CI is set, so without this flag a pod failing one request in three
+    // passes on a later attempt and the canary reports green - the precise fault a
+    // canary exists to catch. It only bites on a runner, which is exactly where it
+    // would never be noticed.
+    //
+    // With each test run once, playwright.config.ts's "record the second run"
+    // never fires, so the short bank canary records every test and keeps the
+    // recording of a failed one (--trace=retain-on-failure, a second or two).
+    // The full suite does not: recording all of it was measured on 2026-11-19 at
+    // twice the time, with long tests running out of it.
+    const trace = FULL ? "" : " --trace=retain-on-failure";
+    const result = run(`npm run ${suite} -- --retries=0${trace}`, env);
 
-  // A failed suite stops here, with its own exit code.
-  if (result.status !== 0) {
-    process.exit(result.status === null ? 1 : result.status);
+    // A failed suite stops here, with its own exit code.
+    if (result.status !== 0) {
+      process.exit(result.status === null ? 1 : result.status);
+    }
   }
-}
+})();

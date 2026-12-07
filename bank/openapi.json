@@ -2707,6 +2707,86 @@
         }
       }
     },
+    "/api/bank/insights": {
+      "get": {
+        "tags": ["Sandbox Bank"],
+        "operationId": "getInsights",
+        "summary": "This month's spending by type against last month's, money in and out, and the top payees",
+        "description": "Counted by the Insights service from your own history (this month and the one before, in UTC). A move between two of your own accounts is left out when both are counted, a shop refund lowers Shop, and the opening balance is not money in. When the service is not set up, slow (2 seconds) or down, the answer is still 200 with available false and the reason.",
+        "security": [
+          {
+            "bankSession": []
+          },
+          {
+            "bankApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "account",
+            "in": "query",
+            "required": false,
+            "description": "all (the default) for every account together, or one of your account ids.",
+            "schema": {
+              "type": "string",
+              "default": "all",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "runKey",
+            "in": "query",
+            "required": false,
+            "description": "Arms planted bugs for this key only (see POST /api/test/flags).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The statistics, or available false with the reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankInsightsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The account value is too long (VALIDATION_FAILED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (NOT_SIGNED_IN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not one of your accounts (ACCOUNT_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/bank/activity": {
       "get": {
         "tags": ["Sandbox Bank"],
@@ -9398,6 +9478,203 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "BankInsightsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["available", "month", "account", "accounts"],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "true with insights; false with reason and message."
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}$",
+            "description": "This month, in UTC, as YYYY-MM."
+          },
+          "account": {
+            "type": "string",
+            "description": "all, or the account id asked for."
+          },
+          "accounts": {
+            "type": "array",
+            "description": "Every account of yours, for choosing one.",
+            "items": {
+              "$ref": "#/components/schemas/BankInsightsAccount"
+            }
+          },
+          "insights": {
+            "$ref": "#/components/schemas/BankInsights"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NOT_SET_UP",
+              "TIMED_OUT",
+              "UNREACHABLE",
+              "SERVICE_ERROR",
+              "TOO_MUCH_HISTORY"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The reason, in words the page shows."
+          }
+        }
+      },
+      "BankInsightsAccount": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "number", "kind"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        }
+      },
+      "BankInsights": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "month",
+          "lastMonth",
+          "types",
+          "spentCents",
+          "lastMonthSpentCents",
+          "moneyInCents",
+          "moneyOutCents",
+          "refundsCents",
+          "topPayees",
+          "ownTransfersLeftOut",
+          "countedRows",
+          "skippedRows"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}$"
+          },
+          "lastMonth": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}$"
+          },
+          "types": {
+            "type": "array",
+            "description": "Bills, Shop, Cards, Coins and Transfers, in that order.",
+            "items": {
+              "$ref": "#/components/schemas/BankInsightsType"
+            }
+          },
+          "spentCents": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "This month's spending, every type together."
+          },
+          "lastMonthSpentCents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "moneyInCents": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Deposits, transfers from others, loans and coin sales this month; never the opening balance or a refund."
+          },
+          "moneyOutCents": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The same as spentCents."
+          },
+          "refundsCents": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Shop refunds this month, which lowered Shop."
+          },
+          "topPayees": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/BankInsightsPayee"
+            }
+          },
+          "ownTransfersLeftOut": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Moves between your own accounts this month that were left out."
+          },
+          "countedRows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skippedRows": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Rows of a kind the service doesn't know."
+          }
+        }
+      },
+      "BankInsightsType": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "label",
+          "thisMonthCents",
+          "lastMonthCents",
+          "changeCents"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["bills", "shop", "cards", "coins", "transfers"]
+          },
+          "label": {
+            "type": "string"
+          },
+          "thisMonthCents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastMonthCents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changeCents": {
+            "type": "integer",
+            "description": "This month less last month; negative when less was spent."
+          }
+        }
+      },
+      "BankInsightsPayee": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "type", "spentCents", "payments"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["bills", "shop", "cards", "coins", "transfers"]
+          },
+          "spentCents": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "payments": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       },

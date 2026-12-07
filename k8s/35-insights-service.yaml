@@ -1,0 +1,22 @@
+# The Insights service's address inside the cluster: http://sandbox-insights:4175,
+# which the bank's ConfigMap names (INSIGHTS_URL).
+#
+# ClusterIP, the default, written out: reachable from inside the cluster only.
+# No NodePort and no Ingress, because only the bank calls it; the PC never
+# does.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sandbox-insights
+  namespace: agents-playground
+  labels:
+    app: sandbox-insights
+spec:
+  type: ClusterIP
+  selector:
+    app: sandbox-insights
+  ports:
+    - name: http
+      port: 4175
+      targetPort: http
+      protocol: TCP

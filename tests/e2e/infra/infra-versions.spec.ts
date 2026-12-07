@@ -23,6 +23,10 @@ import {
 } from "../../../scripts/infra-versions.js";
 // The k6 version the load tests' run script pins.
 import { K6_VERSION } from "../../../scripts/k6/run.js";
+// Reads a Dockerfile's text.
+import { readFileSync } from "node:fs";
+// The repository's own file list (git's, safe in CI's container as root).
+import { gitFiles } from "../../../scripts/k8s-jobs.js";
 
 // The logic of scripts/infra-versions.js, which keeps the pinned infra tools
 // current and in line with each other. Everything here is offline: the
@@ -242,6 +246,35 @@ test.describe("Infra versions: alignment", () => {
   test("this repository's own pins agree with each other", () => {
     expected("no drift in this repository's real pins");
     expect(findDrift(readPins())).toEqual([]);
+  });
+
+  // A Dockerfile the updater doesn't read is left behind by the next Node
+  // bump, with no drift reported (services/insights/Dockerfile was nearly
+  // that, 2026-12-07). Every Dockerfile in the repository that starts FROM a
+  // Node image has to be one of its Node copies.
+  test("every Dockerfile built on a Node image is one the updater reads and bumps", () => {
+    expected(
+      "each Dockerfile git lists (tracked or new) whose FROM is node:<major>-…: in readPins().node as a docker copy",
+    );
+    const onNode = gitFiles()
+      .filter((file: string) => /(^|\/)Dockerfile$/.test(file))
+      .filter((file: string) =>
+        /^FROM node:\d+-/m.test(readFileSync(file, "utf8")),
+      );
+    fact("Dockerfiles on Node", onNode);
+    expect(
+      onNode.length,
+      "the bank's own image is one of them",
+    ).toBeGreaterThan(0);
+    const read = readPins()
+      .node.filter((copy: { kind: string }) => copy.kind === "docker")
+      .map((copy: { file: string }) => copy.file);
+    for (const file of onNode) {
+      expect(
+        read,
+        `${file} is read and bumped by scripts/infra-versions.js`,
+      ).toContain(file);
+    }
   });
 });
 

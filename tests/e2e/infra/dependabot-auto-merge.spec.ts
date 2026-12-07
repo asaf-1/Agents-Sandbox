@@ -112,6 +112,9 @@ test.describe("Bot Auto-Merge workflow (guard)", () => {
       ["tools", tools, "package-lock.json", true],
       ["tools", tools, ".github/workflows/k8s-canary.yml", true],
       ["tools", tools, "Dockerfile.e2e", true],
+      // The Insights service's image moves with Node; its code never does.
+      ["tools", tools, "services/insights/Dockerfile", true],
+      ["tools", tools, "services/insights/server.js", false],
       ["tools", tools, ".github/workflows/pr-validation.yml", false],
       ["tools", tools, ".github/workflows/dependabot-auto-merge.yml", false],
       ["tools", tools, "server.js", false],
@@ -142,6 +145,25 @@ test.describe("Bot Auto-Merge workflow (guard)", () => {
       'gh workflow run k8s-canary.yml --ref "$ref" -f provisioner=terraform',
     );
     expect(workflow).toContain('canary "$branch"');
+    // The files that reach the cluster: Terraform, both images' Dockerfiles
+    // (the bank's and the Insights service's), and the canary itself.
+    const reaches =
+      /grep -qE '([^']+)' <<< "\$files" \\\s*\n\s*&& ! canary/.exec(
+        workflow,
+      )?.[1];
+    fact("reaches the cluster", reaches);
+    for (const file of [
+      "terraform/main.tf",
+      "Dockerfile",
+      "services/insights/Dockerfile",
+      ".github/workflows/k8s-canary.yml",
+    ]) {
+      expect(new RegExp(reaches ?? "^$").test(file), file).toBe(true);
+    }
+    expect(
+      new RegExp(reaches ?? "^$").test("services/insights/server.js"),
+      "the service's code is not the bots' to change",
+    ).toBe(false);
     expect(workflow).toContain(
       'gh pr merge "$pr" --squash --delete-branch --match-head-commit "$sha"',
     );

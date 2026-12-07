@@ -318,7 +318,12 @@ async function sweep(db, user, { userKey, atMs, flags = {} }) {
       alert.direction === "above"
         ? priceMicros >= alert.limitMicros
         : priceMicros <= alert.limitMicros;
-    if (reached && (await fireAlert(db, user, alert, priceMicros))) {
+    if (
+      reached &&
+      (await fireAlert(db, user, alert, priceMicros, {
+        repeatBug: Boolean(flags.bankAlertRepeats),
+      }))
+    ) {
       fired += 1;
     }
   }
@@ -410,15 +415,29 @@ async function fillOrder(db, user, order, { userKey, atMs, priceMicros }) {
 }
 
 // Fires one alert, once: it is claimed first, then the customer is told.
-async function fireAlert(db, user, alert, priceMicros) {
-  const fired = await db.query(
-    `UPDATE bank_price_alerts SET status = 'fired', fired_at = now(), fired_micros = $3
-      WHERE id = $1 AND user_id = $2 AND status = 'armed'
-     RETURNING id`,
-    [alert.id, user.id, priceMicros],
-  );
-  if (fired.rows.length === 0) {
-    return false;
+//
+// INTENTIONAL DEFECT (bankAlertRepeats, REPORT): with repeatBug (the flag armed
+// for the visitor) the alert is never marked fired, so it stays armed and every
+// later request tells the customer again.
+async function fireAlert(
+  db,
+  user,
+  alert,
+  priceMicros,
+  { repeatBug = false } = {},
+) {
+  // The claim: armed to fired, once. Another request that claimed it first
+  // wins, and this one tells nobody. The bug skips the claim.
+  if (!repeatBug) {
+    const fired = await db.query(
+      `UPDATE bank_price_alerts SET status = 'fired', fired_at = now(), fired_micros = $3
+        WHERE id = $1 AND user_id = $2 AND status = 'armed'
+       RETURNING id`,
+      [alert.id, user.id, priceMicros],
+    );
+    if (fired.rows.length === 0) {
+      return false;
+    }
   }
   await notify(db, {
     userId: user.id,

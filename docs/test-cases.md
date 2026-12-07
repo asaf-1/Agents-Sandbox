@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**734 tests in 136 files · 44 planted bugs.**
+**779 tests in 144 files · 54 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,14 +15,14 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 734 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 779 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
-- **"What is a planted bug?"** A bug put in on purpose, 44 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
+- **"What is a planted bug?"** A bug put in on purpose, 54 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
 
 ## Contents
 
-- [app](#app): 587 tests
+- [app](#app): 623 tests
   - [`tests/e2e/app/api-bank-backoffice.spec.ts`](#file-testse2eappapi-bank-backofficespects): 7 tests
   - [`tests/e2e/app/api-bank-bills-loans.spec.ts`](#file-testse2eappapi-bank-bills-loansspects): 13 tests
   - [`tests/e2e/app/api-bank-cards.spec.ts`](#file-testse2eappapi-bank-cardsspects): 7 tests
@@ -31,6 +31,7 @@ a test.
   - [`tests/e2e/app/api-bank-graphql-more.spec.ts`](#file-testse2eappapi-bank-graphql-morespects): 9 tests
   - [`tests/e2e/app/api-bank-graphql.spec.ts`](#file-testse2eappapi-bank-graphqlspects): 21 tests
   - [`tests/e2e/app/api-bank-health.spec.ts`](#file-testse2eappapi-bank-healthspects): 4 tests
+  - [`tests/e2e/app/api-bank-insights.spec.ts`](#file-testse2eappapi-bank-insightsspects): 7 tests
   - [`tests/e2e/app/api-bank-keys.spec.ts`](#file-testse2eappapi-bank-keysspects): 6 tests
   - [`tests/e2e/app/api-bank-loan-rate.spec.ts`](#file-testse2eappapi-bank-loan-ratespects): 7 tests
   - [`tests/e2e/app/api-bank-market.spec.ts`](#file-testse2eappapi-bank-marketspects): 12 tests
@@ -43,6 +44,7 @@ a test.
   - [`tests/e2e/app/api-bank-trading.spec.ts`](#file-testse2eappapi-bank-tradingspects): 13 tests
   - [`tests/e2e/app/api-bank-wallet.spec.ts`](#file-testse2eappapi-bank-walletspects): 14 tests
   - [`tests/e2e/app/api-bank.spec.ts`](#file-testse2eappapi-bankspects): 8 tests
+  - [`tests/e2e/app/api-insights-service.spec.ts`](#file-testse2eappapi-insights-servicespects): 11 tests
   - [`tests/e2e/app/api-openapi-contract.spec.ts`](#file-testse2eappapi-openapi-contractspects): 14 tests
   - [`tests/e2e/app/api-practice-mode.spec.ts`](#file-testse2eappapi-practice-modespects): 8 tests
   - [`tests/e2e/app/api-practice-pick.spec.ts`](#file-testse2eappapi-practice-pickspects): 5 tests
@@ -51,8 +53,10 @@ a test.
   - [`tests/e2e/app/bank-backoffice-bugs.spec.ts`](#file-testse2eappbank-backoffice-bugsspects): 3 tests
   - [`tests/e2e/app/bank-card-bugs.spec.ts`](#file-testse2eappbank-card-bugsspects): 1 test
   - [`tests/e2e/app/bank-data-bugs.spec.ts`](#file-testse2eappbank-data-bugsspects): 3 tests
+  - [`tests/e2e/app/bank-insights-bugs.spec.ts`](#file-testse2eappbank-insights-bugsspects): 5 tests
   - [`tests/e2e/app/bank-key-bugs.spec.ts`](#file-testse2eappbank-key-bugsspects): 1 test
   - [`tests/e2e/app/bank-money-bugs.spec.ts`](#file-testse2eappbank-money-bugsspects): 18 tests
+  - [`tests/e2e/app/bank-more-bugs.spec.ts`](#file-testse2eappbank-more-bugsspects): 5 tests
   - [`tests/e2e/app/bank-order-bugs.spec.ts`](#file-testse2eappbank-order-bugsspects): 1 test
   - [`tests/e2e/app/bank-retry-safety.spec.ts`](#file-testse2eappbank-retry-safetyspects): 3 tests
   - [`tests/e2e/app/bank-rules-bugs.spec.ts`](#file-testse2eappbank-rules-bugsspects): 3 tests
@@ -73,6 +77,8 @@ a test.
   - [`tests/e2e/app/react-bank-developer-flow.spec.ts`](#file-testse2eappreact-bank-developer-flowspects): 2 tests
   - [`tests/e2e/app/react-bank-devices.spec.ts`](#file-testse2eappreact-bank-devicesspects): 4 tests
   - [`tests/e2e/app/react-bank-graphql.spec.ts`](#file-testse2eappreact-bank-graphqlspects): 8 tests
+  - [`tests/e2e/app/react-bank-insights-flow.spec.ts`](#file-testse2eappreact-bank-insights-flowspects): 3 tests
+  - [`tests/e2e/app/react-bank-insights.spec.ts`](#file-testse2eappreact-bank-insightsspects): 5 tests
   - [`tests/e2e/app/react-bank-keys.spec.ts`](#file-testse2eappreact-bank-keysspects): 2 tests
   - [`tests/e2e/app/react-bank-loans-flow.spec.ts`](#file-testse2eappreact-bank-loans-flowspects): 2 tests
   - [`tests/e2e/app/react-bank-locale.spec.ts`](#file-testse2eappreact-bank-localespects): 3 tests
@@ -126,18 +132,20 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 81 tests
+- [infra](#infra): 90 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
   - [`tests/e2e/infra/dependabot-auto-merge.spec.ts`](#file-testse2einfradependabot-auto-mergespects): 7 tests
   - [`tests/e2e/infra/docker-private-files.spec.ts`](#file-testse2einfradocker-private-filesspects): 2 tests
   - [`tests/e2e/infra/free-local-port.spec.ts`](#file-testse2einfrafree-local-portspects): 3 tests
   - [`tests/e2e/infra/infra-updates.spec.ts`](#file-testse2einfrainfra-updatesspects): 4 tests
-  - [`tests/e2e/infra/infra-versions.spec.ts`](#file-testse2einfrainfra-versionsspects): 15 tests
+  - [`tests/e2e/infra/infra-versions.spec.ts`](#file-testse2einfrainfra-versionsspects): 16 tests
+  - [`tests/e2e/infra/insights-service.spec.ts`](#file-testse2einfrainsights-servicespects): 3 tests
   - [`tests/e2e/infra/k6-run.spec.ts`](#file-testse2einfrak6-runspects): 11 tests
   - [`tests/e2e/infra/k8s-k9s.spec.ts`](#file-testse2einfrak8s-k9sspects): 5 tests
   - [`tests/e2e/infra/k8s-test-jobs.spec.ts`](#file-testse2einfrak8s-test-jobsspects): 6 tests
   - [`tests/e2e/infra/local-sync.spec.ts`](#file-testse2einfralocal-syncspects): 7 tests
-  - [`tests/e2e/infra/python-suite.spec.ts`](#file-testse2einfrapython-suitespects): 4 tests
+  - [`tests/e2e/infra/python-suite.spec.ts`](#file-testse2einfrapython-suitespects): 6 tests
+  - [`tests/e2e/infra/render-blueprint.spec.ts`](#file-testse2einfrarender-blueprintspects): 3 tests
   - [`tests/e2e/infra/result-block.spec.ts`](#file-testse2einfraresult-blockspects): 5 tests
   - [`tests/e2e/infra/runner-suites.spec.ts`](#file-testse2einfrarunner-suitesspects): 7 tests
   - [`tests/e2e/infra/ui-only-specs.spec.ts`](#file-testse2einfraui-only-specsspects): 2 tests
@@ -168,11 +176,11 @@ a test.
 - [setup](#setup): 2 tests
   - [`tests/e2e/auth.setup.ts`](#file-testse2eauthsetupts): 1 test
   - [`tests/e2e/seed.spec.ts`](#file-testse2eseedspects): 1 test
-- [Planted bugs](#planted-bugs): 44
+- [Planted bugs](#planted-bugs): 54
 
 ## app
 
-587 tests in 94 files.
+623 tests in 100 files.
 
 ### File: `tests/e2e/app/api-bank-backoffice.spec.ts`
 
@@ -521,6 +529,41 @@ What the file is about: Reads the bank's migration files, to count them.
   - File: `tests/e2e/app/api-bank-health.spec.ts`
   - Checks: The hook is a test's alone: a bank without the setting has no such address, and its database stays open.
   - Expected: a short-lived bank without BANK_TEST_HOOKS: POST /api/bank/test/close-database 404; ready still 200
+
+### File: `tests/e2e/app/api-bank-insights.spec.ts`
+
+7 tests in this file.
+
+What the file is about: The types of a request context and of the playwright fixture.
+
+- **the totals match what the customer did this month, with the move between their own accounts left out**
+  - File: `tests/e2e/app/api-bank-insights.spec.ts`
+  - Checks: A month of real activity through the bank, figure by figure.
+  - Expected: a bill, a transfer to someone else, a move Checking to Savings, a deposit, two shop orders with one refunded: Bills = the bill, Transfers = the transfer to someone else, Shop = the order kept, money in = the deposit, one own move left out, refunds = the refunded order
+- **one account at a time: the same move is spending from Checking and money in to Savings**
+  - File: `tests/e2e/app/api-bank-insights.spec.ts`
+  - Checks: The same move, seen from all accounts and from each one alone.
+  - Expected: a move Checking to Savings: all accounts leave it out; Checking alone counts it as Transfers; Savings alone counts it as money in
+- **only your own accounts: someone else's is 404, signed out is 401, a value too long is 400**
+  - File: `tests/e2e/app/api-bank-insights.spec.ts`
+  - Checks: Each person sees only their own numbers.
+  - Expected: another customer's account id: 404 ACCOUNT_NOT_FOUND; a made-up id: 404; no sign-in: 401 NOT_SIGNED_IN; an account value of 65 characters: 400
+- **a demo customer reads their own Insights**
+  - File: `tests/e2e/app/api-bank-insights.spec.ts`
+  - Checks: The read-only demo customer can read Insights too.
+  - Expected: Maya, the read-only demo customer: 200, available, her two accounts listed
+- **a slow service: the bank waits 2 seconds, then says so, and the rest of the bank works**
+  - File: `tests/e2e/app/api-bank-insights.spec.ts`
+  - Checks: A service that never answers costs the customer 2 seconds, not the bank.
+  - Expected: the service never answers: 200 available false, TIMED_OUT with its message, after about 2 seconds (never much longer); accounts and the ready check still 200
+- **a service that is down or broken: the bank says which, at once**
+  - File: `tests/e2e/app/api-bank-insights.spec.ts`
+  - Checks: Down and broken are told apart, and Insights comes back by itself.
+  - Expected: connection dropped: available false, UNREACHABLE, in under 2 seconds; the service answers 500: SERVICE_ERROR; back to normal: available true
+- **set up only with both an address and a secret, and the bank sends no more rows than the service takes**
+  - File: `tests/e2e/app/api-bank-insights.spec.ts`
+  - Checks: The bank's settings and limits, without a server.
+  - Expected: no settings, or only one: not set up; both: the address without its trailing slashes; the bank's most rows = the service's
 
 ### File: `tests/e2e/app/api-bank-keys.spec.ts`
 
@@ -1110,6 +1153,57 @@ What the file is about: Reads openapi.json from disk, so answers can be checked 
   - Checks: Bad profile and settings changes are refused with the fields named; good ones are saved.
   - Expected: profile 400 naming phone and postalCode, then 200 city Lisbon; settings 400, then 200
 
+### File: `tests/e2e/app/api-insights-service.spec.ts`
+
+11 tests in this file.
+
+What the file is about: The type of a request context, for the calls below.
+
+- **the health check answers without the secret, and the answer is never cached**
+  - File: `tests/e2e/app/api-insights-service.spec.ts`
+  - Checks: The one address anyone may call: it says the service is up, and nothing else.
+  - Expected: GET /health/live: 200 {status: live}, no secret needed, no-store and nosniff
+- **spending by type, this month against last month, and money in against money out**
+  - File: `tests/e2e/app/api-insights-service.spec.ts`
+  - Checks: The main answer: every figure is the sum of the rows this test sent.
+  - Expected: each type = the sum of its payments this month and last month, change = the difference; money in = deposits, incoming transfers, loans and coin sales; rows outside the two months and the opening balance are left out
+- **a move between your own accounts is left out, a transfer to someone else is spending**
+  - File: `tests/e2e/app/api-insights-service.spec.ts`
+  - Checks: A move between the customer's own accounts is neither spending nor income.
+  - Expected: both sides sent: the own move is left out (Transfers counts only the transfer to someone else, money in has nothing from it, ownTransfersLeftOut 1); only Checking sent: the same move is Transfers spending
+- **a shop refund lowers Shop and is not money in, and Shop never goes below zero**
+  - File: `tests/e2e/app/api-insights-service.spec.ts`
+  - Checks: A refund takes money off Shop; it is never income.
+  - Expected: purchase less refund = Shop, refundsCents = the refund, money in 0; a refund bigger than this month's purchases leaves Shop at 0
+- **top payees: most first, five at most, a bill under its payee's name**
+  - File: `tests/e2e/app/api-insights-service.spec.ts`
+  - Checks: Where the money went, biggest first.
+  - Expected: seven payees sent; the five who got the most, most first; Coffee Corner's two card payments together; a bill listed under the payee's name
+- **January is compared with December of the year before**
+  - File: `tests/e2e/app/api-insights-service.spec.ts`
+  - Checks: The month before January is December of the year before.
+  - Expected: month 2026-01: last month is 2025-12, and a December bill counts there
+- **without the secret, or with a wrong one, the answer is 401 and nothing else**
+  - File: `tests/e2e/app/api-insights-service.spec.ts`
+  - Checks: Only a caller with the secret, the bank, gets an answer.
+  - Expected: no Authorization, a wrong secret, a non-Bearer header: each 401 NOT_AUTHORIZED with WWW-Authenticate: Bearer and no statistics
+- **a body over the size limit is refused with 413**
+  - File: `tests/e2e/app/api-insights-service.spec.ts`
+  - Checks: A body too big is refused before the service reads it all.
+  - Expected: a JSON body just over 8 MB: 413 BODY_TOO_LARGE
+- **20,000 full-size rows are accepted, and one more row is refused**
+  - File: `tests/e2e/app/api-insights-service.spec.ts`
+  - Checks: The two limits agree: the most rows a call may carry, each as big as the bank sends them, fit under the size limit (2 MB did not, 2026-12-07). The row limit holds exactly: the most the bank ever sends, and not one more.
+  - Expected: 20,000 transfers with full ids, as the bank sends them: 200, all counted; 20,001: 400 naming transactions
+- **bad input gets a plain 400 that names the field, never a stack**
+  - File: `tests/e2e/app/api-insights-service.spec.ts`
+  - Checks: Bad input is refused in words a developer can act on, never a stack trace.
+  - Expected: a wrong month and no list: 400 INVALID_INPUT naming month and transactions; a row with a fraction of a cent: names transactions[0]; not JSON: 400 INVALID_JSON; not JSON content: 415; no answer carries a stack; an unknown kind is skipped and counted
+- **it refuses to start without a secret of at least 16 characters**
+  - File: `tests/e2e/app/api-insights-service.spec.ts`
+  - Checks: No secret, or a short one, and the service won't start at all.
+  - Expected: no INSIGHTS_SECRET, and one of 15 characters: the service exits with code 1 and says why
+
 ### File: `tests/e2e/app/api-openapi-contract.spec.ts`
 
 14 tests in this file.
@@ -1329,6 +1423,33 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
   - Checks: With the bug armed, paging through the history with cursors skips rows, though the total still counts them.
   - Expected: clean: every row once; armed (bankCursorSkip): same total, fewer rows, at least one missing
 
+### File: `tests/e2e/app/bank-insights-bugs.spec.ts`
+
+5 tests in this file.
+
+What the file is about: The type of a request context.
+
+- **insightsOpeningCounted: a new customer's opening balance shows as money in**
+  - File: `tests/e2e/app/bank-insights-bugs.spec.ts`
+  - Checks: The opening balance counted as income, against the page's own note.
+  - Expected: a new customer who did nothing else: armed, money in is the opening balance of both accounts; without the run key, money in is 0
+- **insightsShareOfIncome: the spending shares on the page don't add up to 100%**
+  - File: `tests/e2e/app/bank-insights-bugs.spec.ts`
+  - Checks: The share of each type divided by income instead of by spending.
+  - Expected: $200.00 of bills and $300.00 to someone else, with $1,000.00 in: armed, the page shows Bills 20% and Transfers 30% (50% in all); without the run key, 40% and 60% (100%)
+- **insightsOwnTransferCounted: a move to your own Savings counts as spending and as money in**
+  - File: `tests/e2e/app/bank-insights-bugs.spec.ts`
+  - Checks: A move between your own accounts counted as spending and as income.
+  - Expected: $250.00 from Checking to own Savings, all accounts: armed, Transfers $250.00, money in $250.00, none left out; without the run key, 0, 0 and one left out
+- **insightsRefundAsSpend: a refunded shop order counts as spending twice**
+  - File: `tests/e2e/app/bank-insights-bugs.spec.ts`
+  - Checks: A refund added to Shop instead of taken off it.
+  - Expected: one sku-004 order, refunded by an Admin: armed, Shop is twice the order and refunds the order; without the run key, Shop is 0 and refunds the order
+- **insightsAccountIdor: Insights answers for another customer's account**
+  - File: `tests/e2e/app/bank-insights-bugs.spec.ts`
+  - Checks: Someone else's account counted for the caller.
+  - Expected: another customer puts $777.00 into their Checking; asked for that account id: armed, 200 with money in $777.00; without the run key, 404 ACCOUNT_NOT_FOUND
+
 ### File: `tests/e2e/app/bank-key-bugs.spec.ts`
 
 1 test in this file.
@@ -1418,6 +1539,33 @@ What the file is about: The type of a browser page.
   - File: `tests/e2e/app/bank-money-bugs.spec.ts`
   - Checks: With the bug armed, a query past the depth limit runs.
   - Expected: clean: QUERY_TOO_DEEP; armed (bankGraphqlDepth): no errors and data comes back
+
+### File: `tests/e2e/app/bank-more-bugs.spec.ts`
+
+5 tests in this file.
+
+What the file is about: The type of a request context.
+
+- **bankSignupEmailCase: an email signed up with capitals can't log in, and makes a second account**
+  - File: `tests/e2e/app/bank-more-bugs.spec.ts`
+  - Checks: Sign-up keeps the capitals; log-in lowers them.
+  - Expected: armed: sign-up with capitals 201, log-in with the same text 401 INVALID_CREDENTIALS, the same email in lower case signs up again 201; without the run key: log-in 200, and the lower-case email is 409 EMAIL_TAKEN
+- **bankLoanRejectPays: a rejected loan still pays the money in**
+  - File: `tests/e2e/app/bank-more-bugs.spec.ts`
+  - Checks: A rejection that pays.
+  - Expected: armed: an Admin rejects a loan, 200 rejected, and Checking grows by the loan with a loan_disbursement row; without the run key: a second loan rejected, Checking unchanged
+- **bankLoyaltyCountsRefunds: a refunded order still buys the loyalty discount**
+  - File: `tests/e2e/app/bank-more-bugs.spec.ts`
+  - Checks: A refunded order still counted towards the discount.
+  - Expected: six sku-006 bought (over the $1,000.00 tier) and refunded, then sku-005 in the cart: without the run key, the cart and GraphQL's cart give 0%; armed, both give 2% and checkout charges the lower price
+- **bankAlertRepeats: a price alert tells the customer again on every request**
+  - File: `tests/e2e/app/bank-more-bugs.spec.ts`
+  - Checks: An alert that is never marked fired.
+  - Expected: an ETH alert below 1.5x the price, already reached: armed, three more requests leave it armed with at least 3 price_alert notifications; without the run key, it fires, is marked fired, and the count stops
+- **bankCardUnfreezeOwn: a customer unfreezes a card the bank froze, through REST and GraphQL**
+  - File: `tests/e2e/app/bank-more-bugs.spec.ts`
+  - Checks: The customer undoing the bank's freeze.
+  - Expected: an Admin freezes the card: without the run key, the customer's unfreeze is 403 CARD_FROZEN_BY_BANK over REST and GraphQL; armed, both unfreeze it to active
 
 ### File: `tests/e2e/app/bank-order-bugs.spec.ts`
 
@@ -1882,6 +2030,52 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
   - File: `tests/e2e/app/react-bank-graphql.spec.ts`
   - Checks: The sidebar links to the REST docs and to the explorer, which links to the docs too.
   - Expected: the API docs link goes to /api/docs; the GraphQL link opens /app/graphql, whose docs link goes to /api/docs
+
+### File: `tests/e2e/app/react-bank-insights-flow.spec.ts`
+
+3 tests in this file.
+
+What the file is about: Playwright's test tools, with the [RESULT] block printed after every test.
+
+- **signed out, the page asks you to log in, and Log in brings you back to Insights**
+  - File: `tests/e2e/app/react-bank-insights-flow.spec.ts`
+  - Checks: Signed out: the way in, and back.
+  - Expected: signed out on /app/insights: 'Log in to see your Insights'; Log in opens /app/login?next=%2Finsights; the demo customer logs in and lands back on Insights with her accounts in the dropdown
+- **a new customer's month is empty, with links to where to spend**
+  - File: `tests/e2e/app/react-bank-insights-flow.spec.ts`
+  - Checks: A new customer's empty month, and where to start.
+  - Expected: a customer signed up with the form opens Insights from the sidebar's Money group: $0.00 spent, 'Nothing spent yet this month', 'Nobody paid yet', nothing in or out; its Bill pay link opens Bill pay
+- **money moved with the forms shows on Insights, and a move to your own Savings is left out**
+  - File: `tests/e2e/app/react-bank-insights-flow.spec.ts`
+  - Checks: Money moved with the forms, read back from both accounts' side.
+  - Expected: Add funds $420.00 to Checking, then Transfer $250.00 to own Savings, both with the forms: All accounts shows money in $420.00 and Transfers $0.00 with '1 move … left out'; Checking alone: Transfers $250.00; Savings alone: money in $250.00
+
+### File: `tests/e2e/app/react-bank-insights.spec.ts`
+
+5 tests in this file.
+
+What the file is about: axe-core's Playwright runner, which checks a page for accessibility problems.
+
+- **each figure is what the customer did, the types add up to the total, and the page explains itself**
+  - File: `tests/e2e/app/react-bank-insights.spec.ts`
+  - Checks: The page shows the customer's real month, and says how it counts.
+  - Expected: a bill, a transfer to someone else, a deposit and a shop order: each type's figure is what was paid, the five add up to the total, money in is the deposit, money out the total; the month and the four how-it-works lines show; no browser errors
+- **the account dropdown counts one account at a time**
+  - File: `tests/e2e/app/react-bank-insights.spec.ts`
+  - Checks: Picking an account recounts the page for that account only.
+  - Expected: a move Checking to Savings: All accounts leaves it out (Transfers $0.00, money in $0.00, '1 move … left out'); Checking alone shows it as Transfers; Savings alone as money in
+- **each name opens the page it comes from**
+  - File: `tests/e2e/app/react-bank-insights.spec.ts`
+  - Checks: Every type and payee name is a link to where that money was spent.
+  - Expected: a bill's payee opens Bill pay, the shop opens your shop orders, a coin opens its market page, the Transfers type opens the Bank page, and Back returns to Insights
+- **when the service can't answer, the page says why, Try again brings the numbers back, and the rest of the bank works**
+  - File: `tests/e2e/app/react-bank-insights.spec.ts`
+  - Checks: The fallback, as the customer sees it.
+  - Expected: service down: 'Insights isn't available right now' with the reason, the dropdown and the note still there, no cards; service back and Try again: the numbers; the sidebar's Bank opens the accounts meanwhile
+- **no accessibility problems, with the numbers and with the not-available note**
+  - File: `tests/e2e/app/react-bank-insights.spec.ts`
+  - Checks: axe finds nothing on either state of the page.
+  - Expected: axe inside the page: no violations with this month's numbers, none with 'not available'
 
 ### File: `tests/e2e/app/react-bank-keys.spec.ts`
 
@@ -3177,7 +3371,7 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-81 tests in 14 files.
+90 tests in 16 files.
 
 ### File: `tests/e2e/infra/clear-leftovers.spec.ts`
 
@@ -3286,7 +3480,7 @@ What the file is about: Reads the workflow file from disk.
 
 ### File: `tests/e2e/infra/infra-versions.spec.ts`
 
-15 tests in this file.
+16 tests in this file.
 
 What the file is about: Playwright's test tools, with the [RESULT] block printed after every test.
 
@@ -3342,6 +3536,10 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
   - File: `tests/e2e/infra/infra-versions.spec.ts`
   - Checks: The guard on every PR: a change that moves one copy of a version and not the others (as Dependabot's PR #82 did with kind) fails here.
   - Expected: no drift in this repository's real pins
+- **every Dockerfile built on a Node image is one the updater reads and bumps**
+  - File: `tests/e2e/infra/infra-versions.spec.ts`
+  - Checks: A Dockerfile the updater doesn't read is left behind by the next Node bump, with no drift reported (services/insights/Dockerfile was nearly that, 2026-12-07). Every Dockerfile in the repository that starts FROM a Node image has to be one of its Node copies.
+  - Expected: each Dockerfile git lists (tracked or new) whose FROM is node:&lt;major>-…: in readPins().node as a docker copy
 - **the k6 pin is read from the load tests' run script**
   - File: `tests/e2e/infra/infra-versions.spec.ts`
   - Checks: The updater reads k6's pin where the load tests use it.
@@ -3350,6 +3548,25 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
   - File: `tests/e2e/infra/infra-versions.spec.ts`
   - Checks: The newest k6 past the wait is picked (grafana/k6 publishes 1.x and 2.x side by side), and the move edits every copy together.
   - Expected: 2.5.0 (2 days old) skipped, 2.4.1 (8 days) picked over 1.8.3; the move rewrites the pin line, the workflow's K6_VERSION and K6_SHA256; the same version plans nothing
+
+### File: `tests/e2e/infra/insights-service.spec.ts`
+
+3 tests in this file.
+
+What the file is about: Node's file and path tools, the machine's network addresses, and a socket.
+
+- **it uses no npm packages: no package.json, only Node's own modules, and an image with no npm**
+  - File: `tests/e2e/infra/insights-service.spec.ts`
+  - Checks: Only Node's own modules: nothing to install, nothing to update, and an image with no npm step.
+  - Expected: services/insights has no package.json, lock file or node_modules; every require is node:… or the service's own file; the Dockerfile copies the two files by name, never runs npm, and runs as the node user
+- **with no HOST set it listens on 127.0.0.1 only**
+  - File: `tests/e2e/infra/insights-service.spec.ts`
+  - Checks: 127.0.0.1 unless HOST says otherwise, like the bank (server.js).
+  - Expected: started without HOST: it says it listens on 127.0.0.1, answers there, and refuses this machine's other addresses
+- **the bank and the service agree on the service's planted faults, and the service takes no others**
+  - File: `tests/e2e/infra/insights-service.spec.ts`
+  - Checks: The bank sends the faults armed for its caller; the service takes only its own, and each is a planted bug of the catalogue.
+  - Expected: the bank's SERVICE_FAULTS equal the service's FAULTS; each is a REPORT bug in bank/practice.js and off by default in server.js; another bug's name, a repeat or a non-list is refused with an error on faults
 
 ### File: `tests/e2e/infra/k6-run.spec.ts`
 
@@ -3497,7 +3714,7 @@ What the file is about: Reads the script from disk.
 
 ### File: `tests/e2e/infra/python-suite.spec.ts`
 
-4 tests in this file.
+6 tests in this file.
 
 What the file is about: Node's file and path tools.
 
@@ -3509,6 +3726,14 @@ What the file is about: Node's file and path tools.
   - File: `tests/e2e/infra/python-suite.spec.ts`
   - Checks: By hand or from the daily run, read-only, no secret, and nothing on the every-PR path (Asaf, 2026-12-01: the Python tests repeat what the Playwright suite checks, so never on a pull request).
   - Expected: triggers: workflow_dispatch and workflow_call only; permissions: contents read only; checkout keeps no credentials; no secrets; only python-tests.yml, the daily regression and the test runner run the suite, none on a PR or a push; pre-push never does
+- **the SDK imports only httpx and Python's own modules, and httpx and all it needs are pinned**
+  - File: `tests/e2e/infra/python-suite.spec.ts`
+  - Checks: The bank's Python SDK (framework/python/bank_sdk, md/plans/insights-service-plan.md, 6.2) brings in one package, httpx, and everything httpx needs is pinned too, or pip's --require-hashes refuses the install.
+  - Expected: every import in framework/python/bank_sdk is the package itself, httpx, or a module of Python's own; httpx, httpcore, h11, anyio, certifi, idna and typing-extensions are in the requirements
+- **a run by hand can pick all, api or e2e, and the daily run always runs all**
+  - File: `tests/e2e/infra/python-suite.spec.ts`
+  - Checks: A run by hand picks the tests (6.4); the daily run always runs them all.
+  - Expected: workflow_dispatch input suite: a choice of all, api and e2e, default all; the step reads it through SUITE in its environment, with all when none is given; anything else stops the run; the daily run passes no suite
 - **tests/python holds only test\_\*.py files, and no Python file sits in the root**
   - File: `tests/e2e/infra/python-suite.spec.ts`
   - Checks: tests/ holds only tests: in Python, only test_\*.py files.
@@ -3517,6 +3742,25 @@ What the file is about: Node's file and path tools.
   - File: `tests/e2e/infra/python-suite.spec.ts`
   - Checks: The virtual environment and bytecode stay on the PC, and pytest writes under .artifacts.
   - Expected: .gitignore has .venv/ and **pycache**/; .dockerignore has .venv and \*\*/**pycache**; pytest.ini reads tests/python, loads playground_fixtures, caches under .artifacts; test.js turns bytecode off
+
+### File: `tests/e2e/infra/render-blueprint.spec.ts`
+
+3 tests in this file.
+
+What the file is about: Reads the blueprint from disk.
+
+- **three free services in frankfurt, each deployed from main on every commit**
+  - File: `tests/e2e/infra/render-blueprint.spec.ts`
+  - Checks: Three free services, deployed from main.
+  - Expected: agents-playground-test-runner, agents-playground-app and agents-sandbox-insights; each runtime docker, plan free, region frankfurt, branch main, autoDeployTrigger commit, and a health check
+- **the website keeps its DATABASE_URL, and every secret is typed into Render, never written here**
+  - File: `tests/e2e/infra/render-blueprint.spec.ts`
+  - Checks: The website's database, and no secret ever written in the file.
+  - Expected: agents-playground-app has DATABASE_URL, INSIGHTS_URL and INSIGHTS_SECRET as sync: false; every variable is either a value or sync: false, never both; each token, secret, password, user list, invite code or URL of another service has no value in the file
+- **the Insights service is built from its own folder, checked at /health/live, and listens where Render looks**
+  - File: `tests/e2e/infra/render-blueprint.spec.ts`
+  - Checks: The Insights service: its own folder, its own port setting, and the same secret as the website's.
+  - Expected: agents-sandbox-insights: dockerfilePath ./services/insights/Dockerfile, dockerContext ./services/insights, healthCheckPath /health/live, PORT 10000, HOST 0.0.0.0, INSIGHTS_SECRET sync: false; the website runs node server.js with no port, PORT 10000
 
 ### File: `tests/e2e/infra/result-block.spec.ts`
 
@@ -4350,3 +4594,83 @@ on, for that session only. The site is right with it off.
 - What goes wrong: The money goes back to the account but no history row is written, so the balance no longer equals the sum of the history. The customer's statement is short by the refund, and the books check lists the account as out of balance. Every balance change needs its record in the same transaction.
 - How to see it: Refund a shop order, then compare the account's balance with its history, or open the Books page as an Admin.
 - Caught by: "bankRefundNoEntry: a refund the statement never shows, caught by the books" (`tests/e2e/app/bank-rules-bugs.spec.ts`); "the Books page lists an account a refund left out of balance (bankRefundNoEntry)" (`tests/e2e/app/react-bank-rules.spec.ts`)
+
+### 45. Insights counts your opening balance as money in
+
+`insightsOpeningCounted` · Reporting · where: /app/insights, as a customer who signed up this month
+
+- What goes wrong: The service adds the opening row to money in, so a new customer's first month shows their whole starting balance as income, while the note on the same page says the opening balance isn't money in. It is real money, so the figure looks plausible; only reading the rule next to it gives it away.
+- How to see it: Sign up, open Insights, and read Money in next to the page's own note on what counts.
+- Caught by: "insightsOpeningCounted: a new customer's opening balance shows as money in" (`tests/e2e/app/bank-insights-bugs.spec.ts`)
+
+### 46. The spending shares on Insights don't add up to 100%
+
+`insightsShareOfIncome` · Reporting · where: /app/insights, the percentage after each bar
+
+- What goes wrong: Each share is divided by money in instead of by what was spent, so the column adds up to spending as a share of income: 30%, or 240%, never 100%. The bars and amounts are right, so only adding the column catches it. A share of a whole has to be divided by that whole.
+- How to see it: Spend money two or three ways, add some money in, then add up the percentages next to the bars.
+- Caught by: "insightsShareOfIncome: the spending shares on the page don't add up to 100%" (`tests/e2e/app/bank-insights-bugs.spec.ts`)
+
+### 47. Moving money to your own Savings counts as spending and as income
+
+`insightsOwnTransferCounted` · Business logic · where: /app/insights with All accounts picked, after a transfer from Checking to your own Savings
+
+- What goes wrong: With both accounts shown, a move between them never left you, so it is neither spending nor income. The service stops pairing its two sides, so the move counts once as Transfers and again as money in, and the 'left out' line disappears. Each account on its own still looks right, which is where most people check.
+- How to see it: Move money between your own two accounts, then compare All accounts with each account on its own.
+- Caught by: "insightsOwnTransferCounted: a move to your own Savings counts as spending and as money in" (`tests/e2e/app/bank-insights-bugs.spec.ts`)
+
+### 48. A shop refund makes Shop spending go up
+
+`insightsRefundAsSpend` · Business logic · where: /app/insights after a shop order is refunded (an Admin refunds it on /app/admin/shop-orders, alex@sandboxbank.test)
+
+- What goes wrong: A refund is stored as plus and should lower Shop. The service adds its size instead, so a refunded order counts as spending twice. It takes a second person, staff, to set up, which is why it is rarely tried.
+- How to see it: Buy something in the shop, have an Admin refund it, then compare Shop on Insights with what you kept.
+- Caught by: "insightsRefundAsSpend: a refunded shop order counts as spending twice" (`tests/e2e/app/bank-insights-bugs.spec.ts`)
+
+### 49. Insights answers for someone else's account
+
+`insightsAccountIdor` · Security / IDOR · where: GET /api/bank/insights?account=&lt;another customer's account id>
+
+- What goes wrong: The bank checks that the id is a real account, not that it is yours, so another customer's spending, payees and income come back. The page only offers your own accounts, so it never shows there; only a request with someone else's id does. Every other route asks 'is this account the caller's?'; this one forgot.
+- How to see it: Sign up twice, in two browsers. Signed in as the first, ask Insights about the second customer's account id.
+- Caught by: "insightsAccountIdor: Insights answers for another customer's account" (`tests/e2e/app/bank-insights-bugs.spec.ts`)
+
+### 50. Signing up with capitals in the email makes an account you can't log in to
+
+`bankSignupEmailCase` · Validation · where: /app/signup with an email like New.Person@example.com, then /app/login
+
+- What goes wrong: Sign-up stores the email as typed, but log-in lowers it before looking it up, so the two never match: the account exists and can't be entered. The email column compares letter for letter, so Maya.New@ and maya.new@ also become two accounts. One identifier needs one rule everywhere it is written or read.
+- How to see it: Sign up with capital letters in your email, log out, then log in with exactly what you typed.
+- Caught by: "bankSignupEmailCase: an email signed up with capitals can't log in, and makes a second account" (`tests/e2e/app/bank-more-bugs.spec.ts`)
+
+### 51. A rejected loan still pays the money in
+
+`bankLoanRejectPays` · Workflow / state · where: /app/admin/loans (an Admin rejects the loan, alex@sandboxbank.test), then the customer's /app/bank
+
+- What goes wrong: The loan is saved as rejected and the customer is told so, but the money is paid in as if it were approved, with a loan payment row in the history. The status is right everywhere you look first; only the balance shows it.
+- How to see it: Ask for a loan as a customer, reject it as an Admin, then read the customer's balance and history.
+- Caught by: "bankLoanRejectPays: a rejected loan still pays the money in" (`tests/e2e/app/bank-more-bugs.spec.ts`)
+
+### 52. A refunded order still counts towards your loyalty discount
+
+`bankLoyaltyCountsRefunds` · Business logic · where: /app/shop/cart after a big order is refunded (an Admin refunds it on /app/admin/shop-orders)
+
+- What goes wrong: The tier adds up every order the customer placed, refunded ones too, so money that came back still buys the bigger discount, and checkout charges the lower price. The rule is that refunds are left out. The cart, the product page and checkout read the same tier through REST and GraphQL.
+- How to see it: Spend past a loyalty tier in one order, have an Admin refund it, then put something in the cart and read the discount.
+- Caught by: "bankLoyaltyCountsRefunds: a refunded order still buys the loyalty discount" (`tests/e2e/app/bank-more-bugs.spec.ts`)
+
+### 53. A price alert tells you again on every visit
+
+`bankAlertRepeats` · State · where: /app/markets/BTC (set an alert the price has already reached), then the bell
+
+- What goes wrong: An alert should fire once and be marked fired. It is never marked, so every request checks it again and adds another notification, and the alert still reads as armed. A state change that never happens repeats forever.
+- How to see it: Set an alert the price has already passed, then use the bank for a minute and count the bell's notifications.
+- Caught by: "bankAlertRepeats: a price alert tells the customer again on every request" (`tests/e2e/app/bank-more-bugs.spec.ts`)
+
+### 54. A customer can unfreeze a card the bank froze
+
+`bankCardUnfreezeOwn` · Access control · where: PATCH /api/bank/cards/&lt;id> with status active (or GraphQL updateCard), after an Admin freezes the card on /app/admin/users
+
+- What goes wrong: Only the bank may undo a bank freeze, so the customer's unfreeze should be refused with CARD_FROZEN_BY_BANK. The check is skipped, so the card works again. The page disables the button, which hides it from anyone who only clicks; both doors, the cards route and GraphQL's updateCard, skip the same check.
+- How to see it: Have an Admin freeze your card. The Cards page won't let you unfreeze it; send the unfreeze through the API.
+- Caught by: "bankCardUnfreezeOwn: a customer unfreezes a card the bank froze, through REST and GraphQL" (`tests/e2e/app/bank-more-bugs.spec.ts`)

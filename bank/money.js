@@ -757,6 +757,7 @@ module.exports = {
   TooManyAccountsError,
   deposit,
   ensureStarterAccounts,
+  findAccountById,
   findAccountByNumber,
   findOwnAccount,
   listAccounts,

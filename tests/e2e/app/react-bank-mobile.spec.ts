@@ -32,6 +32,7 @@ const CUSTOMER_ROUTES = [
   "/app/bank/cards",
   "/app/bank/loans",
   "/app/bank/requests",
+  "/app/insights",
   "/app/markets",
   "/app/markets/BTC",
   "/app/portfolio",

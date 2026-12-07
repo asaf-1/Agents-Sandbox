@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Playwright-1.65-2EAD33?logo=playwright&logoColor=white" alt="Playwright 1.65" />
   <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white" alt="OpenAPI 3.1" />
   <img src="https://img.shields.io/badge/Vitest-4-6E9F18?logo=vitest&logoColor=white" alt="Vitest 4" />
-  <img src="https://img.shields.io/badge/tests-732%20passing-brightgreen" alt="732 tests passing" />
+  <img src="https://img.shields.io/badge/tests-777%20passing-brightgreen" alt="777 tests passing" />
   <img src="https://img.shields.io/badge/Python-pytest%20%2B%20Playwright-3776AB?logo=python&logoColor=white" alt="Python: pytest and Playwright" />
   <img src="https://img.shields.io/badge/CI-4x4%20sharded-1f6feb" alt="CI 4x4 sharded" />
 </p>
@@ -65,10 +65,11 @@ npm start
 | Command                                                                    | What it does                                           |
 | -------------------------------------------------------------------------- | ------------------------------------------------------ |
 | `npm start`                                                                | Serve the app on `127.0.0.1:4173`                      |
+| `npm run dev:all`                                                          | Serve the app with its Insights service beside it      |
 | `npm run build`                                                            | Build the React surface to `public/app`                |
 | `npm run dev:web`                                                          | Vite dev server for the React surface                  |
-| `npm test`                                                                 | Full Playwright suite — 734 tests                      |
-| `npm run test:ui-only` (or `test:ui-only:headed`)                          | The 37 UI-only tests, hidden or in a visible Chrome    |
+| `npm test`                                                                 | Full Playwright suite — 779 tests                      |
+| `npm run test:ui-only` (or `test:ui-only:headed`)                          | The 40 UI-only tests, hidden or in a visible Chrome    |
 | `npm run py:setup`, then `npm run test:py` (or `test:py:headed`)           | The Python suite: pytest and Playwright for Python     |
 | `npm run test:unit`                                                        | Vitest + Testing Library + MSW                         |
 | `npm run test:sanity`                                                      | Fastest confidence check, one spec                     |
@@ -101,28 +102,29 @@ Agent scenarios, per-category runs, and the rest are in
 
 ## What's in it
 
-|                                |                                                                                                                                                                                                                                                                                             |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **One server**                 | Sandbox Bank's React pages at `/app` and every API, served by one zero-framework Node server; `/` opens the bank.                                                                                                                                                                           |
-| **Sandbox Bank**               | A practice bank with a crypto exchange: real accounts in Postgres, cards, loans, trading, a shop with a real checkout and back office, an audit log, a GraphQL API, a layout made for phones, and 44 faults planted on purpose, one at a time by level, with progress kept on your account. |
-| **Database**                   | Postgres: Neon on Render, PGlite in memory everywhere else, built from numbered migrations.                                                                                                                                                                                                 |
-| **Tracing**                    | Each Sandbox Bank request and every database query inside it, with the test's own steps, as one timeline in Jaeger on your PC. Free OpenTelemetry parts, and off unless you switch it on.                                                                                                   |
-| **Bug hunt**                   | Five walkers with no AI, or Claude exploring like a tester (`/bug-hunt`), report what they find with honesty labels, then score themselves against the planted bugs. On demand only.                                                                                                        |
-| **Load tests**                 | k6 plays many people at once on a fresh bank, in six stages from light use to a spike, a ten-minute soak and a breakpoint, then checks the money still adds up. On your PC, or from the test runner on a GitHub machine; never Render.                                                      |
-| **JSON API + contract**        | The bank's API and health checks, and its back office's orders, products, users, sign-in and RBAC-gated changes. OpenAPI 3.1 spec with `ajv` tests validating live responses against it.                                                                                                    |
-| **Defects you arm on purpose** | Per-`runKey` flags spanning DOM/selector, async/state, i18n, accessibility, auth/session and API-contract categories. Off by default.                                                                                                                                                       |
-| **Six QA agents**              | planner, generator, healer, senior-leader, diagnostician, reporter — driven through the `playwright-test` MCP server. They fix the **tests**, never the app.                                                                                                                                |
-| **UI-only and Python tests**   | 37 tests that do everything a person does, through the page, on every screen and from both sides of every flow; and a Python suite (pytest and Playwright for Python) where one test can use the page, the API or both. Both in the test runner next to API and End-to-End.                 |
-| **A result block per test**    | After every test, one `[RESULT]` block in the log: what the test expected, each API call with its status, the IDs and amounts it used, and the page it ended on. Secrets are never printed.                                                                                                 |
-| **Remote test runner**         | A separate app: colleagues sign in, pick what to run in plain words (two dropdowns narrow it to a type, a part of the bank or one heading), watch it run on GitHub Actions, and read reports and a triage of what failed.                                                                   |
-| **Kubernetes and Terraform**   | The app in a real kind cluster that Terraform builds, its website tests running inside it as Jobs (watched live in k9s), a canary after every merge, and the repository's own settings as code.                                                                                             |
-| **CI**                         | Branch-first PR flow, pre-push hook, AI review gate, post-merge canary, scheduled regression, and version updates that merge themselves: Dependabot's Terraform providers and a weekly tools bot, each after its gates and, when needed, a real cluster.                                    |
-| **Security scan**              | OWASP ZAP scans the website (`/` and `/app`) on PRs that change it: passive and report only, never the test runner. `security-scan.yml`.                                                                                                                                                    |
+|                                |                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **One server**                 | Sandbox Bank's React pages at `/app` and every API, served by one zero-framework Node server; `/` opens the bank.                                                                                                                                                                                                                    |
+| **Sandbox Bank**               | A practice bank with a crypto exchange: real accounts in Postgres, cards, loans, trading, a shop with a real checkout and back office, an audit log, a GraphQL API, a layout made for phones, and 54 faults planted on purpose, one at a time by level, with progress kept on your account.                                          |
+| **Insights microservice**      | Where a customer's money went this month, worked out by a second service the bank calls: its own Node program, image, pod and Render service, with a shared secret and network rules. If it is slow or down, the bank still works and Insights says so.                                                                              |
+| **Database**                   | Postgres: Neon on Render, PGlite in memory everywhere else, built from numbered migrations.                                                                                                                                                                                                                                          |
+| **Tracing**                    | Each Sandbox Bank request and every database query inside it, with the test's own steps, as one timeline in Jaeger on your PC. Free OpenTelemetry parts, and off unless you switch it on.                                                                                                                                            |
+| **Bug hunt**                   | Five walkers with no AI, or Claude exploring like a tester (`/bug-hunt`), report what they find with honesty labels, then score themselves against the planted bugs. On demand only.                                                                                                                                                 |
+| **Load tests**                 | k6 plays many people at once on a fresh bank, in six stages from light use to a spike, a ten-minute soak and a breakpoint, then checks the money still adds up. On your PC, or from the test runner on a GitHub machine; never Render.                                                                                               |
+| **JSON API + contract**        | The bank's API and health checks, and its back office's orders, products, users, sign-in and RBAC-gated changes. OpenAPI 3.1 spec with `ajv` tests validating live responses against it.                                                                                                                                             |
+| **Defects you arm on purpose** | Per-`runKey` flags spanning DOM/selector, async/state, i18n, accessibility, auth/session and API-contract categories. Off by default.                                                                                                                                                                                                |
+| **Six QA agents**              | planner, generator, healer, senior-leader, diagnostician, reporter — driven through the `playwright-test` MCP server. They fix the **tests**, never the app.                                                                                                                                                                         |
+| **UI-only and Python tests**   | 40 tests that do everything a person does, through the page, on every screen and from both sides of every flow; and a Python suite (pytest and Playwright for Python) where one test can use the page, the API or both, with API tests that drive the bank through a Python SDK. Both in the test runner next to API and End-to-End. |
+| **A result block per test**    | After every test, one `[RESULT]` block in the log: what the test expected, each API call with its status, the IDs and amounts it used, and the page it ended on. Secrets are never printed.                                                                                                                                          |
+| **Remote test runner**         | A separate app: colleagues sign in, pick what to run in plain words (two dropdowns narrow it to a type, a part of the bank or one heading), watch it run on GitHub Actions, and read reports and a triage of what failed.                                                                                                            |
+| **Kubernetes and Terraform**   | The app in a real kind cluster that Terraform builds, its website tests running inside it as Jobs (watched live in k9s), a canary after every merge, and the repository's own settings as code.                                                                                                                                      |
+| **CI**                         | Branch-first PR flow, pre-push hook, AI review gate, post-merge canary, scheduled regression, and version updates that merge themselves: Dependabot's Terraform providers and a weekly tools bot, each after its gates and, when needed, a real cluster.                                                                             |
+| **Security scan**              | OWASP ZAP scans the website (`/` and `/app`) on PRs that change it: passive and report only, never the test runner. `security-scan.yml`.                                                                                                                                                                                             |
 
 ## Sandbox Bank
 
 A practice site for testers, like ParaBank with a crypto exchange's look: fake
-money, real accounts, and 44 bugs planted on purpose. The Practice guide says
+money, real accounts, and 54 bugs planted on purpose. The Practice guide says
 how to hunt them; Your progress lists them as a checklist, one line each, by
 level, to turn on one at a time and tick as you find them, and an account you
 sign up for keeps the ticks. Your date, in the top bar, moves your own
@@ -132,6 +134,18 @@ calendar a day at a time so scheduled payments come due. Try it
 
 For more info, see the [Sandbox Bank documentation](docs/features/sandbox-bank.md)
 and the [database documentation](docs/database.md).
+
+## Insights microservice
+
+The bank's Insights page shows where a customer's money went this month, next
+to last month. The numbers come from a second service: a small Node program
+with no packages, its own image and Kubernetes pod, and a third free service on
+Render. The bank checks who is asking and sends only their history; the service
+counts it, behind a shared secret, and in the cluster only the bank's pods can
+reach it. If it is slow or down, the bank waits 2 seconds, says Insights isn't
+available, and everything else keeps working. Run both with `npm run dev:all`.
+
+For more info, see the [Insights documentation](docs/features/insights.md).
 
 ## Kubernetes, Terraform and the canary
 
@@ -199,7 +213,7 @@ For more info, see the [tracing documentation](docs/features/tracing.md).
 A hunt for bugs nobody wrote a test for. Five walkers go through the whole bank
 side by side, press the buttons on their own account, and report every crash,
 server error, console error or dead link, each with honesty labels and a
-fingerprint. Only at the end do they score themselves against the 44 planted
+fingerprint. Only at the end do they score themselves against the 54 planted
 bugs. No AI, on your PC, only when you run `npm run bug-hunt`.
 
 Or let Claude hunt: the `/bug-hunt` skill explores the bank like a tester,
@@ -217,7 +231,8 @@ answer a ticket as staff in a second browser, and read every result off the
 screen, the way a customer would. A guard fails any of them that reaches the
 API. Next to them, a small Python suite runs the same bank with pytest and
 Playwright for Python, through the page, the API, or both in one test, with
-every package pinned to its hash.
+every package pinned to its hash. Its API tests drive the bank through a
+Python SDK written by hand.
 
 For more info, see the [UI-only and Python tests documentation](docs/features/ui-only-and-python-tests.md).
 
@@ -227,13 +242,14 @@ For more info, see the [UI-only and Python tests documentation](docs/features/ui
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | [`docs/repo-guide.md`](docs/repo-guide.md)                                               | Full repo reference: every surface, path, test command, and CI rule |
 | [`docs/features/sandbox-bank.md`](docs/features/sandbox-bank.md)                         | Sandbox Bank: everything it does, with pictures                     |
+| [`docs/features/insights.md`](docs/features/insights.md)                                 | Insights: the bank's first microservice, and the Python SDK         |
 | [`docs/features/test-runner.md`](docs/features/test-runner.md)                           | The test runner: what a colleague sees, with pictures               |
 | [`docs/features/kubernetes.md`](docs/features/kubernetes.md)                             | The cluster, the canary, the infra bots, GitHub as code             |
 | [`docs/features/tracing.md`](docs/features/tracing.md)                                   | Tracing: one timeline from a request to its queries, in Jaeger      |
 | [`docs/features/bug-hunt.md`](docs/features/bug-hunt.md)                                 | The bug hunt: five walkers or Claude, honesty labels, a score       |
 | [`docs/features/load-tests.md`](docs/features/load-tests.md)                             | Load tests with k6: the six stages, the limits, the money check     |
 | [`docs/features/ui-only-and-python-tests.md`](docs/features/ui-only-and-python-tests.md) | UI-only tests, and the Python suite with pytest                     |
-| [`docs/test-cases.md`](docs/test-cases.md)                                               | Every test and its expected result, and the 44 planted bugs         |
+| [`docs/test-cases.md`](docs/test-cases.md)                                               | Every test and its expected result, and the 54 planted bugs         |
 | [`docs/database.md`](docs/database.md)                                                   | Every table the bank keeps, drawn                                   |
 | [`docs/remote-test-runner.md`](docs/remote-test-runner.md)                               | The runner: pipeline, flows, deployment                             |
 | [`docs/ai-infrastructure-runbook.md`](docs/ai-infrastructure-runbook.md)                 | Cold-start inventory for agents and operators                       |

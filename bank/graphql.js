@@ -1706,6 +1706,12 @@ function shapeCart(cart) {
   return { ...cart, loyalty: shapeLoyalty(cart.loyalty) };
 }
 
+// The loyalty tier's planted fault for this request (bank/shop.js,
+// spentCents), as REST passes it: every reader of the tier below takes it.
+function tierOptionsOf(ctx) {
+  return { countRefunds: Boolean(ctx.flags.bankLoyaltyCountsRefunds) };
+}
+
 // A shop order, with its lines and steps loaded when asked (a list holds
 // orders without them) and its statuses in GraphQL's upper case.
 function shapeShopOrder(order, ctx) {
@@ -2434,10 +2440,14 @@ const root = {
     }
     const { card, today } = await ownCard(ctx, id);
     // Only the bank undoes a bank freeze.
+    //
+    // INTENTIONAL DEFECT (bankCardUnfreezeOwn, REPORT): with the flag armed the
+    // check is skipped, as on the REST route (bank/routes.js).
     if (
       changes.status === "active" &&
       card.status === "frozen" &&
-      card.frozenBy === "admin"
+      card.frozenBy === "admin" &&
+      !ctx.flags.bankCardUnfreezeOwn
     ) {
       throw new BankGraphQLError(
         "CARD_FROZEN_BY_BANK",
@@ -2709,8 +2719,8 @@ const root = {
     if (!ctx.user) {
       return { product, loyalty: null, yourPriceCents: null, inCart: null };
     }
-    const tier = await shop.loyalty(ctx.db, ctx.user.id);
-    const cart = await shop.getCart(ctx.db, ctx.user.id);
+    const tier = await shop.loyalty(ctx.db, ctx.user.id, tierOptionsOf(ctx));
+    const cart = await shop.getCart(ctx.db, ctx.user.id, tierOptionsOf(ctx));
     const line = cart.lines.find((item) => item.productId === product.id);
     return {
       product,
@@ -2725,7 +2735,9 @@ const root = {
   // The user's cart.
   async cart(_args, ctx) {
     requireUser(ctx);
-    return shapeCart(await shop.getCart(ctx.db, ctx.user.id));
+    return shapeCart(
+      await shop.getCart(ctx.db, ctx.user.id, tierOptionsOf(ctx)),
+    );
   },
 
   // The user's orders, and one of them.
@@ -2758,6 +2770,7 @@ const root = {
     try {
       return shapeCart(
         await shop.addToCart(ctx.db, ctx.user.id, productId, quantity, {
+          ...tierOptionsOf(ctx),
           backorderBug: Boolean(ctx.flags.bankShopBackorderBuyable),
         }),
       );
@@ -2780,6 +2793,7 @@ const root = {
     try {
       return shapeCart(
         await shop.setCartQuantity(ctx.db, ctx.user.id, productId, quantity, {
+          ...tierOptionsOf(ctx),
           backorderBug: Boolean(ctx.flags.bankShopBackorderBuyable),
         }),
       );
@@ -2811,6 +2825,7 @@ const root = {
             oversellBug: Boolean(ctx.flags.bankShopOversell),
             clientPriceBug: Boolean(ctx.flags.bankShopClientPrice),
             backorderBug: Boolean(ctx.flags.bankShopBackorderBuyable),
+            ...tierOptionsOf(ctx),
           }),
           account: money.toMoneyAccount(
             await money.findOwnAccount(tx, user.id, account.id),

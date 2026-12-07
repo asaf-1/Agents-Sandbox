@@ -23,5 +23,12 @@ terraform {
       source  = "alekc/kubectl"
       version = "~> 3.0"
     }
+
+    # Makes the secret the bank and the Insights service share
+    # (modules/app), so no secret is ever written in this repository.
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.9"
+    }
   }
 }

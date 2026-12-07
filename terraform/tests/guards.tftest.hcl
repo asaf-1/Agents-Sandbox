@@ -13,6 +13,7 @@
 
 mock_provider "kind" {}
 mock_provider "kubectl" {}
+mock_provider "random" {}
 
 # The real files, unchanged: the guards must stay quiet, and the values the rest
 # of the repo depends on must come out as expected.
@@ -20,7 +21,13 @@ run "the_real_files_plan_cleanly" {
   command = plan
 
   variables {
-    image_tag = "abc123def456"
+    image_tag          = "abc123def456"
+    insights_image_tag = "fed654cba321"
+  }
+
+  assert {
+    condition     = output.insights_image == "sandbox-insights:fed654cba321"
+    error_message = "The Insights image output no longer carries the tag it was given: ${output.insights_image}."
   }
 
   assert {
@@ -63,6 +70,25 @@ run "the_deployment_gets_the_tag_it_was_given" {
   }
 }
 
+# The same swap for the Insights service's own image.
+run "the_insights_deployment_gets_the_tag_it_was_given" {
+  command = plan
+
+  variables {
+    insights_image_tag = "ba9876543210"
+  }
+
+  assert {
+    condition     = strcontains(module.app.applied["25-insights-deployment.yaml"], "image: sandbox-insights:ba9876543210")
+    error_message = "The Insights Deployment was not rewritten to the built image tag."
+  }
+
+  assert {
+    condition     = !strcontains(module.app.applied["25-insights-deployment.yaml"], "image: sandbox-insights:local")
+    error_message = "The Insights Deployment still carries the :local tag, which exists on no node."
+  }
+}
+
 # image_tag reaches a shell: modules/cluster interpolates it into the
 # `kind load` local-exec command. The validation is what keeps that from being an injection
 # point, so it is worth a test of its own.
@@ -86,6 +112,17 @@ run "an_empty_image_tag_is_refused" {
   expect_failures = [var.image_tag]
 }
 
+# The Insights tag reaches the same kind of shell command.
+run "a_shell_unsafe_insights_image_tag_is_refused" {
+  command = plan
+
+  variables {
+    insights_image_tag = "ok; rm -rf /"
+  }
+
+  expect_failures = [var.insights_image_tag]
+}
+
 # The guards in the modules, each handed a file that breaks exactly one of
 # them. The fixtures live in tests/fixtures/ and are described in their headers.
 #
@@ -102,8 +139,9 @@ run "an_unmapped_top_level_field_is_refused" {
   }
 
   variables {
-    kind_config = yamldecode(file("tests/fixtures/kind-unmapped-top-level.yaml"))
-    image       = "agents-playground:test"
+    kind_config    = yamldecode(file("tests/fixtures/kind-unmapped-top-level.yaml"))
+    image          = "agents-playground:test"
+    insights_image = "sandbox-insights:test"
   }
 
   expect_failures = [kind_cluster.this]
@@ -117,8 +155,9 @@ run "an_unmapped_node_field_is_refused" {
   }
 
   variables {
-    kind_config = yamldecode(file("tests/fixtures/kind-unmapped-node-field.yaml"))
-    image       = "agents-playground:test"
+    kind_config    = yamldecode(file("tests/fixtures/kind-unmapped-node-field.yaml"))
+    image          = "agents-playground:test"
+    insights_image = "sandbox-insights:test"
   }
 
   expect_failures = [kind_cluster.this]
@@ -132,13 +171,43 @@ run "a_deployment_without_the_rewritten_line_is_refused" {
   }
 
   variables {
-    first_manifests    = {}
-    manifests          = { "20-deployment.yaml" = file("tests/fixtures/k8s-no-image-line/20-deployment.yaml") }
-    deployment_name    = "20-deployment.yaml"
-    deployment_source  = file("tests/fixtures/k8s-no-image-line/20-deployment.yaml")
-    source_image_line  = "image: agents-playground:local"
-    source_config_line = "agents-playground/config-checksum: \"rewritten-by-terraform\""
-    config_source      = ""
+    first_manifests            = {}
+    manifests                  = { "20-deployment.yaml" = file("tests/fixtures/k8s-no-image-line/20-deployment.yaml") }
+    deployment_name            = "20-deployment.yaml"
+    deployment_source          = file("tests/fixtures/k8s-no-image-line/20-deployment.yaml")
+    source_image_line          = "image: agents-playground:local"
+    source_config_line         = "agents-playground/config-checksum: \"rewritten-by-terraform\""
+    config_source              = ""
+    insights_deployment_name   = "25-insights-deployment.yaml"
+    insights_deployment_source = "image: sandbox-insights:local\n"
+    insights_source_image_line = "image: sandbox-insights:local"
+    namespace                  = "agents-playground"
+  }
+
+  expect_failures = [kubectl_manifest.app]
+}
+
+# The same guard on the Insights service's Deployment: the bank's is fine, the
+# service's has lost the line its tag swap needs.
+run "an_insights_deployment_without_the_rewritten_line_is_refused" {
+  command = plan
+
+  module {
+    source = "./modules/app"
+  }
+
+  variables {
+    first_manifests            = {}
+    manifests                  = { "25-insights-deployment.yaml" = "image: sandbox-insights:latest\n" }
+    deployment_name            = "20-deployment.yaml"
+    deployment_source          = "image: agents-playground:local\n"
+    source_image_line          = "image: agents-playground:local"
+    source_config_line         = "agents-playground/config-checksum: \"rewritten-by-terraform\""
+    config_source              = ""
+    insights_deployment_name   = "25-insights-deployment.yaml"
+    insights_deployment_source = "image: sandbox-insights:latest\n"
+    insights_source_image_line = "image: sandbox-insights:local"
+    namespace                  = "agents-playground"
   }
 
   expect_failures = [kubectl_manifest.app]
@@ -157,13 +226,17 @@ run "a_deployment_without_the_checksum_placeholder_is_refused" {
   }
 
   variables {
-    first_manifests    = { "10-configmap.yaml" = "kind: ConfigMap\n" }
-    manifests          = { "20-deployment.yaml" = "image: agents-playground:local\n" }
-    deployment_name    = "20-deployment.yaml"
-    deployment_source  = "image: agents-playground:local\n"
-    source_image_line  = "image: agents-playground:local"
-    source_config_line = "agents-playground/config-checksum: \"rewritten-by-terraform\""
-    config_source      = "kind: ConfigMap\n"
+    first_manifests            = { "10-configmap.yaml" = "kind: ConfigMap\n" }
+    manifests                  = { "20-deployment.yaml" = "image: agents-playground:local\n" }
+    deployment_name            = "20-deployment.yaml"
+    deployment_source          = "image: agents-playground:local\n"
+    source_image_line          = "image: agents-playground:local"
+    source_config_line         = "agents-playground/config-checksum: \"rewritten-by-terraform\""
+    config_source              = "kind: ConfigMap\n"
+    insights_deployment_name   = "25-insights-deployment.yaml"
+    insights_deployment_source = "image: sandbox-insights:local\n"
+    insights_source_image_line = "image: sandbox-insights:local"
+    namespace                  = "agents-playground"
   }
 
   expect_failures = [kubectl_manifest.app]
@@ -283,6 +356,92 @@ run "the_traffic_rules_cover_both_directions" {
   assert {
     condition     = strcontains(module.app.applied["40-networkpolicy.yaml"], "port: 4173")
     error_message = "The NetworkPolicy no longer allows traffic to port 4173, so the probes and the NodePort cannot reach the app."
+  }
+
+  # The bank's one way out besides DNS: the Insights service's pods, on 4175.
+  # Read as YAML, so a comment naming the label cannot pass for the rule.
+  assert {
+    condition = anytrue([
+      for rule in yamldecode(module.app.applied["40-networkpolicy.yaml"]).spec.egress :
+      try(rule.to[0].podSelector.matchLabels.app, "") == "sandbox-insights" && try(rule.ports[0].port, 0) == 4175
+    ])
+    error_message = "The bank's NetworkPolicy no longer lets it out to the Insights service's pods on 4175, so Insights says it can't be reached."
+  }
+}
+
+# The Insights service's pod keeps the bank's settings, for the same reasons,
+# carries no Kubernetes API key, and never wears the bank's label: the bank's
+# Service and NetworkPolicy pick pods by app: agents-playground.
+run "the_insights_container_is_not_root_and_cannot_write_to_itself" {
+  command = plan
+
+  assert {
+    condition = alltrue([for setting in [
+      "runAsNonRoot: true",
+      "readOnlyRootFilesystem: true",
+      "allowPrivilegeEscalation: false",
+      "type: RuntimeDefault",
+      "- ALL",
+      "automountServiceAccountToken: false",
+    ] : strcontains(module.app.applied["25-insights-deployment.yaml"], setting)])
+    error_message = "The Insights Deployment lost one of: runAsNonRoot, readOnlyRootFilesystem, allowPrivilegeEscalation false, the RuntimeDefault seccomp profile, dropping ALL capabilities, or automountServiceAccountToken false."
+  }
+
+  # Read as YAML, not as text: the file's own comments name the bank's label.
+  assert {
+    condition = alltrue([for label in [
+      yamldecode(module.app.applied["25-insights-deployment.yaml"]).metadata.labels.app,
+      yamldecode(module.app.applied["25-insights-deployment.yaml"]).spec.selector.matchLabels.app,
+      yamldecode(module.app.applied["25-insights-deployment.yaml"]).spec.template.metadata.labels.app,
+    ] : label == "sandbox-insights"])
+    error_message = "The Insights Deployment's labels are not all app: sandbox-insights. Wearing app: agents-playground would let the bank's Service send visitors to it and put it under the bank's NetworkPolicy."
+  }
+}
+
+# Only the bank's pods may reach the Insights service, on its one port, and it
+# may reach nothing at all. Its Service stays inside the cluster.
+run "the_insights_service_answers_only_the_bank" {
+  command = plan
+
+  # Read as YAML: one way in, from the bank's pods on 4175; no way out.
+  assert {
+    condition = (
+      toset(yamldecode(module.app.applied["45-insights-networkpolicy.yaml"]).spec.policyTypes) == toset(["Ingress", "Egress"]) &&
+      yamldecode(module.app.applied["45-insights-networkpolicy.yaml"]).spec.podSelector.matchLabels.app == "sandbox-insights" &&
+      length(yamldecode(module.app.applied["45-insights-networkpolicy.yaml"]).spec.ingress) == 1 &&
+      length(yamldecode(module.app.applied["45-insights-networkpolicy.yaml"]).spec.ingress[0].from) == 1 &&
+      yamldecode(module.app.applied["45-insights-networkpolicy.yaml"]).spec.ingress[0].from[0].podSelector.matchLabels.app == "agents-playground" &&
+      yamldecode(module.app.applied["45-insights-networkpolicy.yaml"]).spec.ingress[0].ports[0].port == 4175 &&
+      length(yamldecode(module.app.applied["45-insights-networkpolicy.yaml"]).spec.egress) == 0
+    )
+    error_message = "The Insights NetworkPolicy no longer limits it to the bank's pods on 4175 in, and nothing out."
+  }
+
+  assert {
+    condition     = strcontains(module.app.applied["35-insights-service.yaml"], "type: ClusterIP") && !strcontains(module.app.applied["35-insights-service.yaml"], "nodePort")
+    error_message = "The Insights Service is reachable from outside the cluster; only the bank calls it."
+  }
+}
+
+# The bank finds the service by its name and reads the shared secret from the
+# Secret made in modules/app, optionally, so a missing Secret never stops the
+# bank. No Secret is ever written in k8s/.
+run "the_bank_is_wired_to_the_insights_service" {
+  command = plan
+
+  assert {
+    condition     = strcontains(module.app.applied_first["10-configmap.yaml"], "INSIGHTS_URL: \"http://sandbox-insights:4175\"")
+    error_message = "The ConfigMap no longer points the bank at http://sandbox-insights:4175."
+  }
+
+  assert {
+    condition     = strcontains(module.app.applied["20-deployment.yaml"], "name: sandbox-insights-secret") && strcontains(module.app.applied["20-deployment.yaml"], "optional: true")
+    error_message = "The bank no longer reads INSIGHTS_SECRET from sandbox-insights-secret, optionally."
+  }
+
+  assert {
+    condition     = alltrue([for body in concat(values(module.app.applied), values(module.app.applied_first)) : !strcontains(body, "kind: Secret")])
+    error_message = "A Secret is written in k8s/. The shared secret is made by modules/app (random_password), never kept in the repository."
   }
 }
 

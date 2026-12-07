@@ -33,6 +33,9 @@ const NotificationsPage = lazy(() =>
 const RequestsPage = lazy(() =>
   import("./pages/RequestsPage").then((m) => ({ default: m.RequestsPage })),
 );
+const InsightsPage = lazy(() =>
+  import("./pages/InsightsPage").then((m) => ({ default: m.InsightsPage })),
+);
 const SupportInboxPage = lazy(() =>
   import("./pages/SupportInboxPage").then((m) => ({
     default: m.SupportInboxPage,
@@ -187,6 +190,7 @@ export function App() {
             <Route path="/bank/cards" element={<CardsPage />} />
             <Route path="/bank/loans" element={<LoansPage />} />
             <Route path="/bank/requests" element={<RequestsPage />} />
+            <Route path="/insights" element={<InsightsPage />} />
             {/* The crypto market, portfolio, wallet and practice mode. */}
             <Route path="/markets" element={<MarketsPage />} />
             <Route path="/markets/:symbol" element={<CoinPage />} />

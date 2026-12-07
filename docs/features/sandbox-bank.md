@@ -59,6 +59,12 @@ Every table it keeps, drawn from the migrations: **[docs/database.md](../databas
   clock does. Freeze and unfreeze your own card; an Admin can freeze any card
   from a customer's profile, and only the bank can undo a bank freeze. The full
   number and CVV show only on request.
+- **Insights.** `/app/insights`, in the Money group: where your money went
+  this month, next to last month. Spending by type with bars and shares,
+  money in against money out, and the top payees, for all your accounts or
+  one. The numbers come from a second service the bank calls; if it is slow
+  or down, the page says so and the rest of the bank works as usual. See the
+  [Insights documentation](insights.md).
 - **Connected screens.** What one person does shows up for another: a bell with
   notifications (money received, a loan decided, a request answered, a reply
   from support), money requests the other customer pays or declines, and
@@ -191,7 +197,7 @@ Every table it keeps, drawn from the migrations: **[docs/database.md](../databas
   the test that should adapt. Telling those apart is the skill worth
   practising.
 - **Your progress.** `/app/practice/progress`, under the guide in the menu,
-  lists all 44 planted faults as a checklist, one thin line each: a round
+  lists all 54 planted faults as a checklist, one thin line each: a round
   tick, the title with its kind and verdict, and an On/Off switch. Press a
   line to open it: where to go, what to try, and a reveal you open when you
   want to check yourself. A dot per fault at the top turns green as you tick
@@ -199,14 +205,15 @@ Every table it keeps, drawn from the migrations: **[docs/database.md](../databas
   what you found, what is on, or all. Its own instructions name every control
   on it.
 - **One fault at a time, by level.** Turn on a single fault, or a whole level,
-  instead of all 44. Each is marked Easy (you see it in the browser), Medium
+  instead of all 54 (10 Easy, 21 Medium, 23 Hard). Each is marked Easy (you
+  see it in the browser), Medium
   (it takes care: two places, timing, a second account, the raw answer) or
   Hard (only with requests you send yourself, or two at the same instant).
   The list is grouped by level, and each level folds away under its heading,
   which counts what you found in it. The switch in the top bar says how many
   are on.
 - **Progress you keep.** Tick the circle beside each fault you catch, and an
-  account you signed up for keeps the ticks in the database, "7 of 44 found",
+  account you signed up for keeps the ticks in the database, "7 of 54 found",
   for the next visit. The demo accounts are shared by everyone, so they, like
   visitors who are not signed in, can switch faults but keep no ticks. Start
   over, after asking, turns every fault off and clears the ticks.

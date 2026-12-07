@@ -168,7 +168,12 @@ test.describe("Website tests as Kubernetes Jobs (guard)", () => {
       "Terraform reads only the files directly in k8s/",
     ).toContain('fileset(local.manifest_dir, "*.yaml")');
 
-    const deploy = JSON.parse(text("package.json")).scripts["k8s:deploy"];
+    // k8s:deploy is a script since Insights (two images and a Secret).
+    expect(
+      JSON.parse(text("package.json")).scripts["k8s:deploy"],
+      "k8s:deploy runs the deploy script",
+    ).toBe("node scripts/k8s-deploy.js");
+    const deploy = text("scripts/k8s-deploy.js");
     expect(deploy, "k8s:deploy applies k8s/").toContain(
       "kubectl apply -f k8s/",
     );

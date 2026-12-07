@@ -47,6 +47,18 @@ locals {
     "agents-playground/config-checksum: \"${local.config_checksum}\""
   )
 
+  # The Insights service's Deployment gets the same swap for its own image
+  # (services/insights). It reads no ConfigMap, so it has no checksum.
+  insights_image             = "sandbox-insights:${var.insights_image_tag}"
+  insights_deployment_name   = "25-insights-deployment.yaml"
+  insights_deployment_source = file("${local.manifest_dir}/${local.insights_deployment_name}")
+  insights_source_image_line = "image: sandbox-insights:local"
+  insights_deployment_yaml   = replace(local.insights_deployment_source, local.insights_source_image_line, "image: ${local.insights_image}")
+
+  # The namespace k8s/00-namespace.yaml creates, for the one object made here
+  # rather than read from k8s/: the Secret the bank and the service share.
+  namespace = yamldecode(file("${local.manifest_dir}/00-namespace.yaml")).metadata.name
+
   # Applied before everything else, because other manifests refer to them and
   # kubectl_manifest resources are otherwise applied in parallel. Without the
   # split a Deployment can reach the cluster before the namespace it names
@@ -68,10 +80,14 @@ locals {
   source_config_line = "agents-playground/config-checksum: \"rewritten-by-terraform\""
   config_checksum    = sha1(local.config_source)
 
-  # name => body, the deployment rewritten and everything else as written.
+  # name => body, the two deployments rewritten and everything else as written.
   manifests = {
     for name in local.manifest_names :
-    name => name == local.deployment_name ? local.deployment_yaml : file("${local.manifest_dir}/${name}")
+    name => (
+      name == local.deployment_name ? local.deployment_yaml :
+      name == local.insights_deployment_name ? local.insights_deployment_yaml :
+      file("${local.manifest_dir}/${name}")
+    )
     if !contains(local.first_names, name)
   }
 
@@ -93,8 +109,9 @@ locals {
 module "cluster" {
   source = "./modules/cluster"
 
-  kind_config = local.kind_config
-  image       = local.image
+  kind_config    = local.kind_config
+  image          = local.image
+  insights_image = local.insights_image
 }
 
 provider "kubectl" {
@@ -138,6 +155,11 @@ module "app" {
   source_image_line  = local.source_image_line
   source_config_line = local.source_config_line
   config_source      = local.config_source
+
+  insights_deployment_name   = local.insights_deployment_name
+  insights_deployment_source = local.insights_deployment_source
+  insights_source_image_line = local.insights_source_image_line
+  namespace                  = local.namespace
 
   # After the image is on the node (or the Deployment asks for a tag that is
   # not there), and after the ingress controller is serving (or its admission

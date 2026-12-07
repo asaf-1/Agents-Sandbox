@@ -129,6 +129,7 @@ These are **deliberate teaching defects**. They are what the diagnose -> report 
 - **Broken product render state** — `server.js` (`GET /api/products/:id`): with the test flag `productRenderBroken` armed for a run key, the product has `price: "NaN"` and `layout.overlap: true`, and `/app/products/:id` draws the price over the buy area. This is the by-design defect the `PageValidationAgent` contract catches.
 - **Shared plaintext password** — the demo uses the shared password `demo1234` across seeded accounts (in-memory, local-only auth).
 - **Open test hooks** — `/api/test/*` (flags, `set-session`) are intentionally open so tests can seed deterministic state.
+- **The planted bugs** — 54 in `bank/practice.js` (10 Easy, 21 Medium, 23 Hard), off for everyone and armed per run key. Five live in Insights; three of those are inside the Insights service (`services/insights/insights.js`), which the bank tells which ones are armed with each call.
 
 If a review flags any of these, the correct response is to **document and protect**, not to repair.
 

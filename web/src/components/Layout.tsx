@@ -12,6 +12,7 @@ import {
   Braces,
   Bug,
   Building2,
+  ChartColumnBig,
   ChartPie,
   ChevronDown,
   CircleDollarSign,
@@ -76,7 +77,7 @@ import { YourDate } from "./YourDate";
 // The menu's groups that fold away: each one's id, and the addresses that
 // belong to it. Arriving on a page under one of them opens its group.
 const NAV_GROUPS = {
-  money: ["/bank"],
+  money: ["/bank", "/insights"],
   exchange: ["/markets", "/portfolio", "/wallet"],
   shop: ["/products", "/shop"],
   backoffice: ["/orders", "/users", "/admin"],
@@ -366,6 +367,14 @@ function Sidebar() {
           >
             <CircleDollarSign aria-hidden="true" />
             Requests
+          </NavLink>
+          <NavLink
+            data-testid="nav-link-insights"
+            className="nav-link"
+            to="/insights"
+          >
+            <ChartColumnBig aria-hidden="true" />
+            Insights
           </NavLink>
         </NavGroup>
 

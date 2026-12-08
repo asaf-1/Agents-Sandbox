@@ -14,6 +14,10 @@ import {
   handMaintainedDrift,
   k6Change,
   pickNewest,
+  pypiReleasesFrom,
+  pythonPlaywrightLine,
+  pythonRequirements,
+  pythonVersion,
   readPins,
   replaceVersion,
   satisfiesPessimistic,
@@ -340,5 +344,135 @@ test.describe("Infra versions: k6", () => {
         "nothing newer, no move",
       ).toBeNull();
     });
+  });
+});
+
+test.describe("Infra versions: Jaeger and the Python packages (report only)", () => {
+  // The updater reads Jaeger's pin where tracing starts it, with its digest.
+  test("the Jaeger pin is read from docker-compose.yml with its image digest", () => {
+    expected(
+      "readPins().jaeger is the version and sha256 digest of jaegertracing/jaeger in docker-compose.yml",
+    );
+    const jaeger = readPins().jaeger;
+    fact("Jaeger pin", jaeger);
+    expect(jaeger, "docker-compose.yml pins Jaeger").not.toBeNull();
+    expect(jaeger.version, "the version is a plain x.y.z").toMatch(
+      /^\d+\.\d+\.\d+$/,
+    );
+    expect(jaeger.digest, "the digest is a full sha256").toMatch(
+      /^sha256:[0-9a-f]{64}$/,
+    );
+    expect(
+      readFileSync("docker-compose.yml", "utf8"),
+      "the pin read is the image line in docker-compose.yml",
+    ).toContain(`jaegertracing/jaeger:${jaeger.version}@${jaeger.digest}`);
+  });
+
+  // Every package in the requirements file is read, so none is left unchecked.
+  test("every Python package in config/python-requirements.txt is read with its exact version", async () => {
+    expected(
+      "a sample with a continuation line, a marker and a comment reads as 2 packages; the real file reads one entry per name==version line",
+    );
+    await test.step("a sample file reads name and version only", () => {
+      const sample = [
+        "# a comment",
+        "pytest==9.2.0 \\",
+        "    --hash=sha256:" + "a".repeat(64),
+        'colorama==0.4.6 ; sys_platform == "win32" \\',
+        "    --hash=sha256:" + "b".repeat(64),
+        "",
+      ].join("\n");
+      expect(
+        pythonRequirements(sample),
+        "the marker, the hashes and the comment are left out",
+      ).toEqual([
+        { name: "pytest", version: "9.2.0" },
+        { name: "colorama", version: "0.4.6" },
+      ]);
+    });
+    await test.step("the real file: one entry per pinned package", () => {
+      const text = readFileSync("config/python-requirements.txt", "utf8");
+      const pinnedLines = text
+        .split(/\r?\n/)
+        .filter((line) => /^[A-Za-z0-9_.-]+==/.test(line));
+      const read = readPins().python;
+      fact(
+        "Python packages read",
+        read.map((p: { name: string; version: string }) => p.name),
+      );
+      expect(read.length, "every name==version line is read").toBe(
+        pinnedLines.length,
+      );
+      expect(read.length, "the file pins at least one package").toBeGreaterThan(
+        0,
+      );
+    });
+  });
+
+  // PyPI's answer: only plain releases with a file still up count.
+  test("a Python release counts only as a plain version with a file still up, and only once 7 days old", () => {
+    expected(
+      "26.4 reads as 26.4.0; 1.0rc1, 2.0.dev0 and 1.0.post1 read as null; a yanked and an empty release are left out; the pick is 1.66.0, not the 2-day-old 1.67.0",
+    );
+    expect(pythonVersion("26.4"), "two parts read as x.y.0").toBe("26.4.0");
+    expect(pythonVersion("2026.11.20"), "a date-style version is kept").toBe(
+      "2026.11.20",
+    );
+    for (const pre of ["1.0rc1", "2.0.dev0", "1.0.post1", "3.0.0a1"]) {
+      expect(pythonVersion(pre), `${pre} never counts`).toBeNull();
+    }
+    const file = (date: string, yanked = false) => ({
+      upload_time_iso_8601: date,
+      yanked,
+    });
+    const releases = pypiReleasesFrom({
+      releases: {
+        "1.65.3": [file(daysAgo(20))],
+        "1.66.0": [file(daysAgo(9)), file(daysAgo(10))],
+        "1.67.0": [file(daysAgo(2))], // too new
+        "1.68.0rc1": [file(daysAgo(30))], // a pre-release
+        "1.66.1": [file(daysAgo(15), true)], // yanked
+        "1.66.2": [], // no files
+      },
+    });
+    fact(
+      "releases kept",
+      releases.map((r: { raw: string }) => r.raw),
+    );
+    expect(
+      releases.map((r: { raw: string }) => r.raw).sort(),
+      "only plain releases with a file still up",
+    ).toEqual(["1.65.3", "1.66.0", "1.67.0"]);
+    expect(
+      releases.find((r: { raw: string }) => r.raw === "1.66.0")?.date,
+      "a release's date is its first file's",
+    ).toBe(daysAgo(10));
+    expect(
+      pickNewest(releases, { now: NOW })?.raw,
+      "the newest past the 7-day wait",
+    ).toBe("1.66.0");
+  });
+
+  // Playwright for Python stays on the Node package's line; a gap is said.
+  test("Playwright for Python on another line than the Node package is listed for a person", () => {
+    expected(
+      "1.65.3 beside Node 1.65.2: nothing; 1.65.3 beside Node 1.66.0 (this run's move): one line naming both",
+    );
+    const pins = (python: string, node: string) => ({
+      python: [{ name: "playwright", version: python }],
+      playwright: { lock: { test: node } },
+    });
+    expect(
+      pythonPlaywrightLine(pins("1.65.3", "1.65.2"), []),
+      "the same 1.65 line: nothing to say",
+    ).toBeNull();
+    const line = pythonPlaywrightLine(pins("1.65.3", "1.65.2"), [
+      { tool: "Playwright", to: "1.66.0" },
+    ]);
+    fact("line", line);
+    expect(line, "Node moving to 1.66 leaves Python behind").toContain(
+      "Playwright for Python 1.65.3",
+    );
+    expect(line, "it names Node's new version").toContain("1.66.0");
   });
 });

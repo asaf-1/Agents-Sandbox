@@ -95,6 +95,8 @@ npm run test:py -- -k transfer   # only tests with "transfer" in the name
 - **Pinned packages:** `config/python-requirements.txt` pins each package to
   one version with the SHA256 of each file pip may install, on Windows and on
   Linux. pip refuses anything else (`--require-hashes`).
+  `npm run infra:report` lists any package with a newer version; they are
+  moved by hand, each with its hashes.
 - **The same result block:** each test prints the same `[RESULT]` block as the
   TypeScript tests: what it expected, each API call with its status, the IDs it
   used, and the page it ended on.

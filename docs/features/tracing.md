@@ -154,6 +154,7 @@ All free and open source, with no AI and no paid service:
   partners), in `bank/tracing.js`.
 - Jaeger v2.23.0, pinned by digest in `docker-compose.yml` under its own
   `tracing` profile, with its settings in `scripts/tracing/jaeger.yaml`.
+  `npm run infra:report` says when a newer Jaeger is out; it is moved by hand.
 
 ## Files
 

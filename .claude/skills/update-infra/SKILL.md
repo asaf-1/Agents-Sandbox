@@ -1,6 +1,6 @@
 ---
 name: update-infra
-description: Check every pinned infra tool (Playwright, Node, npm packages, Terraform, kind, TFLint, Trivy, ZAP) against its own official source, update what is out of date together with its checksum and its partners, and prove it with the gates. Use when the user says "update infra", "update the tools", "/update-infra", "what is out of date", or asks to keep the tool versions in line.
+description: Check every pinned infra tool (Playwright, Node, npm packages, Terraform, kind, TFLint, Trivy, ZAP, k6, plus Jaeger and the Python packages, which are moved by hand) against its own official source, update what is out of date together with its checksum and its partners, and prove it with the gates. Use when the user says "update infra", "update the tools", "/update-infra", "what is out of date", or asks to keep the tool versions in line.
 ---
 
 Update the infra tools on this machine with `scripts/infra-versions.js`. The
@@ -24,7 +24,8 @@ All paths are relative to the repository root.
 - **Never edit** `.github/workflows/pr-validation.yml` or
   `@axe-core/playwright`, and never apply an npm major, a GitHub Actions
   version or the vendored ingress-nginx manifest. The report lists them for the
-  user; pass them on, plainly.
+  user; pass them on, plainly. Jaeger and the Python packages are report-only
+  for the script too: step 8 moves them by hand, with the user's word.
 - A version and its checksum or digest always move together, and partners
   together. If the script ever leaves them apart, stop and report it.
 - Narrate each step in one line, and say the result.
@@ -134,9 +135,43 @@ All paths are relative to the repository root.
      `scripts/local-sync.js` say when this PC's k6 differs. The repo downloads
      nothing for k6 (winget installs it and checks its own hash), so there is
      no checksum to keep.
-8. **Report back**, done first: what moved, what passed, what the user still
-   has to do (the "for a person" list, and the PC programs from step 7 still
-   behind), then the one step left: a push, when they say so.
+8. **Jaeger and the Python packages (by hand, with his word).** Since
+   2026-12-09 the report checks both (Asaf: "Jaeger, Playwright for Python
+   (+ greenlet), pytest (+ 5 packages it needs), httpx (+ 6 packages it
+   needs)"), each from its own source with the 7-day wait, and lists them under
+   "For a person". The script never edits their files, and the bot's
+   auto-merge never takes them (`dependabot-auto-merge.spec.ts` checks it).
+   - **Jaeger** (`docker-compose.yml`, the trace viewer that
+     `npm run trace:start` sends to; read from jaegertracing/jaeger's GitHub
+     releases). Docker Desktop must be running. Get the new tag's digest (the index, as now):
+     `docker buildx imagetools inspect jaegertracing/jaeger:<version>`, the
+     `Digest:` line. Change the `image:` line (version and digest together)
+     and the `# v<version>` note above it, and the version named in
+     `scripts/tracing/jaeger.yaml`'s first comment and
+     `docs/features/tracing.md`. Prove it: `npm run trace:up`, then
+     `docker compose --profile tracing logs jaeger` (no error about
+     `/etc/jaeger/config.yaml`; a new major can change that file's shape),
+     open http://127.0.0.1:16686, then `npm run trace:down`. Clean up:
+     `docker image rm jaegertracing/jaeger:<old version>`, and say its size.
+   - **The Python packages** (`config/python-requirements.txt`; read from
+     PyPI). The report gives one line with every package behind, and a
+     separate line when Playwright for Python leaves the Node package's line
+     (major.minor); Python may get a patch Node doesn't (1.65.3 on
+     2026-12-01). Each move takes the version and the SHA256 of every file
+     pip may pick, from PyPI:
+     `node -e "fetch('https://pypi.org/pypi/<name>/<version>/json').then(r=>r.json()).then(d=>d.urls.forEach(u=>console.log(u.filename,u.digests.sha256)))"`.
+     Which files: `playwright` its `py3-none-win_amd64` and
+     `py3-none-manylinux1_x86_64` wheels; `greenlet` its `cp312-cp312`
+     `win_amd64` and `manylinux_2_24_x86_64` wheels (built per Python
+     version, so 3.12 only); every other package its one `py3-none-any`
+     wheel. A new version that needs a new package gets that package too,
+     with its hash (`--require-hashes` refuses anything not listed). Keep the
+     file's notes in step. Prove it: `npm run py:setup`, `npm run test:py`,
+     and `npx playwright test tests/e2e/infra/python-suite.spec.ts`.
+9. **Report back**, done first: what moved, what passed, what the user still
+   has to do (the "for a person" list, the PC programs from step 7 and
+   Jaeger or the Python packages from step 8 still behind), then the one step
+   left: a push, when they say so.
 
 ## When something fails
 

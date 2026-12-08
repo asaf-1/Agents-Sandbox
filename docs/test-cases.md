@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**787 tests in 147 files · 54 planted bugs.**
+**791 tests in 147 files · 54 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,7 +15,7 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 787 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 791 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
 - **"What is a planted bug?"** A bug put in on purpose, 54 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
@@ -133,13 +133,13 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 95 tests
+- [infra](#infra): 99 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
   - [`tests/e2e/infra/dependabot-auto-merge.spec.ts`](#file-testse2einfradependabot-auto-mergespects): 7 tests
   - [`tests/e2e/infra/docker-private-files.spec.ts`](#file-testse2einfradocker-private-filesspects): 2 tests
   - [`tests/e2e/infra/free-local-port.spec.ts`](#file-testse2einfrafree-local-portspects): 3 tests
   - [`tests/e2e/infra/infra-updates.spec.ts`](#file-testse2einfrainfra-updatesspects): 4 tests
-  - [`tests/e2e/infra/infra-versions.spec.ts`](#file-testse2einfrainfra-versionsspects): 16 tests
+  - [`tests/e2e/infra/infra-versions.spec.ts`](#file-testse2einfrainfra-versionsspects): 20 tests
   - [`tests/e2e/infra/insights-service.spec.ts`](#file-testse2einfrainsights-servicespects): 3 tests
   - [`tests/e2e/infra/k6-run.spec.ts`](#file-testse2einfrak6-runspects): 11 tests
   - [`tests/e2e/infra/k8s-k9s.spec.ts`](#file-testse2einfrak8s-k9sspects): 5 tests
@@ -3393,7 +3393,7 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-95 tests in 18 files.
+99 tests in 18 files.
 
 ### File: `tests/e2e/infra/clear-leftovers.spec.ts`
 
@@ -3502,7 +3502,7 @@ What the file is about: Reads the workflow file from disk.
 
 ### File: `tests/e2e/infra/infra-versions.spec.ts`
 
-16 tests in this file.
+20 tests in this file.
 
 What the file is about: Playwright's test tools, with the [RESULT] block printed after every test.
 
@@ -3570,6 +3570,22 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
   - File: `tests/e2e/infra/infra-versions.spec.ts`
   - Checks: The newest k6 past the wait is picked (grafana/k6 publishes 1.x and 2.x side by side), and the move edits every copy together.
   - Expected: 2.5.0 (2 days old) skipped, 2.4.1 (8 days) picked over 1.8.3; the move rewrites the pin line, the workflow's K6_VERSION and K6_SHA256; the same version plans nothing
+- **the Jaeger pin is read from docker-compose.yml with its image digest**
+  - File: `tests/e2e/infra/infra-versions.spec.ts`
+  - Checks: The updater reads Jaeger's pin where tracing starts it, with its digest.
+  - Expected: readPins().jaeger is the version and sha256 digest of jaegertracing/jaeger in docker-compose.yml
+- **every Python package in config/python-requirements.txt is read with its exact version**
+  - File: `tests/e2e/infra/infra-versions.spec.ts`
+  - Checks: Every package in the requirements file is read, so none is left unchecked.
+  - Expected: a sample with a continuation line, a marker and a comment reads as 2 packages; the real file reads one entry per name==version line
+- **a Python release counts only as a plain version with a file still up, and only once 7 days old**
+  - File: `tests/e2e/infra/infra-versions.spec.ts`
+  - Checks: PyPI's answer: only plain releases with a file still up count.
+  - Expected: 26.4 reads as 26.4.0; 1.0rc1, 2.0.dev0 and 1.0.post1 read as null; a yanked and an empty release are left out; the pick is 1.66.0, not the 2-day-old 1.67.0
+- **Playwright for Python on another line than the Node package is listed for a person**
+  - File: `tests/e2e/infra/infra-versions.spec.ts`
+  - Checks: Playwright for Python stays on the Node package's line; a gap is said.
+  - Expected: 1.65.3 beside Node 1.65.2: nothing; 1.65.3 beside Node 1.66.0 (this run's move): one line naming both
 
 ### File: `tests/e2e/infra/insights-service.spec.ts`
 

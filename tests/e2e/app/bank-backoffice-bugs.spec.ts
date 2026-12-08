@@ -14,7 +14,7 @@ import {
   buy,
   moveOrder,
   refundOrder,
-  setStock,
+  ownProduct,
   signIn,
   signUpCustomer,
   uniqueRunKey,
@@ -23,7 +23,8 @@ import {
 
 // The back office's three planted bugs, each armed for one run key only.
 // Without the flag each one is refused, which api-bank-backoffice.spec.ts
-// checks. The products used here: sku-039, 040 and 041.
+// checks. No two tests share data: each test makes a product of its own
+// (ownProduct) and touches only that one.
 
 test.describe("The shop back office's planted bugs", () => {
   // The refund never asks whether it already happened.
@@ -33,15 +34,15 @@ test.describe("The shop back office's planted bugs", () => {
     baseURL,
   }) => {
     expected(
-      "with bankShopRefundTwice armed: two refunds of sku-039's order both 200; refundedCents twice the total; the balance up by the total once too many",
+      "with bankShopRefundTwice armed: two refunds of its own product's order both 200; refundedCents twice the total; the balance up by the total once too many",
     );
     const runKey = uniqueRunKey("shop-refund-twice");
     await armFlags(request, runKey, { bankShopRefundTwice: true });
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-039", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     await signUpCustomer(request, "Double Refund Customer");
-    const { order, account } = await buy(request, "sku-039");
+    const { order, account } = await buy(request, product.id);
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const refunded = await refundOrder(admin, order.id, { runKey });
@@ -71,9 +72,9 @@ test.describe("The shop back office's planted bugs", () => {
     await armFlags(request, runKey, { bankShopStatusSkip: true });
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-040", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     await signUpCustomer(request, "Skipped Customer");
-    const { order } = await buy(request, "sku-040");
+    const { order } = await buy(request, product.id);
 
     const jumped = await moveOrder(admin, order.id, "delivered", runKey);
     expect(jumped.status(), await jumped.text()).toBe(200);
@@ -91,15 +92,15 @@ test.describe("The shop back office's planted bugs", () => {
     baseURL,
   }) => {
     expected(
-      "with bankShopSupportRefund armed: Support's refund of sku-041's order is 200 and the order is refunded; moving it is still 403",
+      "with bankShopSupportRefund armed: Support's refund of its own product's order is 200 and the order is refunded; moving it is still 403",
     );
     const runKey = uniqueRunKey("shop-support-refund");
     await armFlags(request, runKey, { bankShopSupportRefund: true });
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-041", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     await signUpCustomer(request, "Support Refund Customer");
-    const { order } = await buy(request, "sku-041");
+    const { order } = await buy(request, product.id);
 
     const support = await playwright.request.newContext({ baseURL });
     await signIn(support, DEMO.support);

@@ -24,6 +24,7 @@
 
 - Keep the demo local-only.
 - Preserve existing `data-testid` hooks unless the task explicitly changes them.
+- **Iron rule: no two tests share data, whatever their type** (UI, API, GraphQL, Python, k6, scenario, cluster Job), and neither do two copies of one test (`--repeat-each`, retries, shards). Each test makes what it changes: its own customer (`uniqueEmail`), its own run key (`uniqueRunKey`, never a fixed string or `test.info().testId`), its own product. Seeded data (the starter products, the demo people) is read-only.
 - Keep the Obsidian vault content aligned with the current codebase when adding or changing product flows.
 - For multi-platform or multi-product work, keep scope explicit in the task note and do not assume settings from one platform apply to another.
 - Keep the project Obsidian vault project-specific only. Personal Codex usage notes and personal workflow guides should stay outside the vault.

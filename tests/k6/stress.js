@@ -10,10 +10,11 @@ import { sleep } from "k6";
 import {
   anyOf,
   buyOne,
-  buyableProducts,
+  ownProducts,
   doublePress,
   logIn,
   moneyStillAddsUp,
+  stockStillSound,
   ownCustomer,
   signUpMany,
   transferInside,
@@ -58,7 +59,7 @@ const USERS = Object.values(options.scenarios).reduce(
 export function setup() {
   return {
     customers: signUpMany(USERS * 4),
-    products: buyableProducts().map((item) => item.id),
+    products: ownProducts(),
   };
 }
 
@@ -87,6 +88,7 @@ export function signIn({ customers }) {
 }
 
 // After the run: the money still adds up.
-export function teardown({ customers }) {
+export function teardown({ customers, products }) {
   moneyStillAddsUp(customers);
+  stockStillSound(products);
 }

@@ -292,6 +292,7 @@ erDiagram
     integer stock
     text status
     timestamptz updated_at
+    text owner_run_key
   }
   bank_support_messages {
     uuid id PK
@@ -509,7 +510,7 @@ erDiagram
 | `bank_shop_order_events`  | 6       | 2             | `bank_users`, `bank_shop_orders`                                                            |
 | `bank_shop_order_lines`   | 5       | 1             | `bank_shop_orders`, `bank_shop_products`                                                    |
 | `bank_shop_orders`        | 12      | 3             | `bank_money_accounts`, `bank_users`                                                         |
-| `bank_shop_products`      | 7       | 0             | —                                                                                           |
+| `bank_shop_products`      | 8       | 0             | —                                                                                           |
 | `bank_support_messages`   | 6       | 1             | `bank_users`, `bank_support_tickets`                                                        |
 | `bank_support_tickets`    | 7       | 2             | `bank_transactions`, `bank_users`                                                           |
 | `bank_swaps`              | 12      | 1             | `bank_coins`, `bank_users`                                                                  |

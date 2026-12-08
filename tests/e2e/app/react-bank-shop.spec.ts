@@ -13,7 +13,7 @@ import {
   addToCart,
   balanceOf,
   moneyAccounts,
-  setStock,
+  ownProduct,
   signIn,
   signUpCustomer,
   usd,
@@ -21,11 +21,8 @@ import {
 
 // The gear shop in the browser ("a more real back end", phase 2): the buy
 // panel on a product page, the cart in the top bar, the Cart page, checkout,
-// the order page and My orders. The products used here: sku-018 (Backordered),
-// 019, 020 and 021 (each test owns its own).
-
-// A product's list price in cents ($100 plus $15 per step of the sku number).
-const priceOf = (n: number) => (100 + n * 15) * 100;
+// the order page and My orders. No two tests share data: each test makes a
+// product of its own (ownProduct) and touches only that one.
 
 test.describe("The gear shop (browser)", () => {
   // The whole purchase, clicked through.
@@ -35,20 +32,20 @@ test.describe("The gear shop (browser)", () => {
     baseURL,
   }) => {
     expected(
-      "sku-020: your price, 2 added, the top bar says 2; the cart totals 2 x the price; Pay opens the order, Placed, one step; stock 10 -> 8; My orders lists it; the balance down by the total; no cart count left; no axe violations on the cart and the order",
+      "its own product: your price, 2 added, the top bar says 2; the cart totals 2 x the price; Pay opens the order, Placed, one step; stock 10 -> 8; My orders lists it; the balance down by the total; no cart count left; no axe violations on the cart and the order",
     );
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-020", 10);
+    const product = await ownProduct(admin, { stock: 10 });
     await signUpCustomer(page.request, "Browser Shopper");
     const [checking] = (await moneyAccounts(page.request)).accounts;
-    const total = 2 * priceOf(20);
+    const total = 2 * product.listPriceCents;
     fact("total", total);
 
     // The product page: the price, how many, Add to cart.
-    await page.goto("/app/products/sku-020");
+    await page.goto(`/app/products/${product.id}`);
     await expect(page.getByTestId("buy-your-price")).toHaveText(
-      usd(priceOf(20)),
+      usd(product.listPriceCents),
     );
     await expect(page.getByTestId("buy-loyalty")).toContainText(
       "No loyalty discount yet.",
@@ -61,7 +58,7 @@ test.describe("The gear shop (browser)", () => {
     // The cart, then Pay.
     await page.getByTestId("buy-go-cart").click();
     await expect(page.getByTestId("cart-page")).toBeVisible();
-    await expect(page.getByTestId("cart-qty-sku-020")).toHaveText("2");
+    await expect(page.getByTestId(`cart-qty-${product.id}`)).toHaveText("2");
     await expect(page.getByTestId("cart-total")).toHaveText(usd(total));
     const cartScan = await new AxeBuilder({ page }).analyze();
     fact("cart violations", cartScan.violations.length);
@@ -73,7 +70,9 @@ test.describe("The gear shop (browser)", () => {
     await expect(page).toHaveURL(/\/app\/shop\/orders\/[0-9a-f-]{36}/);
     await expect(page.getByTestId("shop-order-status")).toHaveText("Placed");
     await expect(page.getByTestId("shop-order-total")).toHaveText(usd(total));
-    await expect(page.getByTestId("shop-order-line-sku-020")).toBeVisible();
+    await expect(
+      page.getByTestId(`shop-order-line-${product.id}`),
+    ).toBeVisible();
     await expect(page.getByTestId("shop-order-event")).toHaveCount(1);
     await expect(page.getByTestId("cart-count")).toHaveCount(0);
     const orderScan = await new AxeBuilder({ page }).analyze();
@@ -81,7 +80,7 @@ test.describe("The gear shop (browser)", () => {
     expect(orderScan.violations).toEqual([]);
 
     // The stock, My orders, and the money.
-    await page.goto("/app/products/sku-020");
+    await page.goto(`/app/products/${product.id}`);
     await expect(page.getByTestId("product-stock")).toHaveText("8 in stock");
     await page.goto("/app/shop/orders");
     await expect(
@@ -100,22 +99,22 @@ test.describe("The gear shop (browser)", () => {
     baseURL,
   }) => {
     expected(
-      "sku-021 x1 in the cart; + makes it 2 and the total 2 x the price; remove empties the cart",
+      "its own product x1 in the cart; + makes it 2 and the total 2 x the price; remove empties the cart",
     );
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-021", 10);
+    const product = await ownProduct(admin, { stock: 10 });
     await signUpCustomer(page.request, "Cart Tinkerer");
-    expect((await addToCart(page.request, "sku-021", 1)).status()).toBe(201);
+    expect((await addToCart(page.request, product.id, 1)).status()).toBe(201);
 
     await page.goto("/app/shop/cart");
-    await expect(page.getByTestId("cart-qty-sku-021")).toHaveText("1");
-    await page.getByTestId("cart-more-sku-021").click();
-    await expect(page.getByTestId("cart-qty-sku-021")).toHaveText("2");
+    await expect(page.getByTestId(`cart-qty-${product.id}`)).toHaveText("1");
+    await page.getByTestId(`cart-more-${product.id}`).click();
+    await expect(page.getByTestId(`cart-qty-${product.id}`)).toHaveText("2");
     await expect(page.getByTestId("cart-total")).toHaveText(
-      usd(2 * priceOf(21)),
+      usd(2 * product.listPriceCents),
     );
-    await page.getByTestId("cart-remove-sku-021").click();
+    await page.getByTestId(`cart-remove-${product.id}`).click();
     await expect(page.getByTestId("cart-empty")).toBeVisible();
     await admin.dispose();
   });
@@ -124,9 +123,12 @@ test.describe("The gear shop (browser)", () => {
   test("a backordered product says why instead of showing Add to cart", async ({
     page,
   }) => {
-    expected("sku-018 signed in: 'Backordered' note, no Add to cart button");
+    expected(
+      "a Backordered product of the test's own, signed in: 'Backordered' note, no Add to cart button",
+    );
+    const product = await ownProduct(page.request, { status: "Backordered" });
     await signUpCustomer(page.request, "Backorder Browser");
-    await page.goto("/app/products/sku-018");
+    await page.goto(`/app/products/${product.id}`);
     await expect(page.getByTestId("buy-backordered")).toBeVisible();
     await expect(page.getByTestId("buy-add")).toHaveCount(0);
   });
@@ -136,9 +138,10 @@ test.describe("The gear shop (browser)", () => {
     page,
   }) => {
     expected(
-      "sku-019 signed out: the log-in card, no cart button, no Cart link",
+      "a product of the test's own, signed out: the log-in card, no cart button, no Cart link",
     );
-    await page.goto("/app/products/sku-019");
+    const product = await ownProduct(page.request);
+    await page.goto(`/app/products/${product.id}`);
     await expect(page.getByTestId("buy-signed-out")).toBeVisible();
     await expect(page.getByTestId("cart-button")).toHaveCount(0);
     await expect(page.getByTestId("nav-link-cart")).toHaveCount(0);
@@ -148,9 +151,12 @@ test.describe("The gear shop (browser)", () => {
   test("a demo account sees its price but a read-only note", async ({
     page,
   }) => {
-    expected("maya@ on sku-019: the read-only note, no Add to cart");
+    expected(
+      "maya@ on a product of the test's own: the read-only note, no Add to cart",
+    );
+    const product = await ownProduct(page.request);
     await signIn(page.request, DEMO.customer);
-    await page.goto("/app/products/sku-019");
+    await page.goto(`/app/products/${product.id}`);
     await expect(page.getByTestId("buy-demo")).toBeVisible();
     await expect(page.getByTestId("buy-add")).toHaveCount(0);
   });

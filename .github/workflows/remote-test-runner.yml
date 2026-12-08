@@ -14,8 +14,15 @@ name: Remote Test Runner
 # for a run started from the Actions UI or the gh CLI the actor IS the
 # requester; for a run started from the app it is only the shared token owner,
 # which is why an explicit requested_by has to win.
+#
+# Between the two, "· #<start_code>" when the runner sent one (since
+# 2026-12-08): GitHub tells nobody which run a dispatch created, so the runner
+# finds its own run by this code (matchDispatchedRun in
+# test-runner/src/github.js). Without it, two starts of the same flow by the
+# same person at once were handed the same run. The flow stays the first part
+# and the requester the last, so both readers above are unchanged.
 run-name: >-
-  ${{ inputs.flow_override || inputs.flow || github.event.client_payload.flow || 'group-sanity' }}
+  ${{ inputs.flow_override || inputs.flow || github.event.client_payload.flow || 'group-sanity' }}${{ inputs.start_code && format(' · #{0}', inputs.start_code) || '' }}
   · ${{ inputs.requested_by && format('requested by {0}', inputs.requested_by) || github.event.client_payload.requested_by && format('requested by {0}', github.event.client_payload.requested_by) || github.actor }}
 
 # The outsourced test runner. Anything that can reach GitHub can start a run
@@ -103,6 +110,14 @@ on:
         required: false
         default: ""
         type: string
+      # The runner's own code for this start, written into run-name so the
+      # runner finds exactly this run (see run-name above). Only ever shown in
+      # the title; no step reads it.
+      start_code:
+        description: "The Test Runner app's code for this start (it fills this in; leave blank here)"
+        required: false
+        default: ""
+        type: string
 
   # Lets any external caller with repo write access start a run over HTTPS.
   repository_dispatch:
@@ -141,6 +156,10 @@ on:
       # Declared here too, or inputs.requested_by reads empty under
       # workflow_call and a calling workflow could never pass it on.
       requested_by:
+        required: false
+        type: string
+      # Declared here too, for the same reason as requested_by.
+      start_code:
         required: false
         type: string
     outputs:

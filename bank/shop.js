@@ -296,10 +296,12 @@ function toClassicProduct(row) {
   };
 }
 
-// Every product, in catalogue order.
+// Every product of the shop's own, in catalogue order. A product a test made
+// for itself (owner_run_key set, see createTestProduct) is never listed, so
+// the catalogue is the same 48 for everyone; it is reached by its id alone.
 async function listProductRows(db) {
   const { rows } = await db.query(
-    "SELECT * FROM bank_shop_products ORDER BY id",
+    "SELECT * FROM bank_shop_products WHERE owner_run_key IS NULL ORDER BY id",
   );
   return rows;
 }
@@ -331,6 +333,34 @@ async function listClassicProducts(db) {
 async function findClassicProduct(db, id) {
   const row = await findProductRow(db, id);
   return row ? toClassicProduct(row) : null;
+}
+
+// A product a test makes for itself, so no two tests (or two copies of one
+// test) ever buy, restock or refund the same thing. Only the test hook
+// POST /api/bank/test/products calls it (bank/index.js). The id is
+// test-<12 letters and digits>; the run key is the owner, so the catalogue
+// lists leave it out. Returns the product as the bank API shows it.
+async function createTestProduct(
+  db,
+  { runKey, name, category, listPriceCents, stock, status },
+) {
+  const id = `test-${crypto.randomBytes(6).toString("hex")}`;
+  const { rows } = await db.query(
+    `INSERT INTO bank_shop_products
+       (id, name, category, list_price_cents, stock, status, owner_run_key)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING *`,
+    [
+      id,
+      name || `Test product ${id}`,
+      category,
+      listPriceCents,
+      stock,
+      status,
+      runKey,
+    ],
+  );
+  return toProduct(rows[0]);
 }
 
 // An Admin sets how many are in stock (a delivery came in, or a count was
@@ -909,6 +939,7 @@ module.exports = {
   addToCart,
   advanceOrder,
   checkout,
+  createTestProduct,
   findClassicProduct,
   findOrder,
   findOwnOrder,

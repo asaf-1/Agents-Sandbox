@@ -17,22 +17,33 @@ import {
   test,
 } from "../../../framework/fixtures/resultBlock";
 /** The bank's demo staff, a fresh customer, and signing in. */
-import { DEMO, signIn, signUpCustomer } from "../../../framework/helpers/bank";
+import {
+  DEMO,
+  signIn,
+  signUpCustomer,
+  uniqueRunKey,
+} from "../../../framework/helpers/bank";
 
 /** The tests in this file run one after another. */
 test.describe.configure({ mode: "serial" });
 
 test.describe("RBAC", () => {
+  // A run key of each test's own, new for every test, every copy and every
+  // run (never test.info().testId, which every copy of a test shares).
+  let runKey = "";
+  test.beforeEach(() => {
+    runKey = uniqueRunKey("rbac");
+  });
+
   // After each test, clear only the flags this test armed.
   test.afterEach(async ({ page }) => {
     await page.request.delete(
-      `/api/test/flags?runKey=${encodeURIComponent(test.info().testId)}`,
+      `/api/test/flags?runKey=${encodeURIComponent(runKey)}`,
     );
   });
 
-  // Arms flags under this test's own id, which is also its runKey.
+  // Arms flags under this test's own run key.
   async function arm(page, flags) {
-    const runKey = test.info().testId;
     fact("runKey", runKey);
     fact("flags", flags);
     await page.request.post("/api/test/flags", { data: { runKey, flags } });

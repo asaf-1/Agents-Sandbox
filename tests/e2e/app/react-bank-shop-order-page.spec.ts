@@ -18,13 +18,9 @@ import {
 } from "../../../framework/helpers/bankUi";
 
 // A shop order's own page (/app/shop/orders/:id), used only through the page
-// (md/plans/ui-only-tests-plan.md, Part A4). Shop stock is shared by everyone,
-// so, like every shop test, this one owns a product of its own, sku-007 (no
-// other test uses it), and the demo Admin sets its stock first, here from the
-// product page's restock panel instead of the API.
-
-// The product this file owns.
-const SKU = "sku-007";
+// (md/plans/ui-only-tests-plan.md, Part A4). No two tests share data: the
+// test makes a product of its own (the ownProduct fixture, with none in
+// stock), and the demo Admin stocks it from the product page's restock panel.
 
 test.describe("Shop order page (UI only)", { tag: "@ui-only" }, () => {
   // Bought through the shop, the order opens on its own page; My orders
@@ -33,18 +29,19 @@ test.describe("Shop order page (UI only)", { tag: "@ui-only" }, () => {
     page,
     browser,
     baseURL,
+    ownProduct,
   }) => {
     expected(
-      "sku-007 stocked to 10; Pay opens the order page, Placed, total = the product page's price; My orders lists it; its link opens the same order",
+      "a product of the test's own stocked to 10; Pay opens the order page, Placed, total = the product page's price; My orders lists it; its link opens the same order",
     );
-    fact("product", SKU);
+    const product = await ownProduct({ stock: 0 });
 
     // The demo Admin, in their own browser, stocks the product.
     await test.step("the demo Admin signs in with the form and sets the stock to 10", async () => {
       const adminContext = await browser.newContext({ baseURL });
       const admin = await adminContext.newPage();
       await signInStaffWithForm(admin, DEMO.admin);
-      await admin.goto(`/app/products/${SKU}`);
+      await admin.goto(`/app/products/${product.id}`);
       await admin.getByTestId("restock-stock").fill("10");
       await admin.getByTestId("restock-save").click();
       await expect(
@@ -61,7 +58,7 @@ test.describe("Shop order page (UI only)", { tag: "@ui-only" }, () => {
     // The price comes from the page, never from the test.
     let price = "";
     await test.step("the customer adds one to the cart from the product page", async () => {
-      await page.goto(`/app/products/${SKU}`);
+      await page.goto(`/app/products/${product.id}`);
       price = await page.getByTestId("buy-your-price").innerText();
       fact("price", price);
       await page.getByTestId("buy-quantity").fill("1");

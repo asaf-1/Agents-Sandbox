@@ -10,6 +10,8 @@ import {
   fact,
   test,
 } from "../../../framework/fixtures/resultBlock";
+// A run key of the test's own, so no two tests (or copies of one) share one.
+import { uniqueRunKey } from "../../../framework/helpers/bank";
 
 test.describe("Back-office sign-in", () => {
   // Alice signs in with the form, the page says who she is, and Sign out
@@ -17,10 +19,11 @@ test.describe("Back-office sign-in", () => {
   test("a demo staff member signs in with the form and signs out again", async ({
     page,
   }) => {
+    const runKey = uniqueRunKey("backoffice-signin");
     expected(
       "a guest with the form and the three demo staff; 'Signed in as Alice Northwind (Admin)' after signing in; a guest again after Sign out",
     );
-    await page.goto("/app/account?runKey=backoffice-signin");
+    await page.goto(`/app/account?runKey=${runKey}`);
 
     await test.step("a guest sees the form and the demo staff", async () => {
       await expect(page.getByTestId("account-anon"), "a guest").toHaveText(
@@ -69,10 +72,11 @@ test.describe("Back-office sign-in", () => {
   test("a wrong password and the inactive account are refused under the form", async ({
     page,
   }) => {
+    const runKey = uniqueRunKey("backoffice-refused");
     expected(
       "'Invalid email or password.' for a wrong password; 'This account is inactive.' for carol@demo.local; still a guest",
     );
-    await page.goto("/app/account?runKey=backoffice-refused");
+    await page.goto(`/app/account?runKey=${runKey}`);
 
     await test.step("a wrong password", async () => {
       await page.getByTestId("backoffice-email").fill("bob@demo.local");

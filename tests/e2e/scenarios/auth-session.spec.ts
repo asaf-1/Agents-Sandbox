@@ -7,9 +7,10 @@
 // the diagnostician/reporter classify. (Until 2026-11-20 they ran on the
 // original demo site's /login and /profile pages.)
 //
-// Determinism: each test arms drift under its OWN runKey (test.info().testId)
-// and opens the page with it; afterEach clears that runKey only (never a full
-// reset — that would clobber the shared Admin session under fullyParallel).
+// Determinism: each test arms drift under its OWN runKey (uniqueRunKey, new
+// for every test, copy and run) and opens the page with it; afterEach clears
+// that runKey only (never a full reset — that would clobber the shared Admin
+// session under fullyParallel).
 // The signed-out tests start from an empty storageState of their own.
 
 /** Playwright's test tools with the framework's page objects and the [RESULT] block. */
@@ -19,12 +20,21 @@ import {
   fact,
   test,
 } from "../../../framework/fixtures/appTest";
+// A run key of the test's own, so no two tests (or copies of one) share one.
+import { uniqueRunKey } from "../../../framework/helpers/bank";
 
 test.describe("Auth session", () => {
+  // A run key of each test's own, new for every test, every copy and every
+  // run (never test.info().testId, which every copy of a test shares).
+  let runKey = "";
+  test.beforeEach(() => {
+    runKey = uniqueRunKey("auth-session");
+  });
+
   // After each test, clear only the flags this test armed.
   test.afterEach(async ({ page }) => {
     await page.request.delete(
-      `/api/test/flags?runKey=${encodeURIComponent(test.info().testId)}`,
+      `/api/test/flags?runKey=${encodeURIComponent(runKey)}`,
     );
   });
 
@@ -39,7 +49,7 @@ test.describe("Auth session", () => {
       expected(
         "after signing in as alice@demo.local: 'Signed in as Alice Northwind (Admin)'",
       );
-      await accountPage.goto(test.info().testId);
+      await accountPage.goto(runKey);
       await expect(accountPage.guest, "a guest first").toBeVisible();
       await accountPage.signIn("alice@demo.local", "demo1234");
       await expect(accountPage.signedInAs, "signed in").toHaveText(
@@ -52,7 +62,7 @@ test.describe("Auth session", () => {
       accountPage,
     }) => {
       expected("'Invalid email or password.', still a guest");
-      await accountPage.goto(test.info().testId);
+      await accountPage.goto(runKey);
       await accountPage.signIn("alice@demo.local", "wrong-password");
       await expect(accountPage.signInError, "the error").toHaveText(
         "Invalid email or password.",
@@ -69,7 +79,7 @@ test.describe("Auth session", () => {
     expected(
       "'Signed in as Alice Northwind (Admin)' on /app/account, with Sign out",
     );
-    await accountPage.goto(test.info().testId);
+    await accountPage.goto(runKey);
     await expect(accountPage.signedInAs, "the saved session").toHaveText(
       "Signed in as Alice Northwind (Admin)",
     );
@@ -88,8 +98,7 @@ test.describe("Auth session", () => {
     expected(
       "with authRequired and sessionExpired armed: 'no longer valid' and the sign-in form",
     );
-    // Arm the flags under this test's own id, and open the page with it.
-    const runKey = test.info().testId;
+    // Arm the flags under this test's own run key, and open the page with it.
     fact("runKey", runKey);
     await page.request.post("/api/test/flags", {
       data: { runKey, flags: { authRequired: true, sessionExpired: true } },

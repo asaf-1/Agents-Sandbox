@@ -20,31 +20,30 @@ import {
 // Admin finds the order on Shop orders, packs it and refunds it, and the
 // customer sees each step, is told in the bell, and gets the money back.
 // Screens: the product page, Cart, the order page, Shop orders (list and one
-// order), Notifications, Bank. Like every shop test, it owns its product,
-// sku-008 (no other test uses it), and the Admin sets its stock first.
-
-// The product this file owns.
-const SKU = "sku-008";
+// order), Notifications, Bank. No two tests share data: the test makes a
+// product of its own (the ownProduct fixture, with none in stock), and the
+// Admin stocks it first.
 
 test.describe("Shop back office (UI only)", { tag: "@ui-only" }, () => {
   test("the customer buys, the Admin packs and refunds on Shop orders, and the customer sees each step and the money back", async ({
     page,
     browser,
     baseURL,
+    ownProduct,
   }) => {
     // One of the longest UI-only tests (12.6 s on the PC): three times the
     // usual limit, so a slower GitHub runner doesn't cut it off.
     test.slow();
     expected(
-      "sku-008 stocked; the order Placed; the Admin finds it under Placed with the customer's name, Mark packed -> Packed, Refund -> Refunded; the customer sees Packed, then Refunded, Notifications 'packed' and 'refunded', and Checking back where it started",
+      "a product of the test's own stocked; the order Placed; the Admin finds it under Placed with the customer's name, Mark packed -> Packed, Refund -> Refunded; the customer sees Packed, then Refunded, Notifications 'packed' and 'refunded', and Checking back where it started",
     );
-    fact("product", SKU);
+    const product = await ownProduct({ stock: 0 });
     const adminContext = await browser.newContext({ baseURL });
     const admin = await adminContext.newPage();
 
     await test.step("the Admin signs in with the form and stocks the product", async () => {
       await signInStaffWithForm(admin, DEMO.admin);
-      await admin.goto(`/app/products/${SKU}`);
+      await admin.goto(`/app/products/${product.id}`);
       await admin.getByTestId("restock-stock").fill("10");
       await admin.getByTestId("restock-save").click();
       await expect(
@@ -63,7 +62,7 @@ test.describe("Shop back office (UI only)", { tag: "@ui-only" }, () => {
     let orderId = "";
     let orderNumber = "";
     await test.step("the customer buys one and lands on the order", async () => {
-      await page.goto(`/app/products/${SKU}`);
+      await page.goto(`/app/products/${product.id}`);
       await page.getByTestId("buy-quantity").fill("1");
       await page.getByTestId("buy-add").click();
       await page.getByTestId("buy-go-cart").click();

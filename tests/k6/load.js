@@ -7,9 +7,10 @@ import { sleep } from "k6";
 import {
   anyOf,
   buyOne,
-  buyableProducts,
+  ownProducts,
   commonReads,
   moneyStillAddsUp,
+  stockStillSound,
   ownCustomer,
   signUpMany,
   transferInside,
@@ -39,11 +40,11 @@ const USERS = Math.max(
   ...options.scenarios.load.stages.map((stage) => stage.target),
 );
 
-// Before the run: 30 new customers, and what the shop has in stock.
+// Before the run: 30 new customers, and products of the run's own.
 export function setup() {
   return {
     customers: signUpMany(30),
-    products: buyableProducts().map((item) => item.id),
+    products: ownProducts(),
   };
 }
 
@@ -64,6 +65,7 @@ export default function ({ customers, products }) {
 }
 
 // After the run: the money still adds up.
-export function teardown({ customers }) {
+export function teardown({ customers, products }) {
   moneyStillAddsUp(customers);
+  stockStillSound(products);
 }

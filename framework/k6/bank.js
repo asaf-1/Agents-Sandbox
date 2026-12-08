@@ -216,13 +216,48 @@ export function buyOne(session, productId, accountId) {
   return judge(res, [201], "checkout");
 }
 
-// The products that can be bought now.
-export function buyableProducts() {
-  const res = get("/api/bank/shop/products", "products");
-  judge(res, [200], "products");
-  return res
-    .json("products")
-    .filter((item) => item.stock > 0 && item.status === "Available");
+// Products of the run's own (the iron rule: no two tests share data), made
+// through the bank's test hook POST /api/bank/test/products, one per shop
+// category, each with 9,999 in stock. The run buys only these, so it never
+// empties the shop's own 48, and no other run or test buys what it buys.
+const CATEGORIES = [
+  "Compute",
+  "Storage",
+  "Network",
+  "Security",
+  "Observability",
+  "Data",
+];
+export function ownProducts() {
+  const runKey = `k6-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+  return CATEGORIES.map((category) => {
+    const res = post(
+      "/api/bank/test/products",
+      { runKey, category, stock: 9999 },
+      "own product",
+    );
+    if (judge(res, [201], "own product") !== "ok") {
+      throw new Error(
+        `the run's own product was not made: ${res.status} ${res.body}`,
+      );
+    }
+    return res.json("product").id;
+  });
+}
+
+// After the run: none of the run's own products went below zero in stock.
+// Records a check, like the money check below.
+export function stockStillSound(products) {
+  let belowZero = 0;
+  for (const id of products) {
+    const res = get(`/api/bank/shop/products/${id}`, "product");
+    judge(res, [200], "product");
+    if (res.json("product.stock") < 0) belowZero++;
+  }
+  console.log(`STOCK own_products=${products.length} below_zero=${belowZero}`);
+  check(belowZero, {
+    "the run's own products never go below zero in stock": (n) => n === 0,
+  });
 }
 
 // --- The common reads ------------------------------------------------------------

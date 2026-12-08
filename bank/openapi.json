@@ -11742,7 +11742,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^sku-[0-9]{3}$"
+            "pattern": "^(sku-[0-9]{3}|test-[a-z0-9]{12})$"
           },
           "name": {
             "type": "string"
@@ -11866,7 +11866,7 @@
         "properties": {
           "productId": {
             "type": "string",
-            "pattern": "^sku-[0-9]{3}$"
+            "pattern": "^(sku-[0-9]{3}|test-[a-z0-9]{12})$"
           },
           "name": {
             "type": "string"
@@ -11948,7 +11948,7 @@
         "properties": {
           "productId": {
             "type": "string",
-            "pattern": "^sku-[0-9]{3}$"
+            "pattern": "^(sku-[0-9]{3}|test-[a-z0-9]{12})$"
           },
           "quantity": {
             "type": "integer",
@@ -11997,7 +11997,7 @@
         "properties": {
           "productId": {
             "type": "string",
-            "pattern": "^sku-[0-9]{3}$"
+            "pattern": "^(sku-[0-9]{3}|test-[a-z0-9]{12})$"
           },
           "name": {
             "type": "string"

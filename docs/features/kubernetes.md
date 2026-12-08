@@ -59,7 +59,7 @@ k8s:deploy`), never written down or printed. `npm run k8s:test` checks the
   namespace, `:q` quits. It never prints the kubeconfig (it holds the
   cluster's admin key).
 - **The website's tests inside the cluster.** `npm run k8s:test:jobs` runs
-  the website's Playwright tests (688 of them; the repo's own checks in
+  the website's Playwright tests (691 of them; the repo's own checks in
   `tests/e2e/infra/` are left out) inside the cluster, next to the app, as
   seven Kubernetes Jobs named like the test runner's headings:
   `tests-bank-screens`, `tests-bank-api`, `tests-planted-faults`,

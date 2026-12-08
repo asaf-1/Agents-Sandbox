@@ -8,7 +8,7 @@ import {
   test,
 } from "../../../framework/fixtures/resultBlock";
 // Signs up a fresh customer.
-import { signUpCustomer } from "../../../framework/helpers/bank";
+import { signUpCustomer, uniqueRunKey } from "../../../framework/helpers/bank";
 // Arms a planted bug for one runKey.
 import { armFlags } from "../../../framework/helpers/flags";
 
@@ -20,9 +20,10 @@ test.describe("React a11y (axe)", () => {
   test("create-user dialog has no axe violations by default", async ({
     page,
   }) => {
+    const runKey = uniqueRunKey("a11y-clean");
     expected("no axe violations inside the create-user dialog");
     // Open the dialog.
-    await page.goto("/app/users?runKey=a11y-clean");
+    await page.goto(`/app/users?runKey=${runKey}`);
     await page.getByTestId("users-create-open").click();
     await expect(page.getByTestId("users-create-dialog")).toBeVisible();
 
@@ -40,12 +41,13 @@ test.describe("React a11y (axe)", () => {
     page,
     request,
   }) => {
+    const runKey = uniqueRunKey("a11y-bug");
     expected(
       "with usersA11yBug armed: axe finds a 'label' violation in the dialog",
     );
     // Arm the bug and open the dialog.
-    await armFlags(request, "a11y-bug", { usersA11yBug: true });
-    await page.goto("/app/users?runKey=a11y-bug");
+    await armFlags(request, runKey, { usersA11yBug: true });
+    await page.goto(`/app/users?runKey=${runKey}`);
     await page.getByTestId("users-create-open").click();
     await expect(page.getByTestId("users-create-dialog")).toBeVisible();
 
@@ -71,8 +73,9 @@ test.describe("React a11y (axe)", () => {
 
   // The whole markets page passes axe.
   test("the markets page has no axe violations", async ({ page }) => {
+    const runKey = uniqueRunKey("a11y-markets");
     expected("no axe violations on /app/markets");
-    await page.goto("/app/markets?runKey=a11y-markets");
+    await page.goto(`/app/markets?runKey=${runKey}`);
     await expect(page.getByTestId("market-list")).toBeVisible();
 
     const results = await new AxeBuilder({ page }).analyze();
@@ -151,8 +154,9 @@ test.describe("React a11y (axe)", () => {
 
   // The whole Bitcoin page, chart included, passes axe.
   test("a coin page has no axe violations", async ({ page }) => {
+    const runKey = uniqueRunKey("a11y-coin");
     expected("no axe violations on /app/markets/BTC");
-    await page.goto("/app/markets/BTC?runKey=a11y-coin");
+    await page.goto(`/app/markets/BTC?runKey=${runKey}`);
     await expect(page.getByTestId("coin-chart")).toBeVisible();
 
     const results = await new AxeBuilder({ page }).analyze();

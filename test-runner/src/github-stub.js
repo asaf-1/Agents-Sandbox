@@ -38,6 +38,8 @@ const WORKFLOW_NAME = "Remote Test Runner";
 const TOKEN_OWNER = "stub-token-owner";
 const RESULTS_ARTIFACT = "remote-test-results";
 const REQUESTED_BY_SHAPE = /^[A-Za-z0-9._-]{1,48}$/;
+// A start code (input `start_code`), as the workflow's run-name writes it.
+const START_CODE_SHAPE = /^[a-z0-9]{8}$/;
 
 // Where the run stands after this many steps.
 const STEP_PLAN_STARTS = 1;
@@ -520,6 +522,12 @@ function createRun(
     shards: flow && flow.runner !== "playwright" ? 1 : shards,
     browser: typeof inputs.browser === "string" ? inputs.browser : "chromium",
     requestedBy,
+    // The start's own code, when the dispatch sent one of the right shape.
+    startCode:
+      typeof inputs.start_code === "string" &&
+      START_CODE_SHAPE.test(inputs.start_code)
+        ? inputs.start_code
+        : "",
     reason: typeof inputs.reason === "string" ? inputs.reason : "",
     ref: typeof inputs.ref === "string" ? inputs.ref : cfg.ref,
     createdAt: createdAt ?? nowMs(),
@@ -632,13 +640,16 @@ function jobUrl(record, jobId) {
   return `${runUrl(record)}/job/${jobId}`;
 }
 
-// The run's own title, exactly as the workflow's run-name writes it.
+// The run's own title, exactly as the workflow's run-name writes it:
+// "<flow> · #<start code> · requested by <name>", the code only when the
+// dispatch sent one (test-runner/src/github.js, newStartCode).
 function displayTitle(record) {
   const who = record.requestedBy
     ? `requested by ${record.requestedBy}`
     : TOKEN_OWNER;
+  const code = record.startCode ? ` · #${record.startCode}` : "";
 
-  return `${record.flowId} · ${who}`;
+  return `${record.flowId}${code} · ${who}`;
 }
 
 // Where each part of the run stands, from the clock alone.

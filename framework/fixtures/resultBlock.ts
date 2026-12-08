@@ -132,14 +132,63 @@ export function pathOf(url: string): string {
   return shorten(parsed.pathname + (query ? `?${query}` : ""), 120);
 }
 
+// The test hook that makes a product of a test's own (bank/index.js), the one
+// call the ownProduct fixture below makes.
+export const OWN_PRODUCT_PATH = "/api/bank/test/products";
+
+// What a test may ask of its own product; every field is optional (10 in
+// stock, $123.45, Available).
+export type OwnProductOptions = {
+  stock?: number;
+  listPriceCents?: number;
+  status?: "Available" | "Backordered";
+  category?: string;
+  name?: string;
+};
+
+// A product of the test's own, as the bank API shows it.
+export type OwnProduct = {
+  id: string;
+  name: string;
+  category: string;
+  listPriceCents: number;
+  stock: number;
+  status: string;
+};
+
 // The same test tools as @playwright/test, plus the [RESULT] block. A spec that
 // imports `test` from here prints its blocks with no other change. With
 // tracing on (`npm run test:traced`) it also gives each test its own trace;
 // with it off, that part does nothing.
 export const test = base.extend<
-  { resultBlock: void; testTrace: TestTrace | null },
+  {
+    resultBlock: void;
+    testTrace: TestTrace | null;
+    ownProduct: (options?: OwnProductOptions) => Promise<OwnProduct>;
+  },
   { recordApiCalls: void }
 >({
+  // Makes a product of the test's own (the iron rule: no two tests share
+  // data), through the test hook POST /api/bank/test/products, and nothing
+  // else. It is test data made before the page is used, like a sign-up, so a
+  // UI-only spec may ask for it (tests/e2e/infra/ui-only-specs.spec.ts names
+  // this one exception and checks it stays the only call here). Its page is
+  // /app/products/<id>; the shop's lists never show it. API specs use
+  // ownProduct from framework/helpers/bank.ts, which does the same.
+  ownProduct: async ({ playwright, baseURL }, use) => {
+    const api = await playwright.request.newContext({ baseURL });
+    await use(async (options = {}) => {
+      const runKey = `product-${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+      const response = await api.post(OWN_PRODUCT_PATH, {
+        data: { runKey, ...options },
+      });
+      expect(response.status(), await response.text()).toBe(201);
+      const { product } = (await response.json()) as { product: OwnProduct };
+      fact("own product", `${product.id}, ${product.stock} in stock`);
+      return product;
+    });
+    await api.dispose();
+  },
   // The test's trace when tracing is on, null when it is off. Its link goes
   // in the test's annotations, where the HTML report shows it and the tracing
   // reporter finds the trace id.

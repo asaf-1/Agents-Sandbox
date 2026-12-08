@@ -10,6 +10,8 @@ and each test a fresh browser context:
   when the test ends.
 - `new_client`: makes clients of the bank's Python SDK (framework/python/
   bank_sdk), one visitor each, with no browser; each closed when the test ends.
+- `own_product`: makes a product of the test's own through the bank's test
+  hook, so no two tests buy the same thing (the iron rule).
 
 Every test prints its [RESULT] block when it ends (framework/python/result_block.py).
 """
@@ -17,6 +19,7 @@ Every test prints its [RESULT] block when it ends (framework/python/result_block
 # The environment, the platform, pytest, Playwright, the bank, and the
 # [RESULT] block.
 import os
+import secrets
 import sys
 from typing import Callable, Iterator
 
@@ -123,6 +126,28 @@ def new_client(bank: BankServer) -> Iterator[Callable[[], BankClient]]:
     yield make
     for client in made:
         client.close()
+
+
+# Makes a product of the test's own (the iron rule: no two tests share data),
+# through the bank's test hook POST /api/bank/test/products, the same as
+# ownProduct in framework/helpers/bank.ts. Each call is a new product nobody
+# else ever buys; the shop's own 48 (sku-001 to sku-048) are read-only for
+# tests. Returns the product as the bank shows it ({"id", "stock", ...}).
+@pytest.fixture
+def own_product(new_context: Callable[[], BrowserContext]) -> Callable[..., dict]:
+    request = new_context().request
+
+    def make(**options) -> dict:
+        run_key = f"py-product-{os.getpid()}-{secrets.token_hex(6)}"
+        response = request.post(
+            "/api/bank/test/products", data={"runKey": run_key, **options}
+        )
+        assert response.status == 201, f"the test product is made: {response.text()}"
+        product = response.json()["product"]
+        result_block.fact("own product", f"{product['id']}, {product['stock']} in stock")
+        return product
+
+    return make
 
 
 # Keeps each phase's report on the test, so the block can say how it ended.

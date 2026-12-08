@@ -15,11 +15,16 @@ import {
   validBackOfficeUser,
 } from "../../../framework/data/scenarioPayloads";
 /** A fresh customer and their accounts. */
-import { moneyAccounts, signUpCustomer } from "../../../framework/helpers/bank";
+import {
+  moneyAccounts,
+  signUpCustomer,
+  uniqueRunKey,
+} from "../../../framework/helpers/bank";
 
 test("api contract governance covers the core local endpoints", async ({
   request,
 }) => {
+  const runKey = uniqueRunKey("contracts");
   expected(
     "live 200 'live'; ready 200 'ready' with every migration applied; 3 stable orders with their fields; a new user 201 with a USR- id; the products with numeric prices; a product 200 with its fields; a text amount 400 VALIDATION_FAILED with errors.amountCents",
   );
@@ -40,7 +45,7 @@ test("api contract governance covers the core local endpoints", async ({
 
   await test.step("the orders, in stable mode", async () => {
     const response = await request.get(
-      "/api/orders?mode=stable&runKey=contracts",
+      `/api/orders?mode=stable&runKey=${runKey}`,
     );
     const body = await response.json();
     expect(response.status(), "orders answer 200").toBe(200);

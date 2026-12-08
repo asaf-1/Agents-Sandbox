@@ -18,7 +18,7 @@ import {
 // The shared test password.
 import { PASSWORD } from "../../../framework/helpers/bank";
 // The bank's own modules, as bank/index.js runs them on start.
-import { runMigrations } from "../../../bank/migrate.js";
+import { migrationFiles, runMigrations } from "../../../bank/migrate.js";
 import { createUser } from "../../../bank/accounts.js";
 import { notify } from "../../../bank/notify.js";
 import {
@@ -106,12 +106,17 @@ test("a bank from before the rename takes the new names, and the seed adds no se
     return { demo, visitor: visitor.id as string };
   });
 
-  // The deploy: only the files after 016 run.
+  // The deploy: only the files from 017 on run (017, and any added since).
   const result =
     await test.step("run the migrations the way a deploy does", async () =>
       runMigrations(db!));
-  fact("migrations run", result.ran);
-  expect(result.ran, "only 017 is new to this bank").toBe(1);
+  const newFiles = (migrationFiles() as string[]).filter(
+    (file) => Number(file.slice(0, 3)) >= 17,
+  );
+  fact("migrations run", `${result.ran} (${newFiles.join(", ")})`);
+  expect(result.ran, "only the files from 017 on are new to this bank").toBe(
+    newFiles.length,
+  );
 
   await test.step("the demo accounts keep their ids under the new emails", async () => {
     for (const name of DEMO_NAMES) {

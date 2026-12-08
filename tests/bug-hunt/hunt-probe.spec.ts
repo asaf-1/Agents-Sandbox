@@ -12,6 +12,8 @@ import {
   fact,
   test,
 } from "../../framework/fixtures/resultBlock";
+// A run key of the test's own, so no two runs share one.
+import { uniqueRunKey } from "../../framework/helpers/bank";
 // The watcher, the walk, and the slow-answer limit.
 import { PageWatch, walkSite } from "../../framework/helpers/bugHunt/walk";
 import { SLOW_MS } from "../../framework/helpers/bugHunt/findings";
@@ -37,7 +39,7 @@ test.describe("The walk's watcher", () => {
     });
     // The flaky mode's first answer for a fresh run key (503), and the slow
     // mode held just past the limit.
-    const runKey = `hunt-probe-${Date.now()}`;
+    const runKey = uniqueRunKey("hunt-probe");
     await page.evaluate(
       ({ key, wait }) =>
         Promise.all([

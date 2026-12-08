@@ -61,7 +61,10 @@ Staff sign in with the bank's own Log in form. Their helpers are in
 tagged `@ui-only` and fails it if it reaches the API: the `request` fixture,
 `page.request`, `fetch`, or a helper from `framework/helpers/bank.ts` that
 takes a request. It tests itself on a made-up bad file first, so it can't
-pass by finding nothing.
+pass by finding nothing. One exception, for test data: a shop test asks the
+`ownProduct` fixture for a product of its own before it opens the page (no
+screen makes products), and the guard checks that fixture makes that one call
+and nothing else.
 
 **A bug they found.** The Support test sends a ticket, then clicks Support in
 the breadcrumb. The list still said "No tickets yet." until a reload, because
@@ -86,7 +89,8 @@ npm run test:py -- -k transfer   # only tests with "transfer" in the name
 - **The bank's Python SDK:** `framework/python/bank_sdk/`, written by hand
   with httpx: a method per API call, and `BankApiError` with the status and
   the bank's code when the answer isn't the one the API documents. The
-  `new_client` fixture gives a test a client of its own per customer. See the
+  `new_client` fixture gives a test a client of its own per customer, and
+  `own_product` a product nobody else buys. See the
   [Insights documentation](insights.md).
 - **Pinned packages:** `config/python-requirements.txt` pins each package to
   one version with the SHA256 of each file pip may install, on Windows and on

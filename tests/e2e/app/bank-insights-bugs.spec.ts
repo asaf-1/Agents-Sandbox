@@ -20,7 +20,7 @@ import {
   moneyAccounts,
   refundOrder,
   sendMoney,
-  setStock,
+  ownProduct,
   signIn,
   signUpCustomer,
   uniqueRunKey,
@@ -33,8 +33,9 @@ import { InsightsPage } from "../../../framework/pom/InsightsPage";
 // and the right answer without it, on the same customer. Three live in the
 // Insights service, which holds no run keys: the bank sends the ones armed for
 // its caller (bank/insights.js). One is on the page, one in the bank. The
-// suite's bank runs with the service beside it (playwright.config.ts). The
-// product used here: sku-004.
+// suite's bank runs with the service beside it (playwright.config.ts).
+// No two tests share data: each test makes a product of its own (ownProduct)
+// and touches only that one.
 
 // Asks the bank for Insights ("all" or an account id), with a run key or
 // none; the answer must be 200 with the service's numbers.
@@ -207,16 +208,16 @@ test.describe("Insights' planted bugs", () => {
     baseURL,
   }) => {
     expected(
-      "one sku-004 order, refunded by an Admin: armed, Shop is twice the order and refunds the order; without the run key, Shop is 0 and refunds the order",
+      "one its own product order, refunded by an Admin: armed, Shop is twice the order and refunds the order; without the run key, Shop is 0 and refunds the order",
     );
     const runKey = uniqueRunKey("insights-refund");
     await armFlags(request, runKey, { insightsRefundAsSpend: true });
     const admin = await playwright.request.newContext({ baseURL });
     try {
       await signIn(admin, DEMO.admin);
-      await setStock(admin, "sku-004", 5);
+      const product = await ownProduct(admin, { stock: 5 });
       await signUpCustomer(request, "Refund As Spend");
-      const { order } = await buy(request, "sku-004");
+      const { order } = await buy(request, product.id);
       await expectStatus(
         await refundOrder(admin, order.id),
         200,

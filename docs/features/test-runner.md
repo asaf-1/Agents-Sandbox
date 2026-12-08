@@ -22,7 +22,7 @@ off.
 flowchart LR
   colleague["Colleague<br/>user + password"] --> runner["Test runner app<br/>one token, server-side"]
   runner --> gha["GitHub Actions<br/>your pipeline"]
-  gha --> tests["291 flows / 778 tests"]
+  gha --> tests["297 flows / 786 tests"]
 ```
 
 <p align="center">
@@ -74,8 +74,15 @@ flowchart LR
   run's summary. See [load tests](load-tests.md).
 - **History you can search.** By flow or by person, filtered by outcome. A
   pipeline that broke before the tests ran is shown apart from a test failure.
+- **Every Run opens its own run.** GitHub doesn't say which run a start
+  created, so each start sends a code of its own and the workflow writes it
+  into the run's name: `group-smoke · #1a2b3c4d · requested by asaf`. The
+  runner opens the run with that code, so two starts of the same suite at the
+  same moment, even by the same person, never open the same run. The
+  workflow's form uses 11 of the 25 inputs GitHub allows, and a check fails
+  at 20 so there is room to plan the next one.
 - **Tested against a fake GitHub.** `TR_GITHUB_STUB=1` swaps GitHub for a stub
-  inside the runner, so its own 70 tests (`npm run test:runner`, or
+  inside the runner, so its own 71 tests (`npm run test:runner`, or
   `npm run test:runner:headed` to watch them in Chrome) can
   press Run as often as they like without starting a single real pipeline. Off
   unless set, and the header says so when it is on.

@@ -4,6 +4,8 @@ import {
   expected,
   test,
 } from "../../../framework/fixtures/resultBlock";
+// A run key of the test's own, so no two tests (or copies of one) share one.
+import { uniqueRunKey } from "../../../framework/helpers/bank";
 /** Arms a planted bug for one runKey. */
 import { armFlags } from "../../../framework/helpers/flags";
 
@@ -11,8 +13,9 @@ import { armFlags } from "../../../framework/helpers/flags";
 test.describe("React Users (search, create, drift)", () => {
   // A search with no match shows the empty state.
   test("client-side search filters the list by name", async ({ page }) => {
+    const runKey = uniqueRunKey("users-search");
     expected("searching 'zzz-no-such-user' shows users-no-results");
-    await page.goto("/app/users?runKey=users-search");
+    await page.goto(`/app/users?runKey=${runKey}`);
     await expect(page.getByTestId("users-table")).toBeVisible();
     await page.getByTestId("users-search").fill("zzz-no-such-user");
     await expect(page.getByTestId("users-no-results")).toBeVisible();
@@ -24,11 +27,12 @@ test.describe("React Users (search, create, drift)", () => {
     page,
     request,
   }) => {
+    const runKey = uniqueRunKey("users-stale");
     expected(
       "with usersSearchStale armed: after a no-match search the table still shows and there is no empty state",
     );
-    await armFlags(request, "users-stale", { usersSearchStale: true });
-    await page.goto("/app/users?runKey=users-stale");
+    await armFlags(request, runKey, { usersSearchStale: true });
+    await page.goto(`/app/users?runKey=${runKey}`);
     await expect(page.getByTestId("users-table")).toBeVisible();
     await page.getByTestId("users-search").fill("zzz-no-such-user");
     // BUG: the stale debounce applies the prior (empty) query, so a no-match
@@ -42,11 +46,12 @@ test.describe("React Users (search, create, drift)", () => {
     page,
     request,
   }) => {
+    const runKey = uniqueRunKey("users-locale");
     expected(
       "with usersLocaleBug armed: the as-of date has dots and no slashes",
     );
-    await armFlags(request, "users-locale", { usersLocaleBug: true });
-    await page.goto("/app/users?runKey=users-locale");
+    await armFlags(request, runKey, { usersLocaleBug: true });
+    await page.goto(`/app/users?runKey=${runKey}`);
     const asOf = page.getByTestId("users-asof");
     // de-DE short date uses dot separators (15.01.26); en-US uses slashes.
     await expect(asOf).toContainText(".");
@@ -59,11 +64,12 @@ test.describe("React Users (search, create, drift)", () => {
     page,
     request,
   }) => {
+    const runKey = uniqueRunKey("users-conflict");
     expected(
       "with userCreateConflict armed: a server error shows and 'Conflicting User' is not on the page",
     );
-    await armFlags(request, "users-conflict", { userCreateConflict: true });
-    await page.goto("/app/users?runKey=users-conflict");
+    await armFlags(request, runKey, { userCreateConflict: true });
+    await page.goto(`/app/users?runKey=${runKey}`);
     // Create "Conflicting User".
     await page.getByTestId("users-create-open").click();
     await page.getByTestId("users-create-name").fill("Conflicting User");

@@ -108,6 +108,22 @@ const JOB_NAME_MAX = 80;
 // shows half a name.
 const REQUESTED_BY_SHAPE = /^[A-Za-z0-9._-]{1,48}$/;
 
+// Every start carries a code of its own (input `start_code`), which the
+// workflow's run-name writes into the run's title as "<flow> · #<code> ·
+// requested by <name>". GitHub tells nobody which run a dispatch created, so
+// this code is how the runner finds exactly its own run: two starts of the
+// same flow by the same person at the same moment can no longer be handed
+// the same run (2026-12-08: 13 such starts got 12 copies of one run). Eight
+// letters and digits, new for every start.
+//
+// The code as the title shows it, to tell a coded title from an older one.
+const TITLE_CODE = / · #[a-z0-9]{8}(?: · |$)/;
+
+// A new start code: eight hex digits, new for every start.
+function newStartCode() {
+  return require("node:crypto").randomBytes(4).toString("hex");
+}
+
 // Per job, and it is the tail that is kept. A Playwright job's log is mostly
 // setup - checkout, npm ci, browser downloads - and everything worth reading
 // when a test fails is at the end: the failing assertion, the error, the run
@@ -2083,21 +2099,22 @@ function flowInputs(flow) {
 // we just started is to look at the workflow's recent runs and pick one created
 // at or after the dispatch.
 //
-// This is a heuristic, not an identity check. The run's title is the best
-// evidence there is: the workflow names every run after its flow and its
-// requester, so a run titled for a different flow or a different person is
-// somebody else's and is passed over. Two colleagues dispatching the same flow
-// within the same few seconds can still both match the same run, so the id
-// returned here may belong to the other person's run. It is used for
-// convenience only — to deep-link the run that was probably just started — and
-// the UI's run list is the source of truth either way. Returning null is always
-// a valid answer.
+// An identity check, not a guess, since 2026-12-08: the dispatch sent a start
+// code of its own (TITLE_CODE, above), the workflow writes it into the run's
+// title, and the run whose title carries that code is this start's run and no
+// one else's, however many starts of the same flow by the same person happen
+// at once. A run with another code is someone else's and is never taken.
+//
+// Only for a workflow that writes no code yet (an older remote-test-runner.yml
+// on the configured ref), and only on the last look, does the old best guess
+// remain: the newest uncoded run titled for this flow and person. Returning
+// null is always a valid answer; the UI's run list is the source of truth.
 async function matchDispatchedRun(
   cfg,
   repoSegment,
   workflowFile,
   dispatchedAt,
-  { flowId = "", requestedBy = "" } = {},
+  { flowId = "", requestedBy = "", startCode = "" } = {},
 ) {
   // Runs created before the dispatch (less a clock allowance) can't be ours.
   const threshold = dispatchedAt - CLOCK_SKEW_TOLERANCE_MS;
@@ -2118,16 +2135,35 @@ async function matchDispatchedRun(
       : title.endsWith(` · requested by ${requestedBy}`);
   };
 
-  // Look up to 5 times, waiting a little longer each time.
-  for (const delay of RUN_LOOKUP_DELAYS_MS) {
-    await sleep(delay);
+  // The run whose title carries this start's own code.
+  const codedForUs = (run) => {
+    const title =
+      typeof run.display_title === "string" ? run.display_title : "";
+    return (
+      Boolean(startCode) &&
+      (title.includes(` · #${startCode} · `) ||
+        title.endsWith(` · #${startCode}`))
+    );
+  };
+  // A title from a workflow that writes no code (an older one).
+  const uncoded = (run) =>
+    !TITLE_CODE.test(
+      typeof run.display_title === "string" ? run.display_title : "",
+    );
 
-    // The latest 10 dispatched runs; a failed read just tries again.
+  // Look up to 5 times, waiting a little longer each time.
+  for (const [look, delay] of RUN_LOOKUP_DELAYS_MS.entries()) {
+    await sleep(delay);
+    const lastLook = look === RUN_LOOKUP_DELAYS_MS.length - 1;
+
+    // The latest 50 dispatched runs (not 10: with many starts at once, this
+    // start's run can be pushed out of a short page); a failed read just
+    // tries again.
     let payload;
 
     try {
       payload = await githubRequest(
-        `/repos/${repoSegment}/actions/workflows/${workflowFile}/runs?per_page=10&event=workflow_dispatch`,
+        `/repos/${repoSegment}/actions/workflows/${workflowFile}/runs?per_page=50&event=workflow_dispatch`,
       );
     } catch {
       // The dispatch already succeeded. A hiccup while looking for the run is
@@ -2156,18 +2192,19 @@ async function matchDispatchedRun(
       })
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 
-    // The newest run titled for this flow and this person; failing that, the
-    // newest in the window, as before.
-    const ours = candidates.filter(titledForUs);
+    // This start's own run, by its code: the answer, whatever else ran.
+    const exact = candidates.find(codedForUs);
+    if (exact) return mapRun(exact);
 
-    // Ours by title, if any.
-    if (ours.length) {
-      return mapRun(ours[0]);
-    }
-
-    // Otherwise the newest candidate.
-    if (candidates.length) {
-      return mapRun(candidates[0]);
+    // Without a code to go on (no code was sent), or on the last look for a
+    // workflow that writes none: the old best guess, among uncoded runs only,
+    // so another start's coded run is never taken. The newest titled for this
+    // flow and person; failing that, the newest uncoded in the window.
+    if (!startCode || lastLook) {
+      const older = candidates.filter(uncoded);
+      const ours = older.filter(titledForUs);
+      if (ours.length) return mapRun(ours[0]);
+      if (older.length) return mapRun(older[0]);
     }
   }
 
@@ -2300,6 +2337,11 @@ async function startRun(flowId, options, actor) {
   // in the workflow expression to render "requested by " with nothing after it.
   if (requestedBy) inputs.requested_by = requestedBy;
 
+  // A code of this start's own, which the workflow writes into the run's
+  // title, so the run found below is exactly this one (TITLE_CODE, above).
+  const startCode = newStartCode();
+  inputs.start_code = startCode;
+
   // When it was sent, to find the run afterwards.
   const dispatchedAt = Date.now();
 
@@ -2315,7 +2357,7 @@ async function startRun(flowId, options, actor) {
     repoSegment,
     workflowFile,
     dispatchedAt,
-    { flowId: flow.id, requestedBy },
+    { flowId: flow.id, requestedBy, startCode },
   );
 
   // The run (or null if it wasn't found yet), the flow, the options, and the

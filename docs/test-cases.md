@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**779 tests in 144 files · 54 planted bugs.**
+**787 tests in 147 files · 54 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,14 +15,14 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 779 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 787 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
 - **"What is a planted bug?"** A bug put in on purpose, 54 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
 
 ## Contents
 
-- [app](#app): 623 tests
+- [app](#app): 626 tests
   - [`tests/e2e/app/api-bank-backoffice.spec.ts`](#file-testse2eappapi-bank-backofficespects): 7 tests
   - [`tests/e2e/app/api-bank-bills-loans.spec.ts`](#file-testse2eappapi-bank-bills-loansspects): 13 tests
   - [`tests/e2e/app/api-bank-cards.spec.ts`](#file-testse2eappapi-bank-cardsspects): 7 tests
@@ -41,6 +41,7 @@ a test.
   - [`tests/e2e/app/api-bank-scheduled.spec.ts`](#file-testse2eappapi-bank-scheduledspects): 7 tests
   - [`tests/e2e/app/api-bank-security.spec.ts`](#file-testse2eappapi-bank-securityspects): 12 tests
   - [`tests/e2e/app/api-bank-shop.spec.ts`](#file-testse2eappapi-bank-shopspects): 14 tests
+  - [`tests/e2e/app/api-bank-test-products.spec.ts`](#file-testse2eappapi-bank-test-productsspects): 3 tests
   - [`tests/e2e/app/api-bank-trading.spec.ts`](#file-testse2eappapi-bank-tradingspects): 13 tests
   - [`tests/e2e/app/api-bank-wallet.spec.ts`](#file-testse2eappapi-bank-walletspects): 14 tests
   - [`tests/e2e/app/api-bank.spec.ts`](#file-testse2eappapi-bankspects): 8 tests
@@ -132,7 +133,7 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 90 tests
+- [infra](#infra): 95 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
   - [`tests/e2e/infra/dependabot-auto-merge.spec.ts`](#file-testse2einfradependabot-auto-mergespects): 7 tests
   - [`tests/e2e/infra/docker-private-files.spec.ts`](#file-testse2einfradocker-private-filesspects): 2 tests
@@ -144,11 +145,13 @@ a test.
   - [`tests/e2e/infra/k8s-k9s.spec.ts`](#file-testse2einfrak8s-k9sspects): 5 tests
   - [`tests/e2e/infra/k8s-test-jobs.spec.ts`](#file-testse2einfrak8s-test-jobsspects): 6 tests
   - [`tests/e2e/infra/local-sync.spec.ts`](#file-testse2einfralocal-syncspects): 7 tests
+  - [`tests/e2e/infra/no-shared-data.spec.ts`](#file-testse2einfrano-shared-dataspects): 2 tests
   - [`tests/e2e/infra/python-suite.spec.ts`](#file-testse2einfrapython-suitespects): 6 tests
   - [`tests/e2e/infra/render-blueprint.spec.ts`](#file-testse2einfrarender-blueprintspects): 3 tests
   - [`tests/e2e/infra/result-block.spec.ts`](#file-testse2einfraresult-blockspects): 5 tests
+  - [`tests/e2e/infra/runner-start-code.spec.ts`](#file-testse2einfrarunner-start-codespects): 2 tests
   - [`tests/e2e/infra/runner-suites.spec.ts`](#file-testse2einfrarunner-suitesspects): 7 tests
-  - [`tests/e2e/infra/ui-only-specs.spec.ts`](#file-testse2einfraui-only-specsspects): 2 tests
+  - [`tests/e2e/infra/ui-only-specs.spec.ts`](#file-testse2einfraui-only-specsspects): 3 tests
 - [non-functional](#non-functional): 2 tests
   - [`tests/e2e/non-functional/non-functional-quality.spec.ts`](#file-testse2enon-functionalnon-functional-qualityspects): 2 tests
 - [sanity](#sanity): 4 tests
@@ -180,7 +183,7 @@ a test.
 
 ## app
 
-623 tests in 100 files.
+626 tests in 101 files.
 
 ### File: `tests/e2e/app/api-bank-backoffice.spec.ts`
 
@@ -199,7 +202,7 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
 - **a refund pays the total back with a history row and restocks, once**
   - File: `tests/e2e/app/api-bank-backoffice.spec.ts`
   - Checks: A refund: money back with its row, stock back, once only.
-  - Expected: 2 x sku-030: refund 200, status refunded, refundedCents = total, the balance back where it started, a shop_refund row, stock 10 again; a second refund 409 ALREADY_REFUNDED; no step after a refund
+  - Expected: 2 x its own product: refund 200, status refunded, refundedCents = total, the balance back where it started, a shop_refund row, stock 10 again; a second refund 409 ALREADY_REFUNDED; no step after a refund
 - **Support can look but not act, and a customer can't look**
   - File: `tests/e2e/app/api-bank-backoffice.spec.ts`
   - Checks: Support reads; only an Admin acts. A customer sees none of it.
@@ -207,7 +210,7 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
 - **an Admin can't move or refund their own order**
   - File: `tests/e2e/app/api-bank-backoffice.spec.ts`
   - Checks: Nobody handles their own order.
-  - Expected: a customer made Admin buys sku-032, then moving or refunding their own order is 403 OWN_ORDER
+  - Expected: a customer made Admin buys its own product, then moving or refunding their own order is 403 OWN_ORDER
 - **only an Admin restocks, from 0 to 9999**
   - File: `tests/e2e/app/api-bank-backoffice.spec.ts`
   - Checks: Restocking: Admin only, within its limits, seen everywhere.
@@ -942,23 +945,23 @@ What the file is about: Reads openapi.json from disk, so answers can be checked 
 - **a signed-out visitor sees the product but no price of their own**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: Signed out: the product, but no personal price and no cart.
-  - Expected: sku-002 answers with the product only; adding to cart is 401
+  - Expected: a product of the test's own answers with the product only; adding to cart is 401
 - **a customer buys: money and stock go down, the order and its receipt appear**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: The whole purchase: cart, checkout, the money, the stock, the order, the history row, the receipt, and privacy.
-  - Expected: 3 x sku-010 at its list price: 201; balance down by the total; a shop_purchase row; stock 20 -> 17 on both APIs; cart empty; the order placed with one step; a shop_order notification; another customer gets 404
+  - Expected: 3 x the test's own product at its list price: 201; balance down by the total; a shop_purchase row; stock 20 -> 17 on both APIs; cart empty; the order placed with one step; a shop_order notification; another customer gets 404
 - **a total that doesn't match charges nothing and says the real one**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: The total the customer was shown is a check: a different one charges nothing and says the real total.
-  - Expected: checkout with $1 against sku-011's real total: 409 PRICE_CHANGED with totalCents; balance, stock and cart unchanged; no order
+  - Expected: checkout with $1 against the own product's real total: 409 PRICE_CHANGED with totalCents; balance, stock and cart unchanged; no order
 - **a backordered product can't be added to the cart**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: A Backordered product can't go in the cart.
-  - Expected: sku-009 is Backordered: 409 BACKORDERED and an empty cart
+  - Expected: a Backordered product of the test's own: 409 BACKORDERED and an empty cart
 - **asking for more than is in stock is refused**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: More than there is: refused when adding, with how many there are.
-  - Expected: sku-012 with 2 in stock: 3 is 409 OUT_OF_STOCK available 2; 2 is 201; quantity 0 or 100 is 400
+  - Expected: the own product with 2 in stock: 3 is 409 OUT_OF_STOCK available 2; 2 is 201; quantity 0 or 100 is 400
 - **checking out an empty cart is refused**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: Nothing in the cart: nothing to pay.
@@ -966,11 +969,11 @@ What the file is about: Reads openapi.json from disk, so answers can be checked 
 - **not enough money: nothing is charged and nothing leaves the shelf**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: Not enough in the account: the whole checkout rolls back.
-  - Expected: a cart of sku-043 worth more than Checking holds: 409 INSUFFICIENT_FUNDS; balance, stock and cart unchanged
+  - Expected: a cart of the own product worth more than Checking holds: 409 INSUFFICIENT_FUNDS; balance, stock and cart unchanged
 - **after $1,000 in the shop the next cart is 2% off**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: Spending in the shop earns the next tier: 2% off from $1,000.
-  - Expected: 4 x sku-014 ($1,240) earns 200 basis points; 1 x sku-015 then costs its price less 2% (rounded down), on the cart, the product page and the order
+  - Expected: 4 x a $310 product of the test's own ($1,240) earns 200 basis points; 1 x a second one ($325) then costs its price less 2% (rounded down), on the cart, the product page and the order
 - **the same Idempotency-Key twice pays once and replays the first answer**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: A retried checkout with the same Idempotency-Key pays once.
@@ -978,19 +981,38 @@ What the file is about: Reads openapi.json from disk, so answers can be checked 
 - **two checkouts for the last item: one order, the other is out of stock**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: Two customers race for the last one: exactly one gets it.
-  - Expected: sku-023 with 1 in stock, two customers pay at once: one 201 and one 409 OUT_OF_STOCK; stock 0
+  - Expected: the own product with 1 in stock, two customers pay at once: one 201 and one 409 OUT_OF_STOCK; stock 0
 - **a demo account can't put anything in a cart**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: Demo accounts can look but not buy.
-  - Expected: maya@ adding sku-003: 403 DEMO_READ_ONLY
+  - Expected: maya@ adding a product of the test's own: 403 DEMO_READ_ONLY
 - **GraphQL buys the same way: cart, checkout, the order and the money**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: Every door: the same purchase through GraphQL.
-  - Expected: addToCart, cart and checkout through GraphQL: the order PLACED with sku-017, the balance down by the total, the same order on REST
+  - Expected: addToCart, cart and checkout through GraphQL: the order PLACED with the test's own product, the balance down by the total, the same order on REST
 - **every new answer matches its schema in openapi.json**
   - File: `tests/e2e/app/api-bank-shop.spec.ts`
   - Checks: The REST docs describe what the shop, the back office, the audit log and the books really answer.
   - Expected: products, one product, the cart, a checkout, my orders, one order, the staff list, the audit page and the books all match their OpenAPI schemas
+
+### File: `tests/e2e/app/api-bank-test-products.spec.ts`
+
+3 tests in this file.
+
+What the file is about: Playwright's test tools, with the [RESULT] block printed after every test.
+
+- **the hook makes a product found by its id and never listed in the shop**
+  - File: `tests/e2e/app/api-bank-test-products.spec.ts`
+  - Checks: Made, found by its id on every door, and never listed.
+  - Expected: 201 with a new test-<12> id each call, the stock and price asked for; the bank API, the classic API and GraphQL find it by id; the bank list, the classic list and GraphQL's shopProducts still hold the 48 and not it
+- **the hook refuses a request it can't make a product from**
+  - File: `tests/e2e/app/api-bank-test-products.spec.ts`
+  - Checks: What the hook refuses.
+  - Expected: 400 VALIDATION_FAILED naming the field for: no run key, the run key 'global', stock -1, stock 10000, a price of 0, status Gone, an unknown category; 400 for a body that is not a JSON object
+- **the hook does not exist on the live site (NODE_ENV=production)**
+  - File: `tests/e2e/app/api-bank-test-products.spec.ts`
+  - Checks: On the live site the hook does not exist, so visitors can't make products.
+  - Expected: a short-lived bank with NODE_ENV=production: POST /api/bank/test/products 404; the shop still lists 48
 
 ### File: `tests/e2e/app/api-bank-trading.spec.ts`
 
@@ -1383,7 +1405,7 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
 - **bankShopRefundTwice: the same order is refunded twice**
   - File: `tests/e2e/app/bank-backoffice-bugs.spec.ts`
   - Checks: The refund never asks whether it already happened.
-  - Expected: with bankShopRefundTwice armed: two refunds of sku-039's order both 200; refundedCents twice the total; the balance up by the total once too many
+  - Expected: with bankShopRefundTwice armed: two refunds of its own product's order both 200; refundedCents twice the total; the balance up by the total once too many
 - **bankShopStatusSkip: an order jumps to delivered and back to packed**
   - File: `tests/e2e/app/bank-backoffice-bugs.spec.ts`
   - Checks: Any step from any step.
@@ -1391,7 +1413,7 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
 - **bankShopSupportRefund: read-only Support refunds an order**
   - File: `tests/e2e/app/bank-backoffice-bugs.spec.ts`
   - Checks: The refund asks "staff?" instead of "Admin?".
-  - Expected: with bankShopSupportRefund armed: Support's refund of sku-041's order is 200 and the order is refunded; moving it is still 403
+  - Expected: with bankShopSupportRefund armed: Support's refund of its own product's order is 200 and the order is refunded; moving it is still 403
 
 ### File: `tests/e2e/app/bank-card-bugs.spec.ts`
 
@@ -1444,7 +1466,7 @@ What the file is about: The type of a request context.
 - **insightsRefundAsSpend: a refunded shop order counts as spending twice**
   - File: `tests/e2e/app/bank-insights-bugs.spec.ts`
   - Checks: A refund added to Shop instead of taken off it.
-  - Expected: one sku-004 order, refunded by an Admin: armed, Shop is twice the order and refunds the order; without the run key, Shop is 0 and refunds the order
+  - Expected: one its own product order, refunded by an Admin: armed, Shop is twice the order and refunds the order; without the run key, Shop is 0 and refunds the order
 - **insightsAccountIdor: Insights answers for another customer's account**
   - File: `tests/e2e/app/bank-insights-bugs.spec.ts`
   - Checks: Someone else's account counted for the caller.
@@ -1557,7 +1579,7 @@ What the file is about: The type of a request context.
 - **bankLoyaltyCountsRefunds: a refunded order still buys the loyalty discount**
   - File: `tests/e2e/app/bank-more-bugs.spec.ts`
   - Checks: A refunded order still counted towards the discount.
-  - Expected: six sku-006 bought (over the $1,000.00 tier) and refunded, then sku-005 in the cart: without the run key, the cart and GraphQL's cart give 0%; armed, both give 2% and checkout charges the lower price
+  - Expected: six of a $190 product of its own bought (over the $1,000.00 tier) and refunded, then a $175 product of its own in the cart: without the run key, the cart and GraphQL's cart give 0%; armed, both give 2% and checkout charges the lower price
 - **bankAlertRepeats: a price alert tells the customer again on every request**
   - File: `tests/e2e/app/bank-more-bugs.spec.ts`
   - Checks: An alert that is never marked fired.
@@ -1660,19 +1682,19 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
 - **bankShopOversell: two customers both buy the last item**
   - File: `tests/e2e/app/bank-shop-bugs.spec.ts`
   - Checks: Two checkouts read the last one at the same time and both win.
-  - Expected: with bankShopOversell armed, sku-022 with 1 in stock and two checkouts at once: both 201, two orders, stock 0
+  - Expected: with bankShopOversell armed, its own product with 1 in stock and two checkouts at once: both 201, two orders, stock 0
 - **bankShopClientPrice: checkout charges whatever total is sent**
   - File: `tests/e2e/app/bank-shop-bugs.spec.ts`
   - Checks: The account is charged the total the browser sent.
-  - Expected: with bankShopClientPrice armed, sku-024 for $1: 201, totalCents 100, the line still at its list price, the balance down by $1
+  - Expected: with bankShopClientPrice armed, its own product for $1: 201, totalCents 100, the line still at its list price, the balance down by $1
 - **bankShopClientPrice: the same $1 checkout works through GraphQL**
   - File: `tests/e2e/app/bank-shop-bugs.spec.ts`
   - Checks: The same bug through the other door.
-  - Expected: with bankShopClientPrice armed, GraphQL checkout of sku-025 for $1: no error, totalCents 100
+  - Expected: with bankShopClientPrice armed, GraphQL checkout of its own product for $1: no error, totalCents 100
 - **bankShopBackorderBuyable: a backordered product goes in the cart and sells**
   - File: `tests/e2e/app/bank-shop-bugs.spec.ts`
   - Checks: The server never checks Backordered, so the API sells it.
-  - Expected: with bankShopBackorderBuyable armed, sku-027 (Backordered): add 201, checkout 201, the order holds it
+  - Expected: with bankShopBackorderBuyable armed, its own product (Backordered): add 201, checkout 201, the order holds it
 
 ### File: `tests/e2e/app/react-a11y.spec.ts`
 
@@ -1842,7 +1864,7 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
 - **an Admin sets a product's stock from its page**
   - File: `tests/e2e/app/react-bank-backoffice.spec.ts`
   - Checks: An Admin restocks from the product page.
-  - Expected: sku-038: set to 7, 'Stock set to 7.', the page says 7 in stock
+  - Expected: a product of the test's own: set to 7, 'Stock set to 7.', the page says 7 in stock
 
 ### File: `tests/e2e/app/react-bank-bills-loans.spec.ts`
 
@@ -2521,7 +2543,7 @@ What the file is about: Node's random UUID, for an order address nobody has.
 - **an order bought in the shop opens on its own page and My orders leads back to it**
   - File: `tests/e2e/app/react-bank-shop-order-page.spec.ts`
   - Checks: Bought through the shop, the order opens on its own page; My orders leads back to it.
-  - Expected: sku-007 stocked to 10; Pay opens the order page, Placed, total = the product page's price; My orders lists it; its link opens the same order
+  - Expected: a product of the test's own stocked to 10; Pay opens the order page, Placed, total = the product page's price; My orders lists it; its link opens the same order
 - **an order address that doesn't exist shows the bank's error**
   - File: `tests/e2e/app/react-bank-shop-order-page.spec.ts`
   - Checks: An order address nobody has: the bank's own message, and a way back.
@@ -2535,7 +2557,7 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
 
 - **the customer buys, the Admin packs and refunds on Shop orders, and the customer sees each step and the money back**
   - File: `tests/e2e/app/react-bank-shop-staff-flow.spec.ts`
-  - Expected: sku-008 stocked; the order Placed; the Admin finds it under Placed with the customer's name, Mark packed -> Packed, Refund -> Refunded; the customer sees Packed, then Refunded, Notifications 'packed' and 'refunded', and Checking back where it started
+  - Expected: a product of the test's own stocked; the order Placed; the Admin finds it under Placed with the customer's name, Mark packed -> Packed, Refund -> Refunded; the customer sees Packed, then Refunded, Notifications 'packed' and 'refunded', and Checking back where it started
 
 ### File: `tests/e2e/app/react-bank-shop.spec.ts`
 
@@ -2546,23 +2568,23 @@ What the file is about: axe-core's Playwright runner, which checks a page for ac
 - **a customer buys from the product page and follows the order**
   - File: `tests/e2e/app/react-bank-shop.spec.ts`
   - Checks: The whole purchase, clicked through.
-  - Expected: sku-020: your price, 2 added, the top bar says 2; the cart totals 2 x the price; Pay opens the order, Placed, one step; stock 10 -> 8; My orders lists it; the balance down by the total; no cart count left; no axe violations on the cart and the order
+  - Expected: its own product: your price, 2 added, the top bar says 2; the cart totals 2 x the price; Pay opens the order, Placed, one step; stock 10 -> 8; My orders lists it; the balance down by the total; no cart count left; no axe violations on the cart and the order
 - **the cart changes a quantity and removes a line**
   - File: `tests/e2e/app/react-bank-shop.spec.ts`
   - Checks: The cart's own controls.
-  - Expected: sku-021 x1 in the cart; + makes it 2 and the total 2 x the price; remove empties the cart
+  - Expected: its own product x1 in the cart; + makes it 2 and the total 2 x the price; remove empties the cart
 - **a backordered product says why instead of showing Add to cart**
   - File: `tests/e2e/app/react-bank-shop.spec.ts`
   - Checks: No dead button on a product that can't be bought.
-  - Expected: sku-018 signed in: 'Backordered' note, no Add to cart button
+  - Expected: a Backordered product of the test's own, signed in: 'Backordered' note, no Add to cart button
 - **signed out, the product page offers a log-in and there is no cart**
   - File: `tests/e2e/app/react-bank-shop.spec.ts`
   - Checks: Signed out: a way in, not a broken form.
-  - Expected: sku-019 signed out: the log-in card, no cart button, no Cart link
+  - Expected: a product of the test's own, signed out: the log-in card, no cart button, no Cart link
 - **a demo account sees its price but a read-only note**
   - File: `tests/e2e/app/react-bank-shop.spec.ts`
   - Checks: Demo accounts look but don't buy.
-  - Expected: maya@ on sku-019: the read-only note, no Add to cart
+  - Expected: maya@ on a product of the test's own: the read-only note, no Add to cart
 
 ### File: `tests/e2e/app/react-bank-sign-in-form.spec.ts`
 
@@ -3371,7 +3393,7 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-90 tests in 16 files.
+95 tests in 18 files.
 
 ### File: `tests/e2e/infra/clear-leftovers.spec.ts`
 
@@ -3712,6 +3734,21 @@ What the file is about: Reads the script from disk.
   - Checks: It reads git and pulls; it never writes to it.
   - Expected: the script's code has no git add, commit, push, stash, reset, checkout, switch, merge or rebase; its one pull is --ff-only
 
+### File: `tests/e2e/infra/no-shared-data.spec.ts`
+
+2 tests in this file.
+
+What the file is about: Node's file and path tools.
+
+- **the check finds each way a test could share data**
+  - File: `tests/e2e/infra/no-shared-data.spec.ts`
+  - Checks: The check catches each way of sharing, so the real check below can't pass by finding nothing.
+  - Expected: a made-up file with each break is caught once per rule; a clean one, a comment naming a pattern, runKey=global and the demo emails are not
+- **no test of any kind shares data**
+  - File: `tests/e2e/infra/no-shared-data.spec.ts`
+  - Checks: Every test of every kind keeps to the rule.
+  - Expected: every test file (Playwright, Python, k6, bug hunt, tracing, visual) and k6's helpers keep to the rule: nothing to report
+
 ### File: `tests/e2e/infra/python-suite.spec.ts`
 
 6 tests in this file.
@@ -3789,6 +3826,21 @@ What the file is about: Every spec must take `test` from the [RESULT] block, or 
   - Checks: The block keeps the Wix layout: the [RESULT] top line, labels lined up, calls numbered, a known bug marked, and a 42-character bottom line.
   - Expected: top '==== [RESULT] ====', aligned test/spec/status/expected rows, 2 numbered calls, a fact, a page, a 42-character bottom
 
+### File: `tests/e2e/infra/runner-start-code.spec.ts`
+
+2 tests in this file.
+
+What the file is about: Node's file and path tools, and require for the runner's CommonJS module.
+
+- **the Remote Test Runner form stays well under GitHub's 25 inputs**
+  - File: `tests/e2e/infra/runner-start-code.spec.ts`
+  - Checks: Room in the form, before GitHub's cap.
+  - Expected: remote-test-runner.yml's workflow_dispatch declares at most {GUARD_AT} inputs (GitHub refuses more than {GITHUB_CAP})
+- **the workflow, the runner and the fake GitHub agree on the start code**
+  - File: `tests/e2e/infra/runner-start-code.spec.ts`
+  - Checks: The four places agree on the code.
+  - Expected: start_code is declared for workflow_dispatch and workflow_call; run-name writes ' · #&lt;code>' between the flow and the requester; the runner sends it and matches on it; the fake GitHub names runs the same way; the title reader still finds the flow and the requester
+
 ### File: `tests/e2e/infra/runner-suites.spec.ts`
 
 7 tests in this file.
@@ -3826,7 +3878,7 @@ What the file is about: Reads the bank's test files and the runner's suites.
 
 ### File: `tests/e2e/infra/ui-only-specs.spec.ts`
 
-2 tests in this file.
+3 tests in this file.
 
 What the file is about: Node's file and path tools.
 
@@ -3838,6 +3890,10 @@ What the file is about: Node's file and path tools.
   - File: `tests/e2e/infra/ui-only-specs.spec.ts`
   - Checks: Every spec tagged @ui-only, and the helpers they share, never reach the API.
   - Expected: at least the 15 Part A and A+ files are tagged @ui-only; each takes test from the result block and never reaches the API; bankUi.ts never does either
+- **the ownProduct fixture makes one call, to the test-product hook**
+  - File: `tests/e2e/infra/ui-only-specs.spec.ts`
+  - Checks: The one exception: the ownProduct fixture makes a product of the test's own through the test hook, and reaches no other part of the API.
+  - Expected: resultBlock.ts's ownProduct fixture posts to /api/bank/test/products and makes no other request
 
 ## non-functional
 

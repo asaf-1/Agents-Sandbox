@@ -4,6 +4,8 @@ import {
   expected,
   test,
 } from "../../../framework/fixtures/resultBlock";
+// A run key of the test's own, so no two tests (or copies of one) share one.
+import { uniqueRunKey } from "../../../framework/helpers/bank";
 /** Arms a planted bug for one runKey. */
 import { armFlags } from "../../../framework/helpers/flags";
 
@@ -11,17 +13,19 @@ import { armFlags } from "../../../framework/helpers/flags";
 test.describe("React Orders (TanStack Query)", () => {
   // In stable mode the seeded orders load.
   test("stable mode loads seeded orders", async ({ page }) => {
+    const runKey = uniqueRunKey("orders-stable");
     expected("the orders table shows ORD-1001");
-    await page.goto("/app/orders?runKey=orders-stable");
+    await page.goto(`/app/orders?runKey=${runKey}`);
     await expect(page.getByTestId("orders-table")).toBeVisible();
     await expect(page.getByTestId("orders-table")).toContainText("ORD-1001");
   });
 
   // In flaky mode the first load fails once, and the query's retry recovers it.
   test("flaky mode recovers through the query retry", async ({ page }) => {
+    const runKey = uniqueRunKey("orders-flaky");
     expected("after one 503 and a retry, the table shows ORD-1001");
     // mode=flaky returns one 503 per runKey, then succeeds; retry: 1 recovers it.
-    await page.goto("/app/orders?runKey=orders-flaky");
+    await page.goto(`/app/orders?runKey=${runKey}`);
     await page.getByTestId("orders-mode-flaky").click();
     await page.getByTestId("orders-refresh").click();
     await expect(page.getByTestId("orders-table")).toBeVisible();
@@ -33,9 +37,10 @@ test.describe("React Orders (TanStack Query)", () => {
     page,
     request,
   }) => {
+    const runKey = uniqueRunKey("orders-label");
     expected("with ordersRefreshLabel armed: orders-refresh reads 'Reload'");
-    await armFlags(request, "orders-label", { ordersRefreshLabel: "Reload" });
-    await page.goto("/app/orders?runKey=orders-label");
+    await armFlags(request, runKey, { ordersRefreshLabel: "Reload" });
+    await page.goto(`/app/orders?runKey=${runKey}`);
     // The data-testid is stable but the visible text drifted "Refresh"->"Reload":
     // a text-based selector would break, so the diagnostician verdict is HEAL.
     await expect(page.getByTestId("orders-refresh")).toHaveText("Reload");

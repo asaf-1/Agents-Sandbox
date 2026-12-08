@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 297,
+    "flows": 298,
     "specFiles": 147,
-    "e2eTests": 786,
+    "e2eTests": 790,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15
@@ -66,7 +66,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 786,
+      "testCount": 790,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -300,7 +300,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 95,
+      "testCount": 99,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -2697,7 +2697,7 @@
       "id": "spec-infra-infra-versions",
       "kind": "spec",
       "name": "infra:versions",
-      "description": "16 checks in tests/e2e/infra/infra-versions.spec.ts; under a minute",
+      "description": "20 checks in tests/e2e/infra/infra-versions.spec.ts; under a minute",
       "summary": "The logic of scripts/infra-versions.js, which keeps the pinned infra tools current and in line with each other.",
       "area": "infra",
       "runner": "playwright",
@@ -2706,7 +2706,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/infra-versions.spec.ts",
-      "testCount": 16,
+      "testCount": 20,
       "maxShards": 2,
       "needsApp": true,
       "tags": [
@@ -5644,6 +5644,26 @@
       "grep": "Infra versions: k6",
       "path": "tests/e2e/infra/infra-versions.spec.ts",
       "testCount": 2,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "suite-infra-infra-versions-infra-versions-jaeger-and-the-python-packages-report-only",
+      "kind": "suite",
+      "name": "infra:versions > jaeger-python",
+      "description": "4 checks in \"Infra versions: Jaeger and the Python packages (report only)\"; under a minute",
+      "title": "Infra versions: Jaeger and the Python packages (report only)",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/infra-versions.spec.ts"
+      ],
+      "grep": "Infra versions: Jaeger and the Python packages \\(report only\\)",
+      "path": "tests/e2e/infra/infra-versions.spec.ts",
+      "testCount": 4,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

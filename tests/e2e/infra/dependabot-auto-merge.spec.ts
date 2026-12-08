@@ -115,6 +115,10 @@ test.describe("Bot Auto-Merge workflow (guard)", () => {
       // The Insights service's image moves with Node; its code never does.
       ["tools", tools, "services/insights/Dockerfile", true],
       ["tools", tools, "services/insights/server.js", false],
+      // The updater only reports Jaeger and the Python packages; a person
+      // moves them, so a bot PR touching their files is never merged.
+      ["tools", tools, "docker-compose.yml", false],
+      ["tools", tools, "config/python-requirements.txt", false],
       ["tools", tools, ".github/workflows/pr-validation.yml", false],
       ["tools", tools, ".github/workflows/dependabot-auto-merge.yml", false],
       ["tools", tools, "server.js", false],

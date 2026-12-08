@@ -1,10 +1,10 @@
 // Keeps the pinned infra tools current, and in line with each other.
 //
 // Every version is read from the tool's own official source: the npm registry,
-// nodejs.org, releases.hashicorp.com, the project's GitHub releases and its
-// image registry. A release counts only once it is COOLDOWN_DAYS old, the same
-// wait Dependabot uses, because a bad or tampered release is usually pulled
-// within days. A version always moves with its checksum or digest, and
+// nodejs.org, releases.hashicorp.com, PyPI, the project's GitHub releases and
+// its image registry. A release counts only once it is COOLDOWN_DAYS old, the
+// same wait Dependabot uses, because a bad or tampered release is usually
+// pulled within days. A version always moves with its checksum or digest, and
 // partners move together: the Playwright package with its Docker image, the
 // kind CLI with the kind inside the tehcyx/kind provider, and every copy of
 // Node and of Terraform's version at once.
@@ -20,9 +20,10 @@
 //
 // Never changed, only reported: .github/workflows/pr-validation.yml (kept by
 // hand), @axe-core/playwright (pinned on purpose), npm major versions, GitHub
-// Actions versions, the vendored ingress-nginx manifest, and the tools on this
-// PC. Terraform providers stay with Dependabot; this script only checks that
-// the kind CLI still matches the provider.
+// Actions versions, the vendored ingress-nginx manifest, the Jaeger image in
+// docker-compose.yml, the Python packages in config/python-requirements.txt,
+// and the tools on this PC. Terraform providers stay with Dependabot; this
+// script only checks that the kind CLI still matches the provider.
 
 "use strict";
 
@@ -58,6 +59,10 @@ const FILES = {
   tfVersions: ["terraform/versions.tf", "terraform-github/versions.tf"],
   tfLock: "terraform/.terraform.lock.hcl",
   ingress: "ingress-nginx/VERSION.md",
+  // Jaeger, the trace viewer, pinned by version and digest (report only).
+  compose: "docker-compose.yml",
+  // The Python suite's packages, each with its hashes (report only).
+  pythonRequirements: "config/python-requirements.txt",
   // Current-state docs that name the Playwright version.
   playwrightDocs: [
     "README.md",
@@ -325,6 +330,11 @@ function readPins() {
     ? read(FILES.ingress).match(/controller-v(\d+\.\d+\.\d+)/)
     : null;
 
+  // Jaeger's image in docker-compose.yml: its version and digest.
+  const jaeger = read(FILES.compose).match(
+    /^\s*image:\s*jaegertracing\/jaeger:(\d+\.\d+\.\d+)@(sha256:[0-9a-f]{64})/m,
+  );
+
   // Every pin, by tool.
   return {
     playwright: {
@@ -380,7 +390,67 @@ function readPins() {
     npm,
     actions: [...actions.values()],
     ingress: ingress ? ingress[1] : null,
+    // Report only: Jaeger's image, and each Python package with its version.
+    jaeger: jaeger ? { version: jaeger[1], digest: jaeger[2] } : null,
+    python: pythonRequirements(read(FILES.pythonRequirements)),
   };
+}
+
+// Each package in a pip requirements file, as { name, version }: its
+// continuation lines joined, comments and blank lines left out, and an
+// environment marker (`; sys_platform == "win32"`) ignored.
+function pythonRequirements(text) {
+  return text
+    .replace(/\\\r?\n\s*/g, " ")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"))
+    .map((line) => line.match(/^([A-Za-z0-9_.-]+)==([^\s;]+)/))
+    .filter(Boolean)
+    .map((m) => ({ name: m[1], version: m[2] }));
+}
+
+// A Python version in the x.y.z form the rest of this script compares: "26.4"
+// reads as 26.4.0. Anything else (rc, a, b, dev, post) is null, so a
+// pre-release never counts.
+function pythonVersion(value) {
+  const m = String(value ?? "").match(/^(\d+)\.(\d+)(?:\.(\d+))?$/);
+  return m ? `${m[1]}.${m[2]}.${m[3] ?? 0}` : null;
+}
+
+// A package's releases from PyPI's JSON answer: each plain release with the
+// date of its first file, as { version, raw, date }. Yanked files, releases
+// with no files left, and pre-releases are left out.
+function pypiReleasesFrom(data) {
+  return Object.entries(data.releases || {})
+    .map(([raw, files]) => {
+      // Its files that are still up, and its version in x.y.z form.
+      const live = (files || []).filter((file) => !file.yanked);
+      const version = pythonVersion(raw);
+      if (!version || !live.length) return null;
+      const date = live.map((file) => file.upload_time_iso_8601).sort()[0];
+      return { version, raw, date };
+    })
+    .filter(Boolean);
+}
+
+// The line for a person when Playwright for Python is not on the same line
+// (major.minor) as the Node package, after this run's changes; else null.
+// config/python-requirements.txt keeps it on "the same 1.65 line as the Node
+// package", and nothing moves it automatically.
+function pythonPlaywrightLine(pins, changes) {
+  // The two versions: Python's pin, and Node's after this run.
+  const py = pins.python.find((p) => p.name === "playwright")?.version;
+  const node =
+    changes.find((c) => c.tool === "Playwright")?.to ||
+    pins.playwright.lock.test;
+  const line = (v) => {
+    const p = parseVersion(pythonVersion(v) || v);
+    return p ? `${p.major}.${p.minor}` : null;
+  };
+  // Either one missing, or both on one line: nothing to say.
+  if (!py || !node || line(py) === line(node)) return null;
+  return `Playwright for Python ${py} is not on the Node package's line (${node}); move it in ${FILES.pythonRequirements} by hand, with its hashes.`;
 }
 
 // k6's move from `have` to `to`, or null when `to` is not newer. The run
@@ -632,6 +702,15 @@ async function npmReleases(name) {
         data.versions?.[version] && !data.versions[version].deprecated,
     )
     .map(([version, date]) => ({ version, date }));
+}
+
+// A Python package's plain releases on PyPI, each with its date.
+async function pypiReleases(name) {
+  return pypiReleasesFrom(
+    await getJson(`https://pypi.org/pypi/${encodeURIComponent(name)}/json`, {
+      Accept: "application/json",
+    }),
+  );
 }
 
 // Each LTS major with the date its first LTS release came out.
@@ -1240,7 +1319,8 @@ async function planUpdates(pins, { now = Date.now() } = {}) {
     );
   });
 
-  // Report only: GitHub Actions, ingress-nginx, the tools on this PC.
+  // Report only: GitHub Actions, ingress-nginx, Jaeger, the Python packages,
+  // the tools on this PC.
   await step("GitHub Actions", async () => {
     // Each Action used: report a newer major.
     for (const action of pins.actions) {
@@ -1268,6 +1348,58 @@ async function planUpdates(pins, { now = Date.now() } = {}) {
       );
     }
   });
+  // Jaeger, the trace viewer, from its own GitHub releases. A person moves the
+  // version and its image digest together (/update-infra says how).
+  await step("Jaeger", async () => {
+    // Not pinned in docker-compose.yml: nothing to check.
+    if (!pins.jaeger) return;
+    const have = pins.jaeger.version;
+    const pick = pickNewest(
+      await githubReleases("jaegertracing/jaeger"),
+      cooldown,
+    );
+    // A newer release is out: for a person; otherwise current.
+    if (pick && compareVersions(pick.version, have) > 0) {
+      reportOnly.push(
+        `Jaeger ${have}: ${pick.version} is out; move it in ${FILES.compose} by hand, the version with its image digest.`,
+      );
+    } else {
+      current.push(`Jaeger ${have}`);
+    }
+  });
+  // The Python packages, each from PyPI. A person moves a version with its
+  // hashes (/update-infra says how), so they are listed together in one line.
+  await step("Python packages", async () => {
+    // None pinned: nothing to check.
+    if (!pins.python.length) return;
+    const releases = await mapLimit(pins.python, 5, (p) =>
+      pypiReleases(p.name),
+    );
+    // Each package with a newer plain release past the wait.
+    const behind = [];
+    pins.python.forEach((p, i) => {
+      const have = pythonVersion(p.version);
+      const pick = pickNewest(releases[i], cooldown);
+      // A pin that is not a plain release: a person reads it.
+      if (!have) {
+        behind.push(`${p.name} ${p.version} (not a plain release, check it)`);
+      } else if (pick && compareVersions(pick.version, have) > 0) {
+        behind.push(`${p.name} ${p.version} → ${pick.raw}`);
+      }
+    });
+    // Behind: one line for a person; otherwise all current.
+    if (behind.length) {
+      reportOnly.push(
+        `Python packages: ${behind.join(", ")}; move them in ${FILES.pythonRequirements} by hand, each version with its hashes.`,
+      );
+    } else {
+      current.push(`Python packages (all ${pins.python.length})`);
+    }
+  });
+
+  // Playwright for Python on another line than the Node package's.
+  const pyPlaywright = pythonPlaywrightLine(pins, changes);
+  if (pyPlaywright) reportOnly.push(pyPlaywright);
 
   // Hand-kept files that would differ from the rest after these changes.
   reportOnly.push(...handMaintainedDrift(applyPlanToPins(pins, changes)));
@@ -1738,6 +1870,10 @@ module.exports = {
   nodeVersionsIn,
   parseVersion,
   pickNewest,
+  pypiReleasesFrom,
+  pythonPlaywrightLine,
+  pythonRequirements,
+  pythonVersion,
   readPins,
   replaceVersion,
   satisfiesPessimistic,

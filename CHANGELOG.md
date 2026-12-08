@@ -33,12 +33,18 @@ site.
 - `tests/e2e/infra/no-shared-data.spec.ts`: reads every test file of every kind
   and fails if one changes the shop's own products, uses a fixed run key or
   `test.info().testId`, or signs up a fixed email.
-- The runner's start code: each start sends `start_code`,
-  `remote-test-runner.yml` names the run `<flow> · #<code> · requested by
-<name>`, and the runner opens only that run.
+- The runner's start code: each start sends `start_code`, and
+  `remote-test-runner.yml` puts it in the run's name (for example
+  `group-smoke · #1a2b3c4d · requested by asaf`); the runner opens only that
+  run.
   `tests/runner/runner-start-codes.spec.ts` (13 starts at once, 13 runs) and
   `tests/e2e/infra/runner-start-code.spec.ts` (the four places agree; fails
   above 20 of GitHub's 25 inputs).
+
+**Fixed**
+
+- The README's "Latest version" badge loads again: shields.io timed out
+  sorting every release (`sort=semver`), so the option is gone.
 
 **Changed**
 
@@ -51,11 +57,15 @@ not this list._
 
 ### 2026-12-08
 
-_1 change_
+_2 changes_
 
 #### Added
 
 - **tests:** every test makes its own data, and every runner start opens its own run
+
+#### Documentation
+
+- **readme:** the version badge loads again
 
 ## v1.42.0 — 2026-12-07 — Insights, the bank's first microservice
 

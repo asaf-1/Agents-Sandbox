@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/asaf-1/Agents-Sandbox/releases/latest"><img src="https://img.shields.io/github/v/release/asaf-1/Agents-Sandbox?label=version&color=8957e5&sort=semver" alt="Latest version" /></a>
+  <a href="https://github.com/asaf-1/Agents-Sandbox/releases/latest"><img src="https://img.shields.io/github/v/release/asaf-1/Agents-Sandbox?label=version&color=8957e5" alt="Latest version" /></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/changelog-dated-8957e5" alt="Changelog" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey" alt="All rights reserved" /></a>
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white" alt="React 19" />

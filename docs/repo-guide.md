@@ -348,6 +348,7 @@ npm run obsidian:closeout -- --title <title> --summary <summary>
 - `.agents/skills/senior-leader/SKILL.md`: Codex-side senior-leader pod orchestration workflow
 - `.claude/skills/senior-leader/SKILL.md`: Claude skill mirror for the senior-leader workflow
 - `.claude/skills/bug-report/SKILL.md`: local-only `/bug-report` workflow for confirmed bug tracking
+- `.claude/skills/{diagnosing-bugs,grill-me,wait-what}/SKILL.md`: Claude-only skills adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, credit in each file): a strict bug-diagnosis loop, a question-by-question plan interview, and a plain re-explanation of the last message
 - `pipeline.config.json`: root pipeline policy; `preMerge.dockerEnabled` and `postMerge.dockerEnabled` independently restore Docker for each stage (both currently `false`)
 - `.claude/agents/`: the six QA agents — official `playwright-test-{planner,generator,healer}` + custom `playwright-test-{senior-leader,diagnostician,reporter}`
 - `tests/e2e/auth.setup.ts`: mints the back-office Admin session for real `storageState`, consumed by the `authenticated` Playwright project

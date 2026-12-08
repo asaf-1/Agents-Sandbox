@@ -272,19 +272,25 @@ npm.cmd run review:claude:pull -- --pr <number>
 ## 10. Skills Catalog
 
 Codex skills live under `.agents/skills/`. Claude mirrors live under `.claude/skills/`.
+Three are Claude only, adapted from [mattpocock/skills](https://github.com/mattpocock/skills)
+(MIT; the credit is at the bottom of each file) and run only when typed:
+`diagnosing-bugs`, `grill-me` and `wait-what`.
 
-| skill            | use                                                                          |
-| ---------------- | ---------------------------------------------------------------------------- |
-| `senior-leader`  | decompose mixed work into creation, recovery, reporting, and governance pods |
-| `qa-run`         | run a named Playwright suite and report failures                             |
-| `docker-runtime` | maintain Dockerfiles, Compose, runner dependencies, and CI portability       |
-| `bug-report`     | confirm a defect and write local-only bug evidence                           |
-| `incident-note`  | write an Obsidian incident/healing note                                      |
-| `new-page`       | scaffold page object, profile, contract, and fixture wiring                  |
-| `next-phase`     | advance the multi-agent orchestration roadmap                                |
-| `snapshot`       | write cold-resume session state before handoff or stop                       |
-| `docs`           | save the session: rewrite `obsidian-vault/STATUS.md` + archive a snapshot    |
-| `recall`         | read `STATUS.md`, check it against live git/GitHub, report where to resume   |
+| skill             | use                                                                                                                                    |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `senior-leader`   | decompose mixed work into creation, recovery, reporting, and governance pods                                                           |
+| `qa-run`          | run a named Playwright suite and report failures                                                                                       |
+| `docker-runtime`  | maintain Dockerfiles, Compose, runner dependencies, and CI portability                                                                 |
+| `bug-report`      | confirm a defect and write local-only bug evidence                                                                                     |
+| `incident-note`   | write an Obsidian incident/healing note                                                                                                |
+| `new-page`        | scaffold page object, profile, contract, and fixture wiring                                                                            |
+| `next-phase`      | advance the multi-agent orchestration roadmap                                                                                          |
+| `snapshot`        | write cold-resume session state before handoff or stop                                                                                 |
+| `docs`            | save the session: rewrite `obsidian-vault/STATUS.md` + archive a snapshot                                                              |
+| `recall`          | read `STATUS.md`, check it against live git/GitHub, report where to resume                                                             |
+| `diagnosing-bugs` | a hard bug: a command that fails on it, shrink, ranked guesses, then fix + guard test on the user's word; planted bugs are never fixed |
+| `grill-me`        | interview the user in rounds of numbered questions until every decision in a plan is made; changes nothing                             |
+| `wait-what`       | re-explain the last message: the point first, short plain sentences                                                                    |
 
 Invocation examples:
 

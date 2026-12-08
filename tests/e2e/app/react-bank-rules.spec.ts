@@ -14,7 +14,7 @@ import {
   moneyAccounts,
   refundOrder,
   sendMoney,
-  setStock,
+  ownProduct,
   signIn,
   signUpCustomer,
   uniqueRunKey,
@@ -22,7 +22,8 @@ import {
 } from "../../../framework/helpers/bank";
 
 // Bank rules in the browser ("a more real back end", phase 4): the Audit log
-// and the Books pages, for an Admin only. The product used here: sku-026.
+// and the Books pages, for an Admin only. No two tests share data: each test
+// makes a product of its own (ownProduct) and touches only that one.
 
 test.describe("Bank rules (browser)", () => {
   // An Admin finds one customer's transfer in the log.
@@ -77,10 +78,10 @@ test.describe("Bank rules (browser)", () => {
     const admin = await playwright.request.newContext({ baseURL });
     await armFlags(admin, runKey, { bankRefundNoEntry: true });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-026", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     const customer = await playwright.request.newContext({ baseURL });
     await signUpCustomer(customer, "Off Books Customer");
-    const { order, account } = await buy(customer, "sku-026");
+    const { order, account } = await buy(customer, product.id);
     expect((await refundOrder(admin, order.id, { runKey })).status()).toBe(200);
     fact("account", account.number);
 

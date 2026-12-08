@@ -22,9 +22,10 @@ import { sleep } from "k6";
 import {
   anyOf,
   buyOne,
-  buyableProducts,
+  ownProducts,
   commonReads,
   moneyStillAddsUp,
+  stockStillSound,
   signUpMany,
   transferInside,
   REPORT_REFUSALS,
@@ -64,11 +65,11 @@ export const options = {
   },
 };
 
-// Before the run: 50 new customers, and what the shop has in stock.
+// Before the run: 50 new customers, and products of the run's own.
 export function setup() {
   return {
     customers: signUpMany(50),
-    products: buyableProducts().map((item) => item.id),
+    products: ownProducts(),
   };
 }
 
@@ -96,7 +97,8 @@ export default function ({ customers, products }) {
 // After the run, broken or not: the money still adds up.
 // A broken bank may still be finishing requests k6 gave up on, so the check
 // waits 5 seconds first and reads what is settled.
-export function teardown({ customers }) {
+export function teardown({ customers, products }) {
   sleep(5);
   moneyStillAddsUp(customers);
+  stockStillSound(products);
 }

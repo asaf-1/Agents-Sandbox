@@ -4,6 +4,8 @@ import {
   expected,
   test,
 } from "../../../framework/fixtures/resultBlock";
+// A run key of the test's own, so no two tests (or copies of one) share one.
+import { uniqueRunKey } from "../../../framework/helpers/bank";
 /** Arms a planted bug for one runKey. */
 import { armFlags } from "../../../framework/helpers/flags";
 
@@ -11,8 +13,9 @@ import { armFlags } from "../../../framework/helpers/flags";
 test.describe("React Account (auth/session)", () => {
   // With nothing armed, the page shows the signed-out state.
   test("shows the anonymous state by default", async ({ page }) => {
+    const runKey = uniqueRunKey("account-anon");
     expected("the account-anon panel is visible");
-    await page.goto("/app/account?runKey=account-anon");
+    await page.goto(`/app/account?runKey=${runKey}`);
     await expect(page.getByTestId("account-anon")).toBeVisible();
   });
 
@@ -21,9 +24,10 @@ test.describe("React Account (auth/session)", () => {
     page,
     request,
   }) => {
+    const runKey = uniqueRunKey("account-401");
     expected("with authRequired armed: the account-expired panel is visible");
-    await armFlags(request, "account-401", { authRequired: true });
-    await page.goto("/app/account?runKey=account-401");
+    await armFlags(request, runKey, { authRequired: true });
+    await page.goto(`/app/account?runKey=${runKey}`);
     await expect(page.getByTestId("account-expired")).toBeVisible();
   });
 });

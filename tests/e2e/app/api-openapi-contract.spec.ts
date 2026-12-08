@@ -11,7 +11,11 @@ import {
   test,
 } from "../../../framework/fixtures/resultBlock";
 // The bank helpers: sign up and read accounts.
-import { moneyAccounts, signUpCustomer } from "../../../framework/helpers/bank";
+import {
+  moneyAccounts,
+  signUpCustomer,
+  uniqueRunKey,
+} from "../../../framework/helpers/bank";
 // Arms a planted bug for one runKey.
 import { armFlags } from "../../../framework/helpers/flags";
 
@@ -38,16 +42,17 @@ function validate(schemaName: string, body: unknown) {
   return { valid: validateFn(body), errors: validateFn.errors };
 }
 
-// Each public GET endpoint, and the schema its answer must match.
+// Each public GET endpoint, and the schema its answer must match. {runKey} is
+// replaced by a run key of the test's own when the case is checked.
 const CASES = [
   {
     name: "orders",
-    url: "/api/orders?runKey=contract",
+    url: "/api/orders?runKey={runKey}",
     schema: "OrdersResponse",
   },
   {
     name: "products",
-    url: "/api/products?runKey=contract",
+    url: "/api/products?runKey={runKey}",
     schema: "ProductsResponse",
   },
   {
@@ -55,15 +60,15 @@ const CASES = [
     url: "/api/products/sku-001",
     schema: "ProductResponse",
   },
-  { name: "users", url: "/api/users?runKey=contract", schema: "UsersResponse" },
+  { name: "users", url: "/api/users?runKey={runKey}", schema: "UsersResponse" },
   {
     name: "session",
-    url: "/api/session?runKey=contract",
+    url: "/api/session?runKey={runKey}",
     schema: "SessionResponse",
   },
   {
     name: "flags",
-    url: "/api/test/flags?runKey=contract",
+    url: "/api/test/flags?runKey={runKey}",
     schema: "FlagsResponse",
   },
   {
@@ -73,12 +78,12 @@ const CASES = [
   },
   {
     name: "market",
-    url: "/api/bank/market?runKey=contract",
+    url: "/api/bank/market?runKey={runKey}",
     schema: "BankMarketResponse",
   },
   {
     name: "coin detail",
-    url: "/api/bank/market/BTC?runKey=contract",
+    url: "/api/bank/market/BTC?runKey={runKey}",
     schema: "BankCoinDetail",
   },
 ];
@@ -91,7 +96,10 @@ test.describe("OpenAPI contract: live responses match the published spec", () =>
     test(`${name} response conforms to ${schema}`, async ({ request }) => {
       expected(`2xx, and the body matches ${schema}`);
       fact("schema", schema);
-      const response = await request.get(url);
+      // A run key of the test's own in the address, never one it shares.
+      const response = await request.get(
+        url.replace("{runKey}", uniqueRunKey("contract")),
+      );
       expect(response.ok()).toBeTruthy();
       const body = await response.json();
       const { valid, errors } = validate(schema, body);
@@ -221,9 +229,10 @@ test.describe("OpenAPI contract: armed drift is detected (REPORT)", () => {
   test("productSchemaDrift makes /api/products violate ProductsResponse", async ({
     request,
   }) => {
+    const runKey = uniqueRunKey("contract-drift");
     expected("with productSchemaDrift armed, /api/products is NOT valid");
-    await armFlags(request, "contract-drift", { productSchemaDrift: true });
-    const response = await request.get("/api/products?runKey=contract-drift");
+    await armFlags(request, runKey, { productSchemaDrift: true });
+    const response = await request.get(`/api/products?runKey=${runKey}`);
     const body = await response.json();
     const { valid } = validate("ProductsResponse", body);
     fact("valid", valid);
@@ -235,21 +244,20 @@ test.describe("OpenAPI contract: armed drift is detected (REPORT)", () => {
   test("bankCryptoPriceType makes the market violate BankMarketResponse", async ({
     request,
   }) => {
+    const runKey = uniqueRunKey("contract-crypto");
     expected(
       "with bankCryptoPriceType armed, the market and the BTC page are NOT valid",
     );
-    await armFlags(request, "contract-crypto", { bankCryptoPriceType: true });
+    await armFlags(request, runKey, { bankCryptoPriceType: true });
 
     // The market list.
-    const market = await request.get("/api/bank/market?runKey=contract-crypto");
+    const market = await request.get(`/api/bank/market?runKey=${runKey}`);
     expect(
       validate("BankMarketResponse", await market.json()).valid,
     ).toBeFalsy();
 
     // Bitcoin's page.
-    const coin = await request.get(
-      "/api/bank/market/BTC?runKey=contract-crypto",
-    );
+    const coin = await request.get(`/api/bank/market/BTC?runKey=${runKey}`);
     expect(validate("BankCoinDetail", await coin.json()).valid).toBeFalsy();
   });
 });

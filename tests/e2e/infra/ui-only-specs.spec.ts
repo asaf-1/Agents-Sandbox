@@ -15,7 +15,13 @@ import {
 // page.request / context.request / playwright.request, no fetch, and no helper
 // from framework/helpers/bank.ts that takes a request context. The helpers
 // those specs share (framework/helpers/bankUi.ts) follow the same rule.
-// Offline: it reads files and checks text.
+//
+// One exception, for test data: the ownProduct fixture
+// (framework/fixtures/resultBlock.ts). No two tests share data, and there is
+// no screen that makes a product, so a UI-only spec asks the fixture for a
+// product of its own before it uses the page, as it would sign up through
+// the form. The last test below checks the fixture makes that one call and
+// nothing else. Offline: it reads files and checks text.
 
 // The repository root, three folders up from this file.
 const ROOT = path.resolve(__dirname, "..", "..", "..");
@@ -185,5 +191,29 @@ test.describe("The UI-only specs guard", () => {
     ];
     fact("wrong", wrong);
     expect(wrong, wrong.join("\n")).toEqual([]);
+  });
+
+  // The one exception: the ownProduct fixture makes a product of the test's
+  // own through the test hook, and reaches no other part of the API.
+  test("the ownProduct fixture makes one call, to the test-product hook", () => {
+    expected(
+      "resultBlock.ts's ownProduct fixture posts to /api/bank/test/products and makes no other request",
+    );
+    const source = read("framework/fixtures/resultBlock.ts");
+    expect(source, "the hook's address is the test-product hook").toContain(
+      'OWN_PRODUCT_PATH = "/api/bank/test/products"',
+    );
+    const start = source.indexOf("ownProduct: async");
+    const end = source.indexOf("await api.dispose();", start);
+    expect(start, "the fixture is found").toBeGreaterThan(-1);
+    expect(end, "the fixture's end is found").toBeGreaterThan(start);
+    const body = source.slice(start, end);
+    const calls = [...body.matchAll(/\bapi\.(\w+)\(/g)].map((m) => m[1]);
+    fact("calls", calls);
+    expect(calls, "one post, nothing else").toEqual(["post"]);
+    expect(body, "the post goes to the hook").toContain(
+      "api.post(OWN_PRODUCT_PATH",
+    );
+    expect(/\bfetch\s*\(/.test(body), "no fetch").toBe(false);
   });
 });

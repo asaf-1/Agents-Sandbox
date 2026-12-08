@@ -28,6 +28,82 @@ const REQUEST_ID = /^[A-Za-z0-9._-]{8,64}$/;
 const TEST_HOOKS = process.env.BANK_TEST_HOOKS === "true";
 const CLOSE_DATABASE = "/api/bank/test/close-database";
 
+// The test hook that makes a product of a test's own (shop.createTestProduct),
+// so no two tests share one. Off on the live site: Render sets NODE_ENV to
+// production (render.yaml), and there the address answers 404, so visitors
+// can't fill the database with products. On the PC, in CI, in Docker and in
+// the cluster it is on, because the tests that run there need it.
+const TEST_PRODUCTS = process.env.NODE_ENV !== "production";
+const TEST_PRODUCTS_PATH = "/api/bank/test/products";
+
+// What a test may ask for. Each field is optional; the defaults make an
+// ordinary product with 10 in stock.
+const TEST_PRODUCT_DEFAULTS = {
+  category: shop.CATEGORIES[0],
+  listPriceCents: 12_345,
+  stock: 10,
+  status: "Available",
+};
+
+// Reads a small JSON body (up to 16 KB); null when it is not a JSON object.
+async function readSmallJson(request) {
+  let text = "";
+  for await (const chunk of request) {
+    text += chunk;
+    if (text.length > 16_384) {
+      return null;
+    }
+  }
+  try {
+    const body = JSON.parse(text || "{}");
+    return body && typeof body === "object" && !Array.isArray(body)
+      ? body
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+// Checks a test product request: the field errors, and the product to make.
+function checkTestProduct(body) {
+  const errors = {};
+  const product = { ...TEST_PRODUCT_DEFAULTS, ...body };
+  if (
+    typeof product.runKey !== "string" ||
+    !/^[A-Za-z0-9._-]{1,120}$/.test(product.runKey) ||
+    product.runKey === "global"
+  ) {
+    errors.runKey = "a run key of the test's own (letters, digits, . _ -)";
+  }
+  if (
+    product.name !== undefined &&
+    (typeof product.name !== "string" || product.name.length > 80)
+  ) {
+    errors.name = "up to 80 characters";
+  }
+  if (!shop.CATEGORIES.includes(product.category)) {
+    errors.category = `one of ${shop.CATEGORIES.join(", ")}`;
+  }
+  if (
+    !Number.isSafeInteger(product.listPriceCents) ||
+    product.listPriceCents < 1 ||
+    product.listPriceCents > 100_000_000
+  ) {
+    errors.listPriceCents = "a whole number of cents, 1 to 100,000,000";
+  }
+  if (
+    !Number.isSafeInteger(product.stock) ||
+    product.stock < 0 ||
+    product.stock > shop.MAX_STOCK
+  ) {
+    errors.stock = `a whole number, 0 to ${shop.MAX_STOCK}`;
+  }
+  if (!["Available", "Backordered"].includes(product.status)) {
+    errors.status = "Available or Backordered";
+  }
+  return { errors, product };
+}
+
 // One JSON answer, with the shared security headers and no caching.
 function answerJson(request, response, status, body) {
   response.writeHead(
@@ -128,6 +204,36 @@ function createBank({ getFlags, getRunKey } = {}) {
         ) {
           await db.close();
           answerJson(request, response, 200, { database: "closed" });
+          return;
+        }
+        // The test hook that makes a product of a test's own (off on the
+        // live site, where the address falls through to the routes' 404).
+        if (
+          TEST_PRODUCTS &&
+          path === TEST_PRODUCTS_PATH &&
+          request.method === "POST"
+        ) {
+          const body = await readSmallJson(request);
+          if (!body) {
+            answerJson(request, response, 400, {
+              code: "VALIDATION_FAILED",
+              message: "Send a JSON object.",
+              errors: {},
+            });
+            return;
+          }
+          const { errors, product } = checkTestProduct(body);
+          if (Object.keys(errors).length > 0) {
+            answerJson(request, response, 400, {
+              code: "VALIDATION_FAILED",
+              message: "Check the fields.",
+              errors,
+            });
+            return;
+          }
+          answerJson(request, response, 201, {
+            product: await shop.createTestProduct(db, product),
+          });
           return;
         }
         // Ready: the routes answer.

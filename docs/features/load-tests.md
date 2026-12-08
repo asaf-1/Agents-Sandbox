@@ -87,7 +87,9 @@ One `[RESULT]` block, like the tests', with:
   after must equal before minus the shop;
 - **books**: the bank's own Books check after the run: every account's
   history adds up to its balance;
-- **stock**: no product below zero;
+- **stock**: no product below zero, the shop's 48 and the run's own. Each
+  run buys only products of its own, six made for it at the start with
+  9,999 each, so it never empties the shop's stock for anyone else;
 - **memory**: the bank's memory at the start, 30 seconds in, its highest
   after that, and at the end.
 

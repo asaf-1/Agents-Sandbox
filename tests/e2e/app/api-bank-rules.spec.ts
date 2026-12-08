@@ -19,14 +19,15 @@ import {
   moneyAccounts,
   refundOrder,
   sendMoney,
-  setStock,
+  ownProduct,
   signIn,
   signUpCustomer,
 } from "../../../framework/helpers/bank";
 
 // Bank rules through the API ("a more real back end", phase 4): retry-safe
 // money requests (Idempotency-Key), a request id on every answer, the audit
-// log, and the books check. The products used here: sku-042, 046 and 047.
+// log, and the books check. No two tests share data: each test makes a product
+// of its own (ownProduct) and touches only that one.
 
 // One line of the audit log, as the API returns it.
 interface AuditEntry {
@@ -193,10 +194,10 @@ test.describe("Bank rules (API)", () => {
     );
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-042", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     await signUpCustomer(request, "Corrected Customer");
     const [checking] = (await moneyAccounts(request)).accounts;
-    await addToCart(request, "sku-042", 1);
+    await addToCart(request, product.id, 1);
     const { totalCents } = await cart(request);
     const key = `corrected-${Date.now()}`;
 
@@ -304,8 +305,8 @@ test.describe("Bank rules (API)", () => {
 
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-046", 5);
-    const { order } = await buy(request, "sku-046");
+    const product = await ownProduct(admin, { stock: 5 });
+    const { order } = await buy(request, product.id);
     expect((await refundOrder(admin, order.id)).status()).toBe(200);
 
     const deposits = (
@@ -392,8 +393,8 @@ test.describe("Bank rules (API)", () => {
     await addFunds(request, savings.id, 1_111);
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-047", 5);
-    const { order } = await buy(request, "sku-047");
+    const product = await ownProduct(admin, { stock: 5 });
+    const { order } = await buy(request, product.id);
     expect((await refundOrder(admin, order.id)).status()).toBe(200);
 
     const books = await (await admin.get("/api/bank/admin/books")).json();

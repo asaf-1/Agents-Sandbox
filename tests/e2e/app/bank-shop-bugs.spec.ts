@@ -16,7 +16,7 @@ import {
   checkout,
   graphql,
   moneyAccounts,
-  setStock,
+  ownProduct,
   shopProduct,
   signIn,
   signUpCustomer,
@@ -25,11 +25,9 @@ import {
 } from "../../../framework/helpers/bank";
 
 // The gear shop's three planted bugs, each armed for one run key only. Without
-// the flag each one is refused, which api-bank-shop.spec.ts checks. The
-// products used here: sku-022, 024, 025 and 027 (each test owns its own).
-
-// A product's list price in cents ($100 plus $15 per step of the sku number).
-const priceOf = (n: number) => (100 + n * 15) * 100;
+// the flag each one is refused, which api-bank-shop.spec.ts checks.
+// No two tests share data: each test makes a product of its own (ownProduct)
+// and touches only that one.
 
 test.describe("The gear shop's planted bugs", () => {
   // Two checkouts read the last one at the same time and both win.
@@ -39,13 +37,13 @@ test.describe("The gear shop's planted bugs", () => {
     baseURL,
   }) => {
     expected(
-      "with bankShopOversell armed, sku-022 with 1 in stock and two checkouts at once: both 201, two orders, stock 0",
+      "with bankShopOversell armed, its own product with 1 in stock and two checkouts at once: both 201, two orders, stock 0",
     );
     const runKey = uniqueRunKey("shop-oversell");
     await armFlags(request, runKey, { bankShopOversell: true });
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-022", 1);
+    const product = await ownProduct(admin, { stock: 1 });
 
     // Two customers, each with the last one in the cart.
     const other = await playwright.request.newContext({ baseURL });
@@ -53,13 +51,13 @@ test.describe("The gear shop's planted bugs", () => {
     await signUpCustomer(other, "Oversell Two");
     const [mine] = (await moneyAccounts(request)).accounts;
     const [theirs] = (await moneyAccounts(other)).accounts;
-    await addToCart(request, "sku-022", 1);
-    await addToCart(other, "sku-022", 1);
+    await addToCart(request, product.id, 1);
+    await addToCart(other, product.id, 1);
 
     // Both pay at the same moment.
     const answers = await Promise.all([
-      checkout(request, mine.id, priceOf(22), { runKey }),
-      checkout(other, theirs.id, priceOf(22), { runKey }),
+      checkout(request, mine.id, product.listPriceCents, { runKey }),
+      checkout(other, theirs.id, product.listPriceCents, { runKey }),
     ]);
     const statuses = answers.map((answer) => answer.status());
     fact("statuses", statuses);
@@ -74,7 +72,7 @@ test.describe("The gear shop's planted bugs", () => {
     expect(orders[0].id).not.toBe(orders[1].id);
 
     // One item, two orders, and the stock still reads 0.
-    expect((await shopProduct(request, "sku-022")).product.stock).toBe(0);
+    expect((await shopProduct(request, product.id)).product.stock).toBe(0);
     await other.dispose();
     await admin.dispose();
   });
@@ -86,24 +84,24 @@ test.describe("The gear shop's planted bugs", () => {
     baseURL,
   }) => {
     expected(
-      "with bankShopClientPrice armed, sku-024 for $1: 201, totalCents 100, the line still at its list price, the balance down by $1",
+      "with bankShopClientPrice armed, its own product for $1: 201, totalCents 100, the line still at its list price, the balance down by $1",
     );
     const runKey = uniqueRunKey("shop-client-price");
     await armFlags(request, runKey, { bankShopClientPrice: true });
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-024", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     await signUpCustomer(request, "Bargain Customer");
     const [checking] = (await moneyAccounts(request)).accounts;
-    await addToCart(request, "sku-024", 1);
-    expect((await cart(request)).totalCents).toBe(priceOf(24));
+    await addToCart(request, product.id, 1);
+    expect((await cart(request)).totalCents).toBe(product.listPriceCents);
 
     const paid = await checkout(request, checking.id, 100, { runKey });
     expect(paid.status(), await paid.text()).toBe(201);
     const { order } = (await paid.json()) as { order: ShopOrder };
     fact("order", order);
     expect(order.totalCents).toBe(100);
-    expect(order.lines?.[0].unitPriceCents).toBe(priceOf(24));
+    expect(order.lines?.[0].unitPriceCents).toBe(product.listPriceCents);
     expect(await balanceOf(request, checking.id)).toBe(
       checking.balanceCents - 100,
     );
@@ -117,16 +115,16 @@ test.describe("The gear shop's planted bugs", () => {
     baseURL,
   }) => {
     expected(
-      "with bankShopClientPrice armed, GraphQL checkout of sku-025 for $1: no error, totalCents 100",
+      "with bankShopClientPrice armed, GraphQL checkout of its own product for $1: no error, totalCents 100",
     );
     const runKey = uniqueRunKey("shop-client-price-graphql");
     await armFlags(request, runKey, { bankShopClientPrice: true });
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-025", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     await signUpCustomer(request, "GraphQL Bargain Customer");
     const [checking] = (await moneyAccounts(request)).accounts;
-    await addToCart(request, "sku-025", 1);
+    await addToCart(request, product.id, 1);
 
     const paid = await graphql<{ checkout: { order: { totalCents: number } } }>(
       request,
@@ -146,25 +144,30 @@ test.describe("The gear shop's planted bugs", () => {
     baseURL,
   }) => {
     expected(
-      "with bankShopBackorderBuyable armed, sku-027 (Backordered): add 201, checkout 201, the order holds it",
+      "with bankShopBackorderBuyable armed, its own product (Backordered): add 201, checkout 201, the order holds it",
     );
     const runKey = uniqueRunKey("shop-backorder");
     await armFlags(request, runKey, { bankShopBackorderBuyable: true });
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-027", 5);
+    const product = await ownProduct(admin, {
+      stock: 5,
+      status: "Backordered",
+    });
     await signUpCustomer(request, "Backorder Buyer");
     const [checking] = (await moneyAccounts(request)).accounts;
-    expect((await shopProduct(request, "sku-027")).product.status).toBe(
+    expect((await shopProduct(request, product.id)).product.status).toBe(
       "Backordered",
     );
 
-    const added = await addToCart(request, "sku-027", 1, runKey);
+    const added = await addToCart(request, product.id, 1, runKey);
     expect(added.status(), await added.text()).toBe(201);
-    const paid = await checkout(request, checking.id, priceOf(27), { runKey });
+    const paid = await checkout(request, checking.id, product.listPriceCents, {
+      runKey,
+    });
     expect(paid.status(), await paid.text()).toBe(201);
     const { order } = (await paid.json()) as { order: ShopOrder };
-    expect(order.lines?.[0].productId).toBe("sku-027");
+    expect(order.lines?.[0].productId).toBe(product.id);
     await admin.dispose();
   });
 });

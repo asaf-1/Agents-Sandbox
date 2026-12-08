@@ -13,6 +13,8 @@ import {
   fact,
   test,
 } from "../../../framework/fixtures/resultBlock";
+// A run key of the test's own, so no two tests (or copies of one) share one.
+import { uniqueRunKey } from "../../../framework/helpers/bank";
 /** A back-office user the API accepts, with a name of its own. */
 import { validBackOfficeUser } from "../../../framework/data/scenarioPayloads";
 
@@ -34,6 +36,7 @@ test.describe("Users: Delete", () => {
   test("a back-office Admin deletes a user they created from the row menu", async ({
     page,
   }) => {
+    const runKey = uniqueRunKey("users-delete");
     expected(
       "the new user's menu has Delete; after Delete the row is gone and stays gone after a reload",
     );
@@ -46,7 +49,7 @@ test.describe("Users: Delete", () => {
     const id: string = (await created.json()).user.id;
     fact("userId", id);
 
-    await page.goto("/app/users?runKey=users-delete");
+    await page.goto(`/app/users?runKey=${runKey}`);
 
     await test.step("Delete is offered and removes the row", async () => {
       await page.getByTestId(`user-actions-${id}`).click();
@@ -74,11 +77,12 @@ test.describe("Users: Delete", () => {
   test("deleting a seeded user is refused with the server's reason", async ({
     page,
   }) => {
+    const runKey = uniqueRunKey("users-delete-seeded");
     expected(
       "Delete on Bob Harbor shows 'Seeded users cannot be deleted.' and his row stays",
     );
     await signInBackOffice(page, "alice@demo.local");
-    await page.goto("/app/users?runKey=users-delete-seeded");
+    await page.goto(`/app/users?runKey=${runKey}`);
     await page.getByTestId("user-actions-USR-002").click();
     await page.getByTestId("user-delete-USR-002").click();
     await expect(
@@ -93,12 +97,14 @@ test.describe("Users: Delete", () => {
 
   // An Editor, and a guest, see View and Edit only.
   test("an Editor and a guest are not offered Delete", async ({ page }) => {
+    const runKey1 = uniqueRunKey("users-delete-guest");
+    const runKey2 = uniqueRunKey("users-delete-editor");
     expected(
       "a guest's menu: View and Edit, no Delete; signed in as the Editor bob@demo.local: the same",
     );
 
     await test.step("a guest", async () => {
-      await page.goto("/app/users?runKey=users-delete-guest");
+      await page.goto(`/app/users?runKey=${runKey1}`);
       await page.getByTestId("user-actions-USR-001").click();
       await expect(page.getByTestId("user-view-USR-001"), "View").toBeVisible();
       await expect(
@@ -110,7 +116,7 @@ test.describe("Users: Delete", () => {
 
     await test.step("the Editor", async () => {
       await signInBackOffice(page, "bob@demo.local");
-      await page.goto("/app/users?runKey=users-delete-editor");
+      await page.goto(`/app/users?runKey=${runKey2}`);
       await page.getByTestId("user-actions-USR-001").click();
       await expect(page.getByTestId("user-edit-USR-001"), "Edit").toBeVisible();
       await expect(

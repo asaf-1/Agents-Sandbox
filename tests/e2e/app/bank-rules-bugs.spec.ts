@@ -17,15 +17,16 @@ import {
   moneyAccounts,
   refundOrder,
   sendMoney,
-  setStock,
+  ownProduct,
   signIn,
   signUpCustomer,
   uniqueRunKey,
 } from "../../../framework/helpers/bank";
 
 // Bank rules' three planted bugs, each armed for one run key only. Without
-// the flag each one behaves, which api-bank-rules.spec.ts checks. The product
-// used here: sku-044.
+// the flag each one behaves, which api-bank-rules.spec.ts checks.
+// No two tests share data: each test makes a product of its own (ownProduct)
+// and touches only that one.
 
 test.describe("Bank rules' planted bugs", () => {
   // A reused key with a different request is answered with the first result.
@@ -127,9 +128,9 @@ test.describe("Bank rules' planted bugs", () => {
     await armFlags(request, runKey, { bankRefundNoEntry: true });
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-044", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     await signUpCustomer(request, "Unrecorded Customer");
-    const { order, account } = await buy(request, "sku-044");
+    const { order, account } = await buy(request, product.id);
 
     expect((await refundOrder(admin, order.id, { runKey })).status()).toBe(200);
     expect(await balanceOf(request, account.id)).toBe(account.balanceCents);

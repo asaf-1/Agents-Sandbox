@@ -24,7 +24,7 @@ import {
   moneyAccounts,
   refundOrder,
   requestLoan,
-  setStock,
+  ownProduct,
   signIn,
   signUpCustomer,
   uniqueEmail,
@@ -35,7 +35,8 @@ import {
 // (md/plans/insights-service-plan.md, Part 7): sign-up, loans, the shop's
 // loyalty tier, price alerts and a bank freeze on a card. Each is armed for
 // one run key only, and every test shows the bug with the run key and the
-// right answer without it. The products used here: sku-005 and sku-006.
+// right answer without it. No two tests share data: each test makes a product
+// of its own (ownProduct) and touches only that one.
 
 // A sign-up from a visitor of its own, with a run key or none; returns the
 // answer unchecked.
@@ -212,7 +213,7 @@ test.describe("Planted bugs in sign-up, loans, loyalty, alerts and cards", () =>
     baseURL,
   }) => {
     expected(
-      "six sku-006 bought (over the $1,000.00 tier) and refunded, then sku-005 in the cart: without the run key, the cart and GraphQL's cart give 0%; armed, both give 2% and checkout charges the lower price",
+      "six of a $190 product of its own bought (over the $1,000.00 tier) and refunded, then a $175 product of its own in the cart: without the run key, the cart and GraphQL's cart give 0%; armed, both give 2% and checkout charges the lower price",
     );
     const runKey = uniqueRunKey("loyalty-refunds");
     await armFlags(request, runKey, { bankLoyaltyCountsRefunds: true });
@@ -220,10 +221,16 @@ test.describe("Planted bugs in sign-up, loans, loyalty, alerts and cards", () =>
     try {
       await test.step("a big order, refunded, and something new in the cart", async () => {
         await signIn(admin, DEMO.admin);
-        await setStock(admin, "sku-006", 20);
-        await setStock(admin, "sku-005", 5);
+        const bigProduct = await ownProduct(admin, {
+          stock: 20,
+          listPriceCents: 19_000,
+        });
+        const cartProduct = await ownProduct(admin, {
+          stock: 5,
+          listPriceCents: 17_500,
+        });
         await signUpCustomer(request, "Loyal Refunder");
-        const { order } = await buy(request, "sku-006", 6);
+        const { order } = await buy(request, bigProduct.id, 6);
         expect(order.totalCents, "past the first tier").toBeGreaterThanOrEqual(
           100_000,
         );
@@ -233,9 +240,9 @@ test.describe("Planted bugs in sign-up, loans, loyalty, alerts and cards", () =>
           "the Admin refunds the order",
         );
         await expectStatus(
-          await addToCart(request, "sku-005"),
+          await addToCart(request, cartProduct.id),
           201,
-          "sku-005 goes in the cart",
+          "its own product goes in the cart",
         );
       });
       // The cart over REST and GraphQL, with a run key or without.

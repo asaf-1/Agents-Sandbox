@@ -20,6 +20,7 @@ import {
   addFunds,
   addPayee,
   buy,
+  ownProduct,
   moneyAccounts,
   sendMoney,
   signUpCustomer,
@@ -145,7 +146,9 @@ test.describe("Insights page (/app/insights)", () => {
         });
         await expectStatus(sent, 201, "the transfer to someone else is made");
         await addFunds(page.request, checking.id, deposit);
-        return (await buy(page.request, "sku-028")).order;
+        // A product of the test's own, so no other test moves it.
+        const product = await ownProduct(page.request);
+        return (await buy(page.request, product.id)).order;
       });
       const spent = bill + toSomeone + order.totalCents;
 
@@ -293,7 +296,7 @@ test.describe("Insights page (/app/insights)", () => {
     try {
       await test.step("pay a bill, shop, and buy BTC", async () => {
         await payBill(page.request, checking.id, "City Power", 9_900);
-        await buy(page.request, "sku-029");
+        await buy(page.request, (await ownProduct(page.request)).id);
         const quote = await page.request.post("/api/bank/trades/quote", {
           data: { symbol: "BTC", side: "buy", spendCents: 20_000 },
         });

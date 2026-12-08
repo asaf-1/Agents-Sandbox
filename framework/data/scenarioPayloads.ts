@@ -6,7 +6,7 @@
 // Each call names a new user, so parallel tests never create the same one.
 export function validBackOfficeUser() {
   return {
-    name: `Dana Meyers ${Date.now().toString(36)}`,
+    name: `Dana Meyers ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     role: "Viewer",
   };
 }

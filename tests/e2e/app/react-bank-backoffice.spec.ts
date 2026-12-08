@@ -10,7 +10,7 @@ import {
   DEMO,
   buy,
   moveOrder,
-  setStock,
+  ownProduct,
   signIn,
   signUpCustomer,
   usd,
@@ -18,8 +18,9 @@ import {
 
 // The shop's back office in the browser ("a more real back end", phase 3):
 // the Shop orders list, the staff order page with its two actions, Support's
-// read-only view, the customer told in the bell, and the Admin's restock. The
-// products used here: sku-035, 037, 038 and 048 (each test owns its own).
+// read-only view, the customer told in the bell, and the Admin's restock.
+// No two tests share data: each test makes a product of its own (ownProduct)
+// and touches only that one.
 
 test.describe("The shop's back office (browser)", () => {
   // An Admin packs an order, then refunds it.
@@ -33,10 +34,10 @@ test.describe("The shop's back office (browser)", () => {
     );
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-035", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     const customer = await playwright.request.newContext({ baseURL });
     await signUpCustomer(customer, "Backoffice Customer");
-    const { order } = await buy(customer, "sku-035");
+    const { order } = await buy(customer, product.id);
 
     // The Admin finds the order waiting to be packed and opens it.
     await signIn(page.request, DEMO.admin);
@@ -82,10 +83,10 @@ test.describe("The shop's back office (browser)", () => {
     );
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-037", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     const customer = await playwright.request.newContext({ baseURL });
     await signUpCustomer(customer, "Watched Browser Customer");
-    const { order } = await buy(customer, "sku-037");
+    const { order } = await buy(customer, product.id);
 
     await signIn(page.request, DEMO.support);
     await page.goto("/app/admin/shop-orders");
@@ -122,9 +123,9 @@ test.describe("The shop's back office (browser)", () => {
     );
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-048", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     await signUpCustomer(page.request, "Told Customer");
-    const { order } = await buy(page.request, "sku-048");
+    const { order } = await buy(page.request, product.id);
     expect((await moveOrder(admin, order.id, "packed")).status()).toBe(200);
 
     await page.goto("/app/notifications");
@@ -139,9 +140,12 @@ test.describe("The shop's back office (browser)", () => {
 
   // An Admin restocks from the product page.
   test("an Admin sets a product's stock from its page", async ({ page }) => {
-    expected("sku-038: set to 7, 'Stock set to 7.', the page says 7 in stock");
+    expected(
+      "a product of the test's own: set to 7, 'Stock set to 7.', the page says 7 in stock",
+    );
+    const product = await ownProduct(page.request, { stock: 0 });
     await signIn(page.request, DEMO.admin);
-    await page.goto("/app/products/sku-038");
+    await page.goto(`/app/products/${product.id}`);
     await page.getByTestId("restock-stock").fill("7");
     await page.getByTestId("restock-save").click();
     await expect(page.getByTestId("restock-saved")).toHaveText(

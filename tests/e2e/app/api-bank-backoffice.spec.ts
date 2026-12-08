@@ -15,6 +15,7 @@ import {
   historyOf,
   moveOrder,
   refundOrder,
+  ownProduct,
   setStock,
   shopProduct,
   signIn,
@@ -25,8 +26,9 @@ import {
 // The shop's back office through the API ("a more real back end", phase 3):
 // staff see every order; an Admin moves one placed -> packed -> shipped ->
 // delivered, one step at a time, or refunds it before delivery, and never
-// their own; Support can only look; an Admin restocks. The products used here:
-// sku-028 to sku-034 (each test owns its own).
+// their own; Support can only look; an Admin restocks. No two tests share
+// data: each test makes a product of its own (ownProduct) and buys or
+// restocks only that one.
 
 test.describe("The shop's back office (API)", () => {
   // The happy path: every step, the history, and a notification each time.
@@ -40,9 +42,9 @@ test.describe("The shop's back office (API)", () => {
     );
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-028", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     await signUpCustomer(request, "Stepping Customer");
-    const { order } = await buy(request, "sku-028");
+    const { order } = await buy(request, product.id);
 
     // Each next step in turn.
     for (const status of ["packed", "shipped", "delivered"]) {
@@ -89,9 +91,9 @@ test.describe("The shop's back office (API)", () => {
     );
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-029", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     await signUpCustomer(request, "Skipping Customer");
-    const { order } = await buy(request, "sku-029");
+    const { order } = await buy(request, product.id);
 
     const skip = await moveOrder(admin, order.id, "delivered");
     expect(skip.status()).toBe(409);
@@ -114,14 +116,14 @@ test.describe("The shop's back office (API)", () => {
     baseURL,
   }) => {
     expected(
-      "2 x sku-030: refund 200, status refunded, refundedCents = total, the balance back where it started, a shop_refund row, stock 10 again; a second refund 409 ALREADY_REFUNDED; no step after a refund",
+      "2 x its own product: refund 200, status refunded, refundedCents = total, the balance back where it started, a shop_refund row, stock 10 again; a second refund 409 ALREADY_REFUNDED; no step after a refund",
     );
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-030", 10);
+    const product = await ownProduct(admin, { stock: 10 });
     await signUpCustomer(request, "Refund Customer");
-    const { order, account } = await buy(request, "sku-030", 2);
-    expect((await shopProduct(request, "sku-030")).product.stock).toBe(8);
+    const { order, account } = await buy(request, product.id, 2);
+    expect((await shopProduct(request, product.id)).product.stock).toBe(8);
 
     const refunded = await refundOrder(admin, order.id);
     expect(refunded.status(), await refunded.text()).toBe(200);
@@ -137,7 +139,7 @@ test.describe("The shop's back office (API)", () => {
       kind: "shop_refund",
       amountCents: order.totalCents,
     });
-    expect((await shopProduct(request, "sku-030")).product.stock).toBe(10);
+    expect((await shopProduct(request, product.id)).product.stock).toBe(10);
 
     // Once only, and the order goes nowhere after it.
     const again = await refundOrder(admin, order.id);
@@ -158,9 +160,9 @@ test.describe("The shop's back office (API)", () => {
     );
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-031", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     await signUpCustomer(request, "Watched Customer");
-    const { order } = await buy(request, "sku-031");
+    const { order } = await buy(request, product.id);
 
     const support = await playwright.request.newContext({ baseURL });
     await signIn(support, DEMO.support);
@@ -191,17 +193,17 @@ test.describe("The shop's back office (API)", () => {
     baseURL,
   }) => {
     expected(
-      "a customer made Admin buys sku-032, then moving or refunding their own order is 403 OWN_ORDER",
+      "a customer made Admin buys its own product, then moving or refunding their own order is 403 OWN_ORDER",
     );
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-032", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     const me = await signUpCustomer(request, "Admin Shopper");
     const promoted = await admin.patch(`/api/bank/admin/users/${me.id}`, {
       data: { role: "admin" },
     });
     expect(promoted.status(), await promoted.text()).toBe(200);
-    const { order } = await buy(request, "sku-032");
+    const { order } = await buy(request, product.id);
 
     const move = await moveOrder(request, order.id, "packed");
     expect(move.status()).toBe(403);
@@ -222,7 +224,8 @@ test.describe("The shop's back office (API)", () => {
       "a customer and Support 403; 10000 is 400; 5 is 200 and both product APIs say 5",
     );
     await signUpCustomer(request, "Restock Customer");
-    const path = "/api/bank/admin/shop/products/sku-033";
+    const product = await ownProduct(request, { stock: 0 });
+    const path = `/api/bank/admin/shop/products/${product.id}`;
     expect((await request.patch(path, { data: { stock: 5 } })).status()).toBe(
       403,
     );
@@ -236,9 +239,11 @@ test.describe("The shop's back office (API)", () => {
     expect((await admin.patch(path, { data: { stock: 10000 } })).status()).toBe(
       400,
     );
-    expect((await setStock(admin, "sku-033", 5)).stock).toBe(5);
-    expect((await shopProduct(request, "sku-033")).product.stock).toBe(5);
-    const classic = await (await request.get("/api/products/sku-033")).json();
+    expect((await setStock(admin, product.id, 5)).stock).toBe(5);
+    expect((await shopProduct(request, product.id)).product.stock).toBe(5);
+    const classic = await (
+      await request.get(`/api/products/${product.id}`)
+    ).json();
     expect(classic.product.stock).toBe(5);
     await support.dispose();
     await admin.dispose();
@@ -255,9 +260,9 @@ test.describe("The shop's back office (API)", () => {
     );
     const admin = await playwright.request.newContext({ baseURL });
     await signIn(admin, DEMO.admin);
-    await setStock(admin, "sku-034", 5);
+    const product = await ownProduct(admin, { stock: 5 });
     await signUpCustomer(request, "GraphQL Staff Customer");
-    const { order } = await buy(request, "sku-034");
+    const { order } = await buy(request, product.id);
 
     const list = await graphql<{ staffShopOrders: { id: string }[] }>(
       admin,
@@ -291,7 +296,8 @@ test.describe("The shop's back office (API)", () => {
     });
     const restocked = await graphql<{ restockProduct: { stock: number } }>(
       admin,
-      'mutation { restockProduct(id: "sku-034", stock: 3) { stock } }',
+      "mutation($id: ID!) { restockProduct(id: $id, stock: 3) { stock } }",
+      { id: product.id },
     );
     expect(restocked.data!.restockProduct.stock).toBe(3);
 

@@ -477,8 +477,9 @@ CREATE TABLE bank_shop_products (
   stock integer NOT NULL,
   status text NOT NULL,
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  owner_run_key text,
   CONSTRAINT bank_shop_products_pkey PRIMARY KEY (id),
-  CONSTRAINT bank_shop_products_id_check CHECK ((id ~ '^sku-[0-9]{3}$'::text)),
+  CONSTRAINT bank_shop_products_id_check CHECK ((((owner_run_key IS NULL) AND (id ~ '^sku-[0-9]{3}$'::text)) OR ((owner_run_key IS NOT NULL) AND (id ~ '^test-[a-z0-9]{12}$'::text)))),
   CONSTRAINT bank_shop_products_list_price_cents_check CHECK ((list_price_cents > 0)),
   CONSTRAINT bank_shop_products_status_check CHECK ((status = ANY (ARRAY['Available'::text, 'Backordered'::text]))),
   CONSTRAINT bank_shop_products_stock_check CHECK ((stock >= 0))

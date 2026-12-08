@@ -286,6 +286,40 @@ export async function setStock(
   };
 }
 
+// A product of the test's own, made through the test hook
+// POST /api/bank/test/products, so no two tests (and no two copies or runs
+// of one test) ever buy, restock or refund the same thing: the iron rule. It
+// is never in the catalogue lists; its page is /app/products/<id>. The
+// shop's own 48 (sku-001 to sku-048) are read-only for tests. Defaults: 10 in
+// stock, $123.45, Available.
+export async function ownProduct(
+  request: APIRequestContext,
+  options: {
+    stock?: number;
+    listPriceCents?: number;
+    status?: "Available" | "Backordered";
+    category?: string;
+    name?: string;
+  } = {},
+) {
+  const response = await request.post("/api/bank/test/products", {
+    data: { runKey: uniqueRunKey("product"), ...options },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  const { product } = (await response.json()) as {
+    product: {
+      id: string;
+      name: string;
+      category: string;
+      listPriceCents: number;
+      stock: number;
+      status: string;
+    };
+  };
+  fact("own product", `${product.id}, ${product.stock} in stock`);
+  return product;
+}
+
 // A product's list price and stock, read from the bank's shop API.
 export async function shopProduct(
   request: APIRequestContext,

@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 291,
-    "specFiles": 144,
-    "e2eTests": 778,
+    "flows": 297,
+    "specFiles": 147,
+    "e2eTests": 786,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15
@@ -66,7 +66,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 778,
+      "testCount": 786,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -112,7 +112,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 261,
+      "testCount": 264,
       "maxShards": 4,
       "needsApp": true,
       "tags": [
@@ -300,7 +300,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 90,
+      "testCount": 95,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -818,6 +818,26 @@
       ]
     },
     {
+      "id": "spec-app-api-bank-test-products",
+      "kind": "spec",
+      "name": "app:api-bank-test-products",
+      "description": "3 checks in tests/e2e/app/api-bank-test-products.spec.ts; seconds",
+      "summary": "The test hook behind the iron rule, \"no two tests share data\" (md/plans/no-shared-data-plan.md, Part 1): POST /api/bank/test/products makes a product of a test's own (bank/index.js, bank/shop.js),…",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/api-bank-test-products.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/app/api-bank-test-products.spec.ts",
+      "testCount": 3,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
       "id": "spec-app-api-bank-trading",
       "kind": "spec",
       "name": "app:api-bank-trading",
@@ -1302,7 +1322,7 @@
       "kind": "spec",
       "name": "app:react-account",
       "description": "2 checks in tests/e2e/app/react-account.spec.ts; seconds",
-      "summary": "",
+      "summary": "A run key of the test's own, so no two tests (or copies of one) share one.",
       "area": "app",
       "runner": "playwright",
       "specs": [
@@ -2258,7 +2278,7 @@
       "kind": "spec",
       "name": "app:react-orders",
       "description": "3 checks in tests/e2e/app/react-orders.spec.ts; seconds",
-      "summary": "",
+      "summary": "A run key of the test's own, so no two tests (or copies of one) share one.",
       "area": "app",
       "runner": "playwright",
       "specs": [
@@ -2438,7 +2458,7 @@
       "kind": "spec",
       "name": "app:react-users",
       "description": "4 checks in tests/e2e/app/react-users.spec.ts; under a minute",
-      "summary": "",
+      "summary": "A run key of the test's own, so no two tests (or copies of one) share one.",
       "area": "app",
       "runner": "playwright",
       "specs": [
@@ -2794,6 +2814,26 @@
       ]
     },
     {
+      "id": "spec-infra-no-shared-data",
+      "kind": "spec",
+      "name": "infra:no-shared-data",
+      "description": "2 checks in tests/e2e/infra/no-shared-data.spec.ts; seconds",
+      "summary": "The guard on the iron rule, \"no two tests share data, whatever their type\" (the user's, 2026-12-07; md/plans/no-shared-data-plan.md, Part 4).",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/no-shared-data.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/infra/no-shared-data.spec.ts",
+      "testCount": 2,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
       "id": "spec-infra-python-suite",
       "kind": "spec",
       "name": "infra:python-suite",
@@ -2854,6 +2894,26 @@
       ]
     },
     {
+      "id": "spec-infra-runner-start-code",
+      "kind": "spec",
+      "name": "infra:runner-start-code",
+      "description": "2 checks in tests/e2e/infra/runner-start-code.spec.ts; seconds",
+      "summary": "The guard on the runner's start code (2026-12-08) and on the room left in the Remote Test Runner's form.",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/runner-start-code.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/infra/runner-start-code.spec.ts",
+      "testCount": 2,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
       "id": "spec-infra-runner-suites",
       "kind": "spec",
       "name": "infra:runner-suites",
@@ -2877,7 +2937,7 @@
       "id": "spec-infra-ui-only-specs",
       "kind": "spec",
       "name": "infra:ui-only-specs",
-      "description": "2 checks in tests/e2e/infra/ui-only-specs.spec.ts; seconds",
+      "description": "3 checks in tests/e2e/infra/ui-only-specs.spec.ts; seconds",
       "summary": "The guard on the UI-only specs (md/plans/ui-only-tests-plan.md, Part A7).",
       "area": "infra",
       "runner": "playwright",
@@ -2886,7 +2946,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/ui-only-specs.spec.ts",
-      "testCount": 2,
+      "testCount": 3,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -2998,7 +3058,7 @@
       "kind": "spec",
       "name": "scenarios:auth-session",
       "description": "4 checks in tests/e2e/scenarios/auth-session.spec.ts; under a minute",
-      "summary": "",
+      "summary": "A run key of the test's own, so no two tests (or copies of one) share one.",
       "area": "scenarios",
       "runner": "playwright",
       "specs": [
@@ -3808,6 +3868,26 @@
       "grep": "The gear shop \\(API\\)",
       "path": "tests/e2e/app/api-bank-shop.spec.ts",
       "testCount": 14,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
+      "id": "suite-app-api-bank-test-products-a-product-of-a-test-s-own-test-hook",
+      "kind": "suite",
+      "name": "app:api-bank-test-products > product-s",
+      "description": "3 checks in \"A product of a test's own (test hook)\"; seconds",
+      "title": "A product of a test's own (test hook)",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/api-bank-test-products.spec.ts"
+      ],
+      "grep": "A product of a test's own \\(test hook\\)",
+      "path": "tests/e2e/app/api-bank-test-products.spec.ts",
+      "testCount": 3,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -5691,6 +5771,26 @@
       ]
     },
     {
+      "id": "suite-infra-no-shared-data-the-iron-rule-no-two-tests-share-data",
+      "kind": "suite",
+      "name": "infra:no-shared-data > iron-rule",
+      "description": "2 checks in \"The iron rule: no two tests share data\"; seconds",
+      "title": "The iron rule: no two tests share data",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/no-shared-data.spec.ts"
+      ],
+      "grep": "The iron rule: no two tests share data",
+      "path": "tests/e2e/infra/no-shared-data.spec.ts",
+      "testCount": 2,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
       "id": "suite-infra-python-suite-the-python-suite-guard",
       "kind": "suite",
       "name": "infra:python-suite > guard",
@@ -5751,6 +5851,26 @@
       ]
     },
     {
+      "id": "suite-infra-runner-start-code-the-runner-s-start-code",
+      "kind": "suite",
+      "name": "infra:runner-start-code > s",
+      "description": "2 checks in \"The runner's start code\"; seconds",
+      "title": "The runner's start code",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/runner-start-code.spec.ts"
+      ],
+      "grep": "The runner's start code",
+      "path": "tests/e2e/infra/runner-start-code.spec.ts",
+      "testCount": 2,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
       "id": "suite-infra-runner-suites-test-runner-suites-guard",
       "kind": "suite",
       "name": "infra:runner-suites > test-guard",
@@ -5774,7 +5894,7 @@
       "id": "suite-infra-ui-only-specs-the-ui-only-specs-guard",
       "kind": "suite",
       "name": "infra:ui-only-specs > guard",
-      "description": "2 checks in \"The UI-only specs guard\"; seconds",
+      "description": "3 checks in \"The UI-only specs guard\"; seconds",
       "title": "The UI-only specs guard",
       "area": "infra",
       "runner": "playwright",
@@ -5783,7 +5903,7 @@
       ],
       "grep": "The UI-only specs guard",
       "path": "tests/e2e/infra/ui-only-specs.spec.ts",
-      "testCount": 2,
+      "testCount": 3,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

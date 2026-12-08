@@ -32,6 +32,14 @@ The two top-level files `tests/e2e/auth.setup.ts` (Admin storageState mint) and 
 - Each important page should have a page profile under `framework/agents/recovery/pageProfiles/`.
 - Dedicated stale-locator scenarios may still use raw broken selectors on purpose.
 
+## Iron Rule: No Shared Data (2026-12-08)
+
+- No two tests share data, whatever their type (Playwright UI/API/GraphQL, UI-only, Python, k6, bug hunt, visual), and neither do two copies or two runs of one test.
+- Each test makes what it changes: its own customer (`uniqueEmail` / `signUpCustomer`), its own shop product (`ownProduct` from `framework/helpers/bank.ts`, the `ownProduct` fixture in `framework/fixtures/resultBlock.ts` for UI-only specs, `own_product` in Python, `ownProducts()` in k6), its own run key (`uniqueRunKey`, never a fixed string or `test.info().testId`).
+- Seeded data is read-only: the shop's 48 products (`sku-001`…`sku-048`) and the demo people may be read, never changed.
+- The products come from the test hook `POST /api/bank/test/products` (off when `NODE_ENV=production`); they never show in the catalogue lists.
+- Guarded by `tests/e2e/infra/no-shared-data.spec.ts`, which reads every test file of every kind.
+
 ## Load-Bearing Render Contracts (do not break with CSS/markup changes)
 
 These are asserted by tests; visual changes must preserve them (see [[Tasks/010 CSS Polish]] and `docs/css-polish-plan.md`):
@@ -186,7 +194,7 @@ When a new UI-heavy page is added, extend the fixture model instead of scatterin
 - Scenario artifacts are written to `.artifacts/scenarios/<scenario>/`
 - Test run output is written to `.artifacts/test-results`
 - HTML reports are written to `.artifacts/playwright-report`
-- The current full suite count is `779` tests across the `setup`, `authenticated`, and `default` projects (777 passed / 2 skipped); the skips are the live OpenAI smoke (unless `RUN_LIVE_OPENAI_AGENT_TEST=true` and `OPENAI_API_KEY` are set) and the `test.fixme()` stale-CTA healer demo in `tests/e2e/generated/`
+- The current full suite count is `787` tests across the `setup`, `authenticated`, and `default` projects (785 passed / 2 skipped); the skips are the live OpenAI smoke (unless `RUN_LIVE_OPENAI_AGENT_TEST=true` and `OPENAI_API_KEY` are set) and the `test.fixme()` stale-CTA healer demo in `tests/e2e/generated/`
 - Auth storageState is written to `.artifacts/auth/admin.json` by the `setup` project
 
 ## Exact Commands
@@ -197,7 +205,7 @@ When a new UI-heavy page is added, extend the fixture model instead of scatterin
 npm.cmd run test:e2e
 ```
 
-Use this for full regression. Success looks like 777 deterministic tests passing with 2 skipped by default (the live OpenAI smoke and the `tests/e2e/generated/` stale-CTA healer demo), and the HTML report under `.artifacts/playwright-report/`.
+Use this for full regression. Success looks like 785 deterministic tests passing with 2 skipped by default (the live OpenAI smoke and the `tests/e2e/generated/` stale-CTA healer demo), and the HTML report under `.artifacts/playwright-report/`.
 
 ### Run the category suites
 

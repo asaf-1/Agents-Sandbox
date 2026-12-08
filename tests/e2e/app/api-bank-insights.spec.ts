@@ -15,6 +15,7 @@ import {
   addFunds,
   addPayee,
   buy,
+  ownProduct,
   moneyAccounts,
   refundOrder,
   sendMoney,
@@ -157,8 +158,11 @@ test.describe("Insights through the bank (GET /api/bank/insights)", () => {
 
       const { kept, refunded } =
         await test.step("two shop orders, the second refunded by an Admin", async () => {
-          const kept = (await buy(api, "sku-028")).order;
-          const refunded = (await buy(api, "sku-029")).order;
+          // Two products of the test's own, so no other test moves them.
+          const keptProduct = await ownProduct(api);
+          const refundedProduct = await ownProduct(api);
+          const kept = (await buy(api, keptProduct.id)).order;
+          const refunded = (await buy(api, refundedProduct.id)).order;
           await signIn(admin, DEMO.admin);
           const answer = await refundOrder(admin, refunded.id);
           await expectStatus(answer, 200, "the Admin refunds the second order");

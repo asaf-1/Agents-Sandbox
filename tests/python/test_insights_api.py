@@ -32,10 +32,6 @@ from steps import step
 DEMO_ADMIN = "alex@sandboxbank.test"
 DEMO_PASSWORD = "demo1234"
 
-# Two products a new bank has in stock (bank/shop.js, starterCatalogue).
-KEPT_PRODUCT = "sku-028"
-REFUNDED_PRODUCT = "sku-029"
-
 # The history kinds behind each spending type, and the kinds that are money
 # in. Written out here again, not imported from services/insights, so the test
 # checks the service instead of repeating it.
@@ -119,6 +115,7 @@ def added_up(rows: list, month: str) -> dict:
 # Insights counts the same history the customer can read, by the page's rules.
 def test_every_insights_figure_equals_this_months_history_added_up_by_hand(
     new_client: Callable[[], BankClient],
+    own_product: Callable[..., dict],
 ):
     expected(
         "a bill, a transfer to someone else, a move to own Savings, a deposit, two shop orders with one "
@@ -141,8 +138,9 @@ def test_every_insights_figure_equals_this_months_history_added_up_by_hand(
         me.deposit(checking["id"], deposit)
 
     with step("two shop orders from Checking, the second refunded by the Admin"):
-        kept = buy(me, checking["id"], KEPT_PRODUCT)
-        refunded = buy(me, checking["id"], REFUNDED_PRODUCT)
+        # Two products of the test's own, so no other test moves them.
+        kept = buy(me, checking["id"], own_product()["id"])
+        refunded = buy(me, checking["id"], own_product()["id"])
         admin.refund_order(refunded["id"])
 
     with step("add up both accounts' history for this month"):

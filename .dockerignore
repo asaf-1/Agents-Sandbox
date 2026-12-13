@@ -33,6 +33,11 @@ obsidian-vault
 terraform
 terraform-github
 
+# The phone app (mobile/): its own packages (about 1 GB), the generated
+# Android project and the built APK. No image runs it, and a change to it
+# would otherwise give the bank's image a new ID and a rollout for nothing.
+mobile
+
 # The services the bank calls, each built into an image of its own from its
 # own folder (services/insights/Dockerfile). The bank never runs their code, and
 # a change to one would otherwise give the bank's image a new ID and a rollout

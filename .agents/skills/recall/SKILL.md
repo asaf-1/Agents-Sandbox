@@ -24,7 +24,9 @@ update" means only the infra scope and the tools this repo uses: the repo's
 pins (`npm run infra:report`) and the PC's work tools, each by its own winget
 id (`winget list --id <id> --exact`): `Hashicorp.Terraform`, `Kubernetes.kind`,
 `GrafanaLabs.k6`, `Python.Python.3.12`, `GitHub.cli`, `Git.Git`,
-`OpenJS.NodeJS.LTS`, `Derailed.k9s`. Never a bare `winget upgrade` or `winget list` (they print
+`OpenJS.NodeJS.LTS`, `Derailed.k9s`, `Microsoft.OpenJDK.17`,
+`Google.AndroidStudio` (the last two for the phone app, since 2026-12-13).
+Never a bare `winget upgrade` or `winget list` (they print
 every program on the PC), and never games, launchers, other apps, Windows,
 .NET runtimes, drivers or WSL. The user set this on 2026-11-19, after a bare
 `winget upgrade` showed him 49 programs, games included.

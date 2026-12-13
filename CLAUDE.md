@@ -51,7 +51,8 @@ check only the infra scope and the tools this repo uses:
 - the PC's work tools, each by its own winget id
   (`winget list --id <id> --exact`): `Hashicorp.Terraform`, `Kubernetes.kind`,
   `GrafanaLabs.k6`, `Python.Python.3.12`, `GitHub.cli`, `Git.Git`,
-  `OpenJS.NodeJS.LTS`, `Derailed.k9s`.
+  `OpenJS.NodeJS.LTS`, `Derailed.k9s`, and since 2026-12-13 for the phone app
+  `Microsoft.OpenJDK.17` and `Google.AndroidStudio`.
 
 Never run a bare `winget upgrade` or `winget list`; they print every program on
 the PC. Never check, list or mention games, launchers, other apps, Windows,
@@ -71,6 +72,7 @@ Prioritize review of:
 - `services/insights/` and `bank/insights.js` (since 2026-12-07): the Insights microservice and the bank's call to it. Flag: an npm package, or a `require` of anything but `node:` modules and its own files; a default host other than 127.0.0.1; the secret read from anywhere but `INSIGHTS_SECRET`, logged, or compared other than in constant time; the bank's 2-second limit removed, or its ready check made to depend on the service; the service arming a planted fault by itself, or taking a fault name not in its `FAULTS`. Guarded by `tests/e2e/infra/insights-service.spec.ts`.
 - The test-product hook (since 2026-12-08): `POST /api/bank/test/products` in `bank/index.js` makes a product of one test's own (`shop.createTestProduct`, migration `018_test_products.sql`, `owner_run_key`), behind the iron rule below. Flag: the hook answering when `NODE_ENV=production` (Render sets it, so visitors can't fill Neon); a test product shown in a catalogue list (REST, GraphQL `shopProducts`, classic `/api/products` must stay the shop's own 48); the id check in 018 loosened; the `ownProduct` fixture in `framework/fixtures/resultBlock.ts` making any call but that one (UI-only specs may use it; `ui-only-specs.spec.ts` checks it). Guarded by `tests/e2e/app/api-bank-test-products.spec.ts` and `tests/e2e/infra/no-shared-data.spec.ts`.
 - The runner's start code (since 2026-12-08): every start sends `start_code`, `remote-test-runner.yml`'s `run-name` writes it as `<flow> · #<code> · requested by <name>`, and `matchDispatchedRun` in `test-runner/src/github.js` takes only the run with that code (before, 13 starts at once by one person got 12 copies of one run). Flag: the code dropped from any of the four places (the workflow's `workflow_dispatch` or `workflow_call` inputs, `run-name`, the runner, the stub), a match that falls back to another start's coded run, and `remote-test-runner.yml` over 20 `workflow_dispatch` inputs (GitHub allows 25 since 2025-12-04). Guarded by `tests/e2e/infra/runner-start-code.spec.ts` and `tests/runner/runner-start-codes.spec.ts`.
+- The phone app (since 2026-12-13): `mobile/` is Sandbox Bank as an Android app (Expo, React Native) with its own `package.json`; `tests/mobile/`, `framework/mobile/` and `scripts/mobile/test.js` are its Appium tests (WebdriverIO), run on the PC with `npm run test:mobile`. Flag: an app package added to the root `package.json` (the root `npm ci`, the gate and the images stay free of them); anything mobile on the PR gate or the post-merge runs beyond a few quick file-reading guards (his word: "nothing heavy"); a test aimed at Render or Neon; an address in the app other than `http://127.0.0.1:4173` (each run's own bank arrives through `adb reverse`); a `testID` that differs from the website's `data-testid` for the same thing; a sleep or fixed wait (the iron rule against flaky tests, 2026-12-13); `mobile` leaving `.dockerignore`; `mobile/android/`, `mobile/.appium/`, an APK or `mobile/UNINSTALL.md` committed.
 - `framework/`: orchestration, recovery, diagnosis, reporting, LLM, and Obsidian agents.
 - `tests/e2e/`: deterministic Playwright behavior, selector stability, isolation, and retry/flake risk.
 - `.github/workflows/`: least-privilege permissions, safe secret usage, artifact retention, and reliable job ordering.
@@ -85,6 +87,7 @@ Prioritize review of:
 - Include the affected file and line whenever possible.
 - Avoid broad refactor requests unless they remove a specific risk.
 - **Iron rule (the user's, 2026-12-07): no two tests share data, whatever their type, and neither do two copies of one test** (`--repeat-each`, retries, shards). Flag: a test that changes a seeded row (a starter product `sku-0xx`, a demo person); a run key written as a fixed string or taken from `test.info().testId`; a number asserted that another test can change. Each test makes what it changes.
+- **Iron rule (the user's, 2026-12-13): nothing that can flake a test.** Flag any new sleep or fixed wait (`waitForTimeout`, a `setTimeout` used to wait, `Start-Sleep`, `time.sleep`), any `networkidle`, and any `force: true` click, in tests, helpers, framework or scripts; ask for a wait on the real thing (a visible element, a response, a ready answer, a process event).
 - Do not request changes to the intentional RBAC over-permission demo defect unless the user explicitly changes that scope.
 - Do not propose exposing secrets to pull requests from forks.
 - Do not suggest giving AI write access to push commits during the first rollout.

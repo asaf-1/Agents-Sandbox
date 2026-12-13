@@ -1,0 +1,5 @@
+{
+  "//": "The phone tests' helpers' TypeScript settings, here so the editor finds them for these files (the root tsconfig.json leaves this folder out). Everything is in mobile/tsconfig.e2e.json.",
+  "extends": "../../mobile/tsconfig.e2e.json",
+  "include": ["./**/*.ts"]
+}

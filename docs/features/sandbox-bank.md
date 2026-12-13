@@ -19,6 +19,8 @@ flowchart LR
 
 Every table it keeps, drawn from the migrations: **[docs/database.md](../database.md)**.
 
+The same bank as an Android app, with its Appium tests: **[the phone app](mobile-app.md)**.
+
 - **Real accounts.** Sign up, log in, edit your profile, and pick a currency and
   number format in settings. The Devices page lists every browser signed in to
   your account, with an End button per device and "log out everywhere else".

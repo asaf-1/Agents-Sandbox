@@ -3,6 +3,8 @@
 import { expect, type APIRequestContext } from "@playwright/test";
 // Adds a line to the running test's [RESULT] block.
 import { fact } from "../fixtures/resultBlock";
+// The test password, a unique email and a unique run key, used below.
+import { PASSWORD, uniqueEmail, uniqueRunKey } from "./testData";
 
 // Shared helpers for the Sandbox Bank specs. Every test that changes data
 // signs up its own customer with a unique email, so tests never share state
@@ -16,20 +18,13 @@ export const DEMO = {
   admin: "alex@sandboxbank.test",
   locked: "lee@sandboxbank.test",
 };
-// The demo password, and the one every new test customer gets.
+// The demo password.
 export const DEMO_PASSWORD = "demo1234";
-export const PASSWORD = "practice123";
 
-// Counts the emails made by this worker, so two in the same millisecond differ.
-let counter = 0;
-
-// A new email nobody has used: the prefix, the time, the worker's process id,
-// the counter and a random tail.
-export function uniqueEmail(prefix: string): string {
-  counter += 1;
-  const random = Math.random().toString(36).slice(2, 8);
-  return `${prefix}-${Date.now()}-${process.pid}-${counter}-${random}@example.test`;
-}
+// The password every new test customer gets, a unique email and a unique run
+// key live in testData.ts (no Playwright there, so the phone tests share
+// them), and are re-exported here so every import of bank.ts stays the same.
+export { PASSWORD, uniqueEmail, uniqueRunKey } from "./testData";
 
 // Signs up a fresh customer. Called with page.request, the page's browser is
 // signed in as that customer too (they share cookies).
@@ -155,11 +150,6 @@ export function sendMoney(
     data,
     headers: options.key ? { "Idempotency-Key": options.key } : {},
   });
-}
-
-// A unique runKey for arming planted bugs in one test only.
-export function uniqueRunKey(prefix: string): string {
-  return `${prefix}-${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 // --- Bill pay and loans (phase 2b-2) ------------------------------------------

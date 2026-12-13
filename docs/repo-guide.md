@@ -32,6 +32,7 @@ Pipeline: `senior leader → pod plan → planner/generator or diagnostician →
 - The bank's API under `/api/bank` with its own health checks (`/api/bank/health/live` and `/ready`), plus the back office's routes for orders loading (stable, slow, flaky), products, users with RBAC-gated changes (Delete is Admin-only), the back-office sign-in (`/api/login`, `/api/logout`, `/api/session`), and a per-runKey drift flag store (`/api/test/flags`), and a test-only `POST /api/bank/test/products` that makes a product of one test's own (off on the live site, where `NODE_ENV=production`)
 - A Playwright suite of `791` tests (789 run + 2 opt-in skips), 40 of them UI-only (`@ui-only`: everything through the page, never the API), covering sanity, functional positive/negative, non-functional quality, API contracts, OpenAPI schema contracts, self-healing, diagnosis, orchestration, policy/planning, QA/staging repair flows, authentication/session and RBAC scenarios, the React `/app` surface and its injected defects, OpenAI narrative-enrichment fallback paths, and a real-agent proof with an opt-in live OpenAI smoke — plus `18` Vitest component/unit tests (Testing Library + MSW), k6 load tests in six stages (`tests/k6/`), and a Python suite of `15` tests (pytest and Playwright for Python, `tests/python/`, its API tests through the bank's own Python SDK in `framework/python/bank_sdk/`; see `docs/features/ui-only-and-python-tests.md`)
 - The Insights service (`services/insights/`): the bank's first microservice, a Node program with no packages that works out a customer's spending statistics for `/app/insights`. The bank calls it with a shared secret and waits 2 seconds at most (`bank/insights.js`); it runs beside the bank on the PC (`npm run dev:all`), in Docker (profile `services`), in the kind cluster (`k8s/25-`, `35-`, `45-insights-*.yaml`) and on Render (`agents-sandbox-insights`); see `docs/features/insights.md`
+- The phone app (`mobile/`, since 2026-12-13): Sandbox Bank as an Android app, built with React Native and Expo, with its own `package.json` so the root install, the gate and the images never carry it. Five tabs hold 29 of the website's 43 pages (`mobile/src/webPages.ts` lists them all); its Appium tests (WebdriverIO, UiAutomator2) live in `tests/mobile/` with their helpers in `framework/mobile/`, and run on the PC on an Android emulator with `npm run test:mobile`, each run on a bank of its own; see `docs/features/mobile-app.md`
 - Agent modules under `framework/agents/` grouped by `recovery/`, `diagnosis/`, `validation/`, `repair/`, `reporting/`, `llm/`, and `obsidian/`, with explicit scenario artifact output under `.artifacts/scenarios/`, patch-plan output under `.artifacts/patches/`, and local bug-report evidence under `.artifacts/bug-reports/`
 - Page-level self-healing through shared page objects, page profiles, page contracts, and fixture-backed UI actions under `framework/pom/`, `framework/agents/recovery/pageProfiles/`, `framework/agents/validation/contracts.ts`, and `framework/fixtures/baseTest.ts`
 - Multi-agent orchestration layer under `framework/orchestrator/` (`IncidentRouter`, `AgentRegistry`, `PolicyEngine`, `ExecutionPlanner`) with a local `framework/memory/IncidentMemoryStore`
@@ -61,6 +62,7 @@ The AI agents' demos and the sanity, functional, non-functional and contract tes
 - **API contract:** OpenAPI 3.1 (`bank/openapi.json`) served at `/api/openapi.json`, with Swagger UI at `/api/docs` (`swagger-ui-dist`).
 - **E2E tests:** Playwright 1.65 (Chromium); `@axe-core/playwright` (accessibility); `ajv` + `ajv-formats` (OpenAPI schema contract validation).
 - **Component/unit tests:** Vitest 4 + Testing Library (React) + jsdom; MSW 2 (network mocking).
+- **Phone app (`mobile/`):** Expo SDK 58, React Native 0.88, React Navigation 7; tested with Appium 4 (UiAutomator2 driver), WebdriverIO 10 and Mocha, on an Android emulator (Android Studio, Java 17).
 - **Formatting:** Prettier 3.
 - **CI/runtime:** GitHub Actions (PR validation, AI review gate, post-merge canary, main + daily regression, GHCR runner publish); Node 26 hosts, PR validation included; Docker runner image `Dockerfile.e2e` (Playwright 1.65.2) for containerized regression.
 
@@ -124,6 +126,7 @@ Grouped by what you are trying to do. Every one of these is a script in
 | `npm run test:ui-only` | The 40 UI-only tests (`@ui-only`); `test:ui-only:headed` shows Chrome, one test at a time                                                                                    |
 | `npm run py:setup`     | Makes `.venv/` and installs the Python suite's pinned packages (exact versions and hashes)                                                                                   |
 | `npm run test:py`      | The Python suite (pytest and Playwright for Python) on its own fresh bank; `test:py:headed` shows Chrome                                                                     |
+| `npm run test:mobile`  | The phone app's Appium tests on an Android emulator (builds the app when it changed, starts the emulator when none runs); `test:mobile:headed` shows the emulator's window   |
 | `npm run test:sanity`  | Fastest confidence check, one spec                                                                                                                                           |
 | `npm run test:canary`  | The bank canary, run after a merge                                                                                                                                           |
 | `npm run k6:baseline`  | A k6 load test on a fresh bank on this PC (also `load`, `stress`, `spike`, `soak`, `breakpoint`; the test runner runs them on GitHub too; see `docs/features/load-tests.md`) |
@@ -257,6 +260,7 @@ Note the argument is the flow **id** (`group-sanity`), not the display name
 - `tests/e2e/contracts/`
 - `tests/e2e/scenarios/`
 - `tests/e2e/generated/` (official-agent output; run with `npm run test:generated`)
+- `tests/mobile/` (the phone app's Appium tests, WebdriverIO; not Playwright, so `npm test` never loads them; run with `npm run test:mobile`)
 
 ## Obsidian Vault
 
@@ -325,6 +329,8 @@ npm run obsidian:closeout -- --title <title> --summary <summary>
 
 - `server.js`: route mapping, the back office's API, and the test hooks
 - `services/insights/`: the Insights service (`server.js`, `insights.js`, its own `Dockerfile`); `bank/insights.js` is the bank's side of it, `scripts/dev-all.js` starts both on the PC, and `scripts/k8s-deploy.js` builds and deploys both images to the kind cluster
+- `mobile/`: the phone app (`App.tsx` and its tabs, `src/screens/`, `src/api.ts` and the other API files, `src/webPages.ts`); `framework/mobile/` holds its WebdriverIO settings (`wdio.conf.ts`), the run's own bank, the result block and the screen objects; `scripts/mobile/test.js` builds the app, starts the emulator and runs the tests
+- `framework/helpers/testData.ts`: `PASSWORD`, `uniqueEmail` and `uniqueRunKey`, shared by the Playwright and the phone tests (`framework/helpers/bank.ts` passes them on)
 - `framework/python/bank_sdk/`: the bank's Python SDK (`BankClient`, `BankApiError`), used by `tests/python/test_insights_api.py`
 - `web/src/pages/`: the bank's pages (Orders, Users, ProductDetail and Account carry the AI agents' demo surfaces)
 - `framework/agents/`: deterministic recovery, diagnosis, validation, repair, local bug reporting, real LLM self-healing, and Obsidian memory agents grouped by responsibility

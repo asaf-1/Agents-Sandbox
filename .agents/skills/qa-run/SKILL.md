@@ -16,6 +16,10 @@ Map the argument to the correct test path:
 - "scenarios" or "scenario" or "agentic" → tests/e2e/scenarios/
 - "non-functional" or "nonfunctional" or "perf" → tests/e2e/non-functional/
 - "all" or no argument → run all tests
+- "mobile" or "phone" or "appium" → not Playwright: `npm run test:mobile`
+  (the Android app on an emulator, with Appium and WebdriverIO; it starts its
+  own bank, so step 1 is not needed). Needs Android Studio and Java 17 on the
+  PC. Expect `1 passed`.
 
 Steps:
 

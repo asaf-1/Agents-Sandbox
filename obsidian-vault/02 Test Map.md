@@ -19,6 +19,8 @@
 - `tests/e2e/app/`
   - the React `/app` surface: shell/routing, Orders/Users/Products/Account flows, axe accessibility, and OpenAPI schema contract tests (ajv); each defect spec arms one flag per `runKey` (see `docs/react-surface-defects.md`)
 
+The phone app's tests live in `tests/mobile/` (since 2026-12-13): Appium with WebdriverIO and Mocha, not Playwright, so `npm test` never loads them. Their helpers and screen objects are in `framework/mobile/`; they run on an Android emulator on the PC with `npm run test:mobile` (1 test so far, `sign-in.spec.ts`), each run on a bank of its own, and never on the PR gate.
+
 Component/unit tests for the React surface live under `web/src/**/*.test.tsx` (Vitest + Testing Library + MSW); run with `npm run test:unit`. Opt-in visual snapshots live in `tests/visual/` (`npm run test:visual`, separate config, excluded from the gated suite).
 
 New specs should go into the category that matches their main purpose. Do not recreate flat top-level spec files or placeholder folders.
@@ -57,6 +59,7 @@ These are asserted by tests; visual changes must preserve them (see [[Tasks/010 
 - Sanity smoke: `npm run test:sanity`
 - Bank canary (both canaries run it after a merge): `npm run test:canary`
 - Load tests (k6, never a deployed site): `npm run k6:baseline`, `k6:load`, `k6:stress`, `k6:spike`, `k6:soak`, `k6:breakpoint` (`tests/k6/`, run by `scripts/k6/run.js`); on GitHub only from the test runner's Performance (k6) suites, by hand
+- Phone app (Appium, an Android emulator, this PC only): `npm run test:mobile`, or `npm run test:mobile:headed` to watch the emulator
 - Functional positive: `npm run test:functional:positive`
 - Functional negative: `npm run test:functional:negative`
 - Non-functional quality: `npm run test:nonfunctional`

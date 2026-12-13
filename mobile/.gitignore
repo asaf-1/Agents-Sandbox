@@ -1,0 +1,53 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+
+# Appium's Android driver, installed here by scripts/mobile/test.js
+# (APPIUM_HOME), not in the user's own folder.
+/.appium/
+
+# The built app, and the note of what it was built from.
+*.apk
+/.build-hash
+
+# Private to this PC: how to take the Android tools off again. Not needed on
+# GitHub (Asaf, 2026-12-13: md files stay gitignored unless GitHub needs them).
+/UNINSTALL.md

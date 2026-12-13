@@ -1,0 +1,359 @@
+#!/usr/bin/env node
+
+// Strict mode for the whole file.
+"use strict";
+
+// Runs the phone tests (md/plans/mobile-app-plan.md, Part 1):
+//
+//   npm run test:mobile          the emulator runs with no window
+//   npm run test:mobile:headed   the emulator's window is shown
+//
+// 1. Finds the Android tools and Java (Part 0 put them on this PC).
+// 2. Installs the app's packages in mobile/ when they are missing.
+// 3. Installs Appium's Android driver into mobile/.appium/ when missing.
+// 4. Builds the app (the APK) when its files changed since the last build.
+// 5. Starts the emulator when none is running, and waits until it has booted.
+// 6. Runs WebdriverIO (framework/mobile/wdio.conf.ts): the run's own bank,
+//    adb reverse, Appium, the tests and their [RESULT] blocks.
+// 7. Stops what it started: the emulator (only if it started it) and adb's
+//    helper. Gradle runs with no daemon, so nothing of it stays behind.
+//
+// It prints how long each part took. This run's logs go to .artifacts/mobile/.
+
+// Files, paths, hashing and child processes.
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const { spawn, spawnSync } = require("node:child_process");
+
+// The repository, the app's folder, the built app, and this run's logs.
+const ROOT = path.resolve(__dirname, "..", "..");
+const MOBILE = path.join(ROOT, "mobile");
+const ANDROID_DIR = path.join(MOBILE, "android");
+const APK = path.join(
+  ANDROID_DIR,
+  "app",
+  "build",
+  "outputs",
+  "apk",
+  "release",
+  "app-release.apk",
+);
+const OUT = path.join(ROOT, ".artifacts", "mobile");
+
+// What the last build was made from (gitignored), and where Appium keeps its
+// driver: in the project, not the user's own folder.
+const HASH_FILE = path.join(MOBILE, ".build-hash");
+const APPIUM_HOME = path.join(MOBILE, ".appium");
+
+// Appium's Android driver, pinned (7 days old when picked, 2026-12-13).
+const DRIVER = "appium-uiautomator2-driver@10.5.0";
+
+// The emulator phone Android Studio made in Part 0; MOBILE_AVD picks another.
+const AVD = process.env.MOBILE_AVD || "Medium_Phone_API_37.0";
+
+// This PC, and whether to show the emulator's window.
+const isWindows = process.platform === "win32";
+const headed = process.argv.includes("--headed");
+
+// Says what the script is doing, in one line.
+function say(text) {
+  console.log(`[mobile] ${text}`);
+}
+
+// Minutes since a moment, to one decimal.
+function minutesSince(start) {
+  return ((Date.now() - start) / 60_000).toFixed(1);
+}
+
+// The first folder in the list that exists, or "".
+function firstExisting(list) {
+  return list.find((dir) => dir && fs.existsSync(dir)) || "";
+}
+
+// 1. The Android tools: the user's setting, or where Android Studio puts them.
+const SDK = firstExisting([
+  process.env.ANDROID_HOME,
+  process.env.ANDROID_SDK_ROOT,
+  isWindows && process.env.LOCALAPPDATA
+    ? path.join(process.env.LOCALAPPDATA, "Android", "Sdk")
+    : "",
+  path.join(require("node:os").homedir(), "Android", "Sdk"),
+]);
+
+// Java 17: the setting, or Microsoft's build where its installer puts it.
+function findJava() {
+  if (process.env.JAVA_HOME && fs.existsSync(process.env.JAVA_HOME)) {
+    return process.env.JAVA_HOME;
+  }
+  const base = "C:\\Program Files\\Microsoft";
+  if (!isWindows || !fs.existsSync(base)) return "";
+  const jdks = fs
+    .readdirSync(base)
+    .filter((name) => name.startsWith("jdk-17"))
+    .sort();
+  return jdks.length ? path.join(base, jdks[jdks.length - 1]) : "";
+}
+const JAVA = findJava();
+
+// adb and the emulator, from the Android tools.
+const ADB = path.join(SDK, "platform-tools", isWindows ? "adb.exe" : "adb");
+const EMULATOR = path.join(
+  SDK,
+  "emulator",
+  isWindows ? "emulator.exe" : "emulator",
+);
+
+// Every program below runs with the Android tools, Java and Appium's folder.
+const ENV = {
+  ...process.env,
+  ANDROID_HOME: SDK,
+  ANDROID_SDK_ROOT: SDK,
+  JAVA_HOME: JAVA,
+  APPIUM_HOME,
+  PATH: [
+    path.join(SDK, "platform-tools"),
+    path.join(JAVA, "bin"),
+    process.env.PATH,
+  ]
+    .filter(Boolean)
+    .join(path.delimiter),
+};
+
+// Runs a program with its output on the screen and returns its exit code. A
+// Windows .cmd or .bat file is started through cmd.exe, which Node needs.
+function run(command, args, options = {}) {
+  const viaCmd = isWindows && /\.(cmd|bat)$/i.test(command);
+  const result = viaCmd
+    ? spawnSync("cmd.exe", ["/d", "/s", "/c", command, ...args], {
+        stdio: "inherit",
+        shell: false,
+        env: ENV,
+        ...options,
+      })
+    : spawnSync(command, args, {
+        stdio: "inherit",
+        shell: false,
+        env: ENV,
+        ...options,
+      });
+  if (result.error) {
+    console.error(result.error.message);
+    return 1;
+  }
+  return result.status ?? 1;
+}
+
+// Runs adb quietly and returns what it printed.
+function adb(args) {
+  const result = spawnSync(ADB, args, { encoding: "utf8", env: ENV });
+  return (result.stdout || "").trim();
+}
+
+// Stops with a plain reason.
+function fail(text) {
+  console.error(`[mobile] ${text}`);
+  process.exit(1);
+}
+
+// Checks the tools are there before anything starts.
+if (!SDK || !fs.existsSync(ADB) || !fs.existsSync(EMULATOR)) {
+  fail(
+    "The Android tools are missing. Install them first (Part 0 of md/plans/mobile-app-plan.md).",
+  );
+}
+if (!JAVA) fail("Java 17 is missing. Install it first (Part 0 of the plan).");
+
+// 2. The app's packages, in mobile/ only (the root's are never touched).
+if (!fs.existsSync(path.join(MOBILE, "node_modules"))) {
+  say("npm ci in mobile/ (the app's packages, once)");
+  const code = run(isWindows ? "npm.cmd" : "npm", ["ci"], { cwd: MOBILE });
+  if (code !== 0) process.exit(code);
+}
+
+// 3. Appium's Android driver, pinned, in mobile/.appium/.
+const driverDir = path.join(
+  APPIUM_HOME,
+  "node_modules",
+  "appium-uiautomator2-driver",
+);
+if (!fs.existsSync(driverDir)) {
+  say(`installing Appium's Android driver (${DRIVER}) into mobile/.appium/`);
+  const appium = path.join(MOBILE, "node_modules", "appium", "index.js");
+  const code = run(
+    process.execPath,
+    [appium, "driver", "install", "--source=npm", DRIVER],
+    {
+      cwd: MOBILE,
+    },
+  );
+  if (code !== 0) process.exit(code);
+}
+
+// 4. The app: rebuilt only when its files changed since the last build.
+// The files the app is made from. Changes to the native ones (settings,
+// packages, pictures) also regenerate the android/ folder.
+function filesUnder(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? filesUnder(full) : [full];
+  });
+}
+function hashOf(files) {
+  const hash = crypto.createHash("sha256");
+  for (const file of files.sort()) {
+    hash.update(path.relative(MOBILE, file));
+    hash.update(fs.readFileSync(file));
+  }
+  return hash.digest("hex");
+}
+const nativeFiles = ["app.json", "package.json", "package-lock.json"]
+  .map((name) => path.join(MOBILE, name))
+  .concat(filesUnder(path.join(MOBILE, "assets")))
+  .concat(filesUnder(path.join(MOBILE, "plugins")));
+const codeFiles = ["App.tsx", "index.ts"]
+  .map((name) => path.join(MOBILE, name))
+  .concat(filesUnder(path.join(MOBILE, "src")));
+const now = {
+  native: hashOf(nativeFiles),
+  all: hashOf([...nativeFiles, ...codeFiles]),
+};
+const last = fs.existsSync(HASH_FILE)
+  ? JSON.parse(fs.readFileSync(HASH_FILE, "utf8"))
+  : {};
+
+let buildMinutes = "0.0 (no change)";
+if (!fs.existsSync(APK) || last.all !== now.all) {
+  const buildStart = Date.now();
+  // The android/ folder: made fresh when the native files changed.
+  if (!fs.existsSync(ANDROID_DIR) || last.native !== now.native) {
+    say("expo prebuild (the Android project, from app.json)");
+    const expo = path.join(MOBILE, "node_modules", "expo", "bin", "cli");
+    const code = run(
+      process.execPath,
+      [expo, "prebuild", "--platform", "android", "--no-install", "--clean"],
+      { cwd: MOBILE, env: { ...ENV, CI: "1" } },
+    );
+    if (code !== 0) process.exit(code);
+  }
+  // The release APK, with the JavaScript packed inside. No Gradle or Kotlin
+  // daemon, so no helper is left running afterwards. Gradle's full path:
+  // Windows may be set not to run programs from the current folder
+  // (NoDefaultCurrentDirectoryInExePath). Only the emulator's chip type
+  // (x86_64): about four times faster than all four, and the tests never run
+  // on a real phone.
+  say("building the app (gradlew assembleRelease, for the emulator)");
+  const code = run(
+    path.join(ANDROID_DIR, isWindows ? "gradlew.bat" : "gradlew"),
+    [
+      "assembleRelease",
+      "--no-daemon",
+      "-Pkotlin.compiler.execution.strategy=in-process",
+      "-PreactNativeArchitectures=x86_64",
+      "--console=plain",
+    ],
+    { cwd: ANDROID_DIR, env: { ...ENV, NODE_ENV: "production" } },
+  );
+  if (code !== 0) process.exit(code);
+  fs.writeFileSync(HASH_FILE, JSON.stringify(now));
+  buildMinutes = minutesSince(buildStart);
+}
+
+// 5. The emulator: one already running is used and left running; otherwise
+// this script starts one and stops it at the end.
+function runningEmulators() {
+  return adb(["devices"])
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/))
+    .filter(
+      ([serial, state]) => serial.startsWith("emulator-") && state === "device",
+    )
+    .map(([serial]) => serial);
+}
+
+let serial = runningEmulators()[0];
+let emulatorProcess = null;
+let emulatorMinutes = "0.0 (already running)";
+
+// Stops what this script started, once.
+let cleanedUp = false;
+function cleanUp() {
+  if (cleanedUp) return;
+  cleanedUp = true;
+  if (emulatorProcess && serial) {
+    say(`stopping the emulator ${serial}`);
+    adb(["-s", serial, "emu", "kill"]);
+  }
+  // adb leaves a helper running after its first use; stop it.
+  adb(["kill-server"]);
+}
+process.on("SIGINT", () => {
+  cleanUp();
+  process.exit(130);
+});
+
+(async () => {
+  if (!serial) {
+    const emulatorStart = Date.now();
+    say(`starting the emulator ${AVD}${headed ? "" : " (no window)"}`);
+    emulatorProcess = spawn(
+      EMULATOR,
+      [
+        "-avd",
+        AVD,
+        "-no-snapshot-save",
+        "-no-boot-anim",
+        ...(headed ? [] : ["-no-window"]),
+      ],
+      { stdio: "ignore", env: ENV },
+    );
+    // Wait for it to appear, then to finish booting (up to 4 minutes).
+    const deadline = Date.now() + 240_000;
+    while (
+      !serial ||
+      adb(["-s", serial, "shell", "getprop", "sys.boot_completed"]) !== "1"
+    ) {
+      if (Date.now() > deadline) {
+        cleanUp();
+        fail("the emulator did not finish booting in 4 minutes");
+      }
+      if (emulatorProcess.exitCode !== null) {
+        cleanUp();
+        fail(
+          `the emulator stopped while starting (exit ${emulatorProcess.exitCode})`,
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      serial = serial || runningEmulators()[0];
+    }
+    emulatorMinutes = minutesSince(emulatorStart);
+  }
+  say(`emulator ${serial} is ready`);
+
+  // 6. WebdriverIO: a fresh log folder, then the tests.
+  fs.rmSync(OUT, { recursive: true, force: true });
+  fs.mkdirSync(OUT, { recursive: true });
+  const testStart = Date.now();
+  const wdio = path.join(
+    MOBILE,
+    "node_modules",
+    "@wdio",
+    "cli",
+    "bin",
+    "wdio.js",
+  );
+  const status = run(
+    process.execPath,
+    [wdio, "run", path.join(ROOT, "framework", "mobile", "wdio.conf.ts")],
+    { cwd: ROOT, env: { ...ENV, MOBILE_UDID: serial } },
+  );
+  const testMinutes = minutesSince(testStart);
+
+  // 7. Stop what this script started, and say how long each part took.
+  cleanUp();
+  say(
+    `times: build ${buildMinutes} min, emulator ${emulatorMinutes} min, tests ${testMinutes} min`,
+  );
+  process.exit(status);
+})();

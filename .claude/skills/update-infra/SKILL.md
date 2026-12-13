@@ -67,7 +67,7 @@ All paths are relative to the repository root.
      (Asaf, 2026-11-17: "ur scope is this repo only"). WSL is left out too:
      only Docker uses it here, and a new major waits until Docker Desktop
      asks for it. Check what is installed and what winget offers, one id
-     at a time and only the eight ids below: `winget list --id <id> --exact`.
+     at a time and only the ten ids below: `winget list --id <id> --exact`.
      Never a bare `winget upgrade` or `winget list` (2026-11-19: it printed
      49 programs, games included, and Asaf was rightly angry).
    - **I update these** (with his word):
@@ -83,6 +83,15 @@ All paths are relative to the repository root.
      - k9s `Derailed.k9s`: `npm run k8s:k9s` opens it on the local cluster
        (installed 0.51.0 on 2026-12-03). It only views the cluster, so no
        repo pin: it takes its newest release.
+     - Java 17 `Microsoft.OpenJDK.17` and Android Studio
+       `Google.AndroidStudio`, for the phone app only (`npm run test:mobile`
+       builds it with Gradle and runs it on Android Studio's emulator;
+       installed 17.0.21 and 2026.2.3.6 on 2026-12-13). Java takes the newest
+       17 patch, never another major (the app's Gradle build wants 17);
+       Android Studio takes its newest release. The Android SDK parts inside
+       it (platform tools, the emulator, the system image) are updated from
+       Android Studio's own SDK Manager, not winget. Prove it with
+       `npm.cmd run test:mobile` (expect `1 passed`).
    - **He updates these by hand, with VS Code closed:** Git `Git.Git` and
      Node (`OpenJS.NodeJS.LTS`). They can't be replaced while VS Code runs:
      its Git Bash terminals hold Git for Windows (the installer aborts: "The

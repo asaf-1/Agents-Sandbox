@@ -2,7 +2,7 @@
   "name": "agents-playground",
   "version": "1.0.0",
   "private": true,
-  "description": "Agents-Sandbox: a local-first sandbox for AI QA agents (Playwright planner/generator/healer + custom diagnostician/reporter) with E2E coverage.",
+  "description": "Agents-Sandbox: a local-first sandbox for AI QA agents (Playwright planner/generator/healer + custom diagnostician/reporter) with E2E coverage, and its bank as an Android app tested with Appium.",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
@@ -42,6 +42,8 @@
     "py:setup": "node scripts/python/setup.js",
     "test:py": "node scripts/python/test.js",
     "test:py:headed": "node scripts/python/test.js --headed",
+    "test:mobile": "node scripts/mobile/test.js",
+    "test:mobile:headed": "node scripts/mobile/test.js --headed",
     "test:traced": "node scripts/tracing/test-traced.js",
     "bug-hunt": "playwright test -c config/playwright.bughunt.config.ts",
     "bug-hunt:score": "node scripts/bug-hunt/score.js",

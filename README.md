@@ -12,8 +12,9 @@
   <img src="https://img.shields.io/badge/Playwright-1.65-2EAD33?logo=playwright&logoColor=white" alt="Playwright 1.65" />
   <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white" alt="OpenAPI 3.1" />
   <img src="https://img.shields.io/badge/Vitest-4-6E9F18?logo=vitest&logoColor=white" alt="Vitest 4" />
-  <img src="https://img.shields.io/badge/tests-789%20passing-brightgreen" alt="789 tests passing" />
+  <img src="https://img.shields.io/badge/tests-791%20passing-brightgreen" alt="791 tests passing" />
   <img src="https://img.shields.io/badge/Python-pytest%20%2B%20Playwright-3776AB?logo=python&logoColor=white" alt="Python: pytest and Playwright" />
+  <img src="https://img.shields.io/badge/Appium-Android%20app-662D91?logo=appium&logoColor=white" alt="Appium: the Android app" />
   <img src="https://img.shields.io/badge/CI-4x4%20sharded-1f6feb" alt="CI 4x4 sharded" />
 </p>
 
@@ -71,6 +72,7 @@ npm start
 | `npm test`                                                                 | Full Playwright suite — 791 tests                      |
 | `npm run test:ui-only` (or `test:ui-only:headed`)                          | The 40 UI-only tests, hidden or in a visible Chrome    |
 | `npm run py:setup`, then `npm run test:py` (or `test:py:headed`)           | The Python suite: pytest and Playwright for Python     |
+| `npm run test:mobile` (or `test:mobile:headed`)                            | The phone app's Appium tests, on an Android emulator   |
 | `npm run test:unit`                                                        | Vitest + Testing Library + MSW                         |
 | `npm run test:sanity`                                                      | Fastest confidence check, one spec                     |
 | `npm run test:canary`                                                      | The bank canary, the short check run after a merge     |
@@ -106,6 +108,7 @@ Agent scenarios, per-category runs, and the rest are in
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **One server**                 | Sandbox Bank's React pages at `/app` and every API, served by one zero-framework Node server; `/` opens the bank.                                                                                                                                                                                                                    |
 | **Sandbox Bank**               | A practice bank with a crypto exchange: real accounts in Postgres, cards, loans, trading, a shop with a real checkout and back office, an audit log, a GraphQL API, a layout made for phones, and 54 faults planted on purpose, one at a time by level, with progress kept on your account.                                          |
+| **Phone app**                  | Sandbox Bank as an Android app (React Native with Expo): every customer page of the website on a phone, the same bank and planted bugs, tested with Appium and WebdriverIO on an emulator. On your PC, never on the PR gate.                                                                                                         |
 | **Insights microservice**      | Where a customer's money went this month, worked out by a second service the bank calls: its own Node program, image, pod and Render service, with a shared secret and network rules. If it is slow or down, the bank still works and Insights says so.                                                                              |
 | **Database**                   | Postgres: Neon on Render, PGlite in memory everywhere else, built from numbered migrations.                                                                                                                                                                                                                                          |
 | **Tracing**                    | Each Sandbox Bank request and every database query inside it, with the test's own steps, as one timeline in Jaeger on your PC. Free OpenTelemetry parts, and off unless you switch it on.                                                                                                                                            |
@@ -135,6 +138,17 @@ calendar a day at a time so scheduled payments come due. Try it
 
 For more info, see the [Sandbox Bank documentation](docs/features/sandbox-bank.md)
 and the [database documentation](docs/database.md).
+
+## Phone app
+
+The same bank as an Android app: five tabs (Home, Pay, Cards, Practice, More)
+with every customer page of the website, built with React Native and Expo. Its
+tests use Appium and WebdriverIO on an emulator: each run starts a bank of its
+own, each test makes its own customer, opens the app with its own run key, and
+taps, types and reads the screen like a person. It runs on your PC with
+`npm run test:mobile`, never on the pull-request gate.
+
+For more info, see the [phone app documentation](docs/features/mobile-app.md).
 
 ## Insights microservice
 
@@ -243,6 +257,7 @@ For more info, see the [UI-only and Python tests documentation](docs/features/ui
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | [`docs/repo-guide.md`](docs/repo-guide.md)                                               | Full repo reference: every surface, path, test command, and CI rule |
 | [`docs/features/sandbox-bank.md`](docs/features/sandbox-bank.md)                         | Sandbox Bank: everything it does, with pictures                     |
+| [`docs/features/mobile-app.md`](docs/features/mobile-app.md)                             | The phone app: Sandbox Bank on Android, and its Appium tests        |
 | [`docs/features/insights.md`](docs/features/insights.md)                                 | Insights: the bank's first microservice, and the Python SDK         |
 | [`docs/features/test-runner.md`](docs/features/test-runner.md)                           | The test runner: what a colleague sees, with pictures               |
 | [`docs/features/kubernetes.md`](docs/features/kubernetes.md)                             | The cluster, the canary, the infra bots, GitHub as code             |

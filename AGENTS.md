@@ -9,6 +9,7 @@
 ## Validation Rules
 
 - If changes touch `public/`, `server.js`, `bank/`, `services/`, `framework/`, or `tests/`, run relevant Playwright coverage before finishing.
+- If changes touch the phone app (`mobile/`, `framework/mobile/`, `tests/mobile/`, `scripts/mobile/`), also run `npm run test:mobile` (it needs Java 17 and Android Studio's emulator on the PC; it builds the app when its files changed).
 - Prefer the smallest relevant command first, then expand if needed.
 - Report the exact validation command you ran and whether it passed.
 - Before a push from a local clone, require the tracked pre-push gate to pass: full `npm run test:e2e`, plus the Docker build only when `pipeline.config.json -> preMerge.dockerEnabled` is `true`.
@@ -25,6 +26,7 @@
 - Keep the demo local-only.
 - Preserve existing `data-testid` hooks unless the task explicitly changes them.
 - **Iron rule: no two tests share data, whatever their type** (UI, API, GraphQL, Python, k6, scenario, cluster Job), and neither do two copies of one test (`--repeat-each`, retries, shards). Each test makes what it changes: its own customer (`uniqueEmail`), its own run key (`uniqueRunKey`, never a fixed string or `test.info().testId`), its own product. Seeded data (the starter products, the demo people) is read-only.
+- **Iron rule: nothing that can flake a test (2026-12-13).** No sleep or fixed wait (`waitForTimeout`, `setTimeout` used to wait, `Start-Sleep`, `time.sleep`), no `networkidle`, no `force: true` click, in tests, helpers, framework or scripts. Wait for the real thing instead: a visible element, a response, a server's ready answer, a process event.
 - Keep the Obsidian vault content aligned with the current codebase when adding or changing product flows.
 - For multi-platform or multi-product work, keep scope explicit in the task note and do not assume settings from one platform apply to another.
 - Keep the project Obsidian vault project-specific only. Personal Codex usage notes and personal workflow guides should stay outside the vault.
@@ -44,7 +46,7 @@
 ## Automation Rules
 
 - Automation runs must stay inside this repository only.
-- A version check ("check version", "what needs update") covers only the repo's pins (`npm run infra:report`) and the PC's work tools, each by its own winget id (`winget list --id <id> --exact`): `Hashicorp.Terraform`, `Kubernetes.kind`, `GrafanaLabs.k6`, `Python.Python.3.12`, `GitHub.cli`, `Git.Git`, `OpenJS.NodeJS.LTS`, `Derailed.k9s`. Never a bare `winget upgrade` or `winget list`, and never games, launchers, other apps, Windows, .NET runtimes, drivers or WSL.
+- A version check ("check version", "what needs update") covers only the repo's pins (`npm run infra:report`) and the PC's work tools, each by its own winget id (`winget list --id <id> --exact`): `Hashicorp.Terraform`, `Kubernetes.kind`, `GrafanaLabs.k6`, `Python.Python.3.12`, `GitHub.cli`, `Git.Git`, `OpenJS.NodeJS.LTS`, `Derailed.k9s`, and for the phone app (since 2026-12-13) `Microsoft.OpenJDK.17` and `Google.AndroidStudio`. Never a bare `winget upgrade` or `winget list`, and never games, launchers, other apps, Windows, .NET runtimes, drivers or WSL.
 - Do not inspect, modify, validate, or report on any other repository or folder unless the user explicitly asks for it.
 - Treat the scheduled daily automation as the daily regression run for this repository.
 - For the daily regression run, default to reading the key Markdown context files, running the full project test suite, and writing a report.

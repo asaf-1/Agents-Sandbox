@@ -1,0 +1,130 @@
+// WebdriverIO's settings for the phone tests (tests/mobile/). Run them with
+// `npm run test:mobile` (scripts/mobile/test.js), which first makes sure the
+// emulator is up and the app is built, then starts WebdriverIO with this file.
+//
+// Before the tests: a fresh bank of this run's own, and the phone's
+// 127.0.0.1:4173 (the app's bank address) forwarded to it with `adb reverse`.
+// After the tests: the forward removed and the bank stopped. Appium itself is
+// started and stopped by WebdriverIO's Appium service.
+
+// Running adb, and paths.
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+// The run's own bank, and the [RESULT] block.
+import { startBankServer } from "./bankServer";
+import { finishRecord, startRecord } from "./resultBlock";
+
+// The repository, the built app, and where this run's logs go.
+const ROOT = path.resolve(__dirname, "..", "..");
+const APK = path.join(
+  ROOT,
+  "mobile",
+  "android",
+  "app",
+  "build",
+  "outputs",
+  "apk",
+  "release",
+  "app-release.apk",
+);
+const OUT = path.join(ROOT, ".artifacts", "mobile");
+
+// The port the app calls on the phone (BANK_URL in mobile/src/api.ts).
+const PHONE_BANK_PORT = 4173;
+
+// adb, from the Android tools, for the emulator scripts/mobile/test.js chose.
+function adb(...args: string[]): string {
+  const sdk = process.env.ANDROID_HOME ?? "";
+  const exe = path.join(
+    sdk,
+    "platform-tools",
+    process.platform === "win32" ? "adb.exe" : "adb",
+  );
+  const serial = process.env.MOBILE_UDID ? ["-s", process.env.MOBILE_UDID] : [];
+  return execFileSync(exe, [...serial, ...args], { encoding: "utf8" });
+}
+
+// Stops this run's bank (set by onPrepare).
+let stopBank: (() => Promise<void>) | null = null;
+
+// The emulator and the app just built. testIDs are plain resource-ids (no
+// package prefix), so Appium must not add one to "id=" lookups. Written as its own
+// object because WebdriverIO's type list doesn't name every setting the
+// Android driver (UiAutomator2) knows.
+const android = {
+  platformName: "Android",
+  "appium:automationName": "UiAutomator2",
+  "appium:udid": process.env.MOBILE_UDID,
+  "appium:app": APK,
+  // Always install the APK just built: with the same version already on the
+  // phone, Appium would otherwise keep the old one (found 2026-12-13).
+  "appium:enforceAppInstall": true,
+  "appium:disableIdLocatorAutocompletion": true,
+  "appium:newCommandTimeout": 120,
+};
+
+export const config: WebdriverIO.Config = {
+  // One emulator, so one test file at a time.
+  runner: "local",
+  specs: ["../../tests/mobile/**/*.spec.ts"],
+  maxInstances: 1,
+
+  // Appium on this PC only, started by the Appium service below.
+  hostname: "127.0.0.1",
+  port: 4723,
+  path: "/",
+  services: [
+    [
+      "appium",
+      {
+        args: { address: "127.0.0.1", port: 4723 },
+        logPath: OUT,
+      },
+    ],
+  ],
+
+  // The emulator and the app (above).
+  capabilities: [android],
+
+  // Mocha, a long enough time per test for a phone, and the plain report.
+  framework: "mocha",
+  mochaOpts: { ui: "bdd", timeout: 180_000 },
+  reporters: ["spec"],
+  logLevel: "warn",
+  outputDir: OUT,
+  waitforTimeout: 15_000,
+
+  // Before any test: the run's own bank, and the phone pointed at it.
+  onPrepare: async () => {
+    const bank = await startBankServer();
+    stopBank = bank.stop;
+    process.env.MOBILE_BANK_URL = bank.baseURL;
+    adb("reverse", `tcp:${PHONE_BANK_PORT}`, `tcp:${bank.port}`);
+    console.log(
+      `[mobile] bank ${bank.baseURL}, phone 127.0.0.1:${PHONE_BANK_PORT} -> it`,
+    );
+  },
+
+  // After every test: the forward removed and the bank stopped.
+  onComplete: async () => {
+    try {
+      adb("reverse", "--remove", `tcp:${PHONE_BANK_PORT}`);
+    } catch {
+      // The emulator may already be gone.
+    }
+    if (stopBank) await stopBank();
+  },
+
+  // Each test gets a fresh [RESULT] record, printed when it ends.
+  beforeTest: () => startRecord(),
+  afterTest: (test, _context, result) => {
+    console.log(
+      finishRecord({
+        title: test.title,
+        file: test.file,
+        passed: result.passed,
+        error: result.error,
+      }),
+    );
+  },
+};

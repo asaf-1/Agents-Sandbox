@@ -42,17 +42,19 @@ As of 2026-06-27 the host runners use Node 24, matching the app image. The earli
 
 ## 3. Required Tools
 
-| tool                | purpose                                           | required when                                      |
-| ------------------- | ------------------------------------------------- | -------------------------------------------------- |
-| Git                 | branches, commits, hooks, push                    | always                                             |
-| Node.js + npm       | app, scripts, Playwright                          | always                                             |
-| GitHub CLI `gh`     | PR discovery, review marker, check/run inspection | GitHub operations                                  |
-| Playwright Chromium | host browser tests                                | host validation                                    |
-| Docker              | app packaging and shared runner                   | only when the selected policy/workflow uses Docker |
-| kind + kubectl      | local Kubernetes cluster and its CLI              | only for `npm run k8s:*`                           |
-| Terraform 1.16      | builds that cluster and deploys the app to it     | only for `npm run k8s:tf:*`                        |
-| k9s                 | watches that cluster live, in the terminal        | only for `npm run k8s:k9s` (`Derailed.k9s`)        |
-| Obsidian            | project memory and handoffs                       | optional UI; files remain plain Markdown           |
+| tool                | purpose                                           | required when                                           |
+| ------------------- | ------------------------------------------------- | ------------------------------------------------------- |
+| Git                 | branches, commits, hooks, push                    | always                                                  |
+| Node.js + npm       | app, scripts, Playwright                          | always                                                  |
+| GitHub CLI `gh`     | PR discovery, review marker, check/run inspection | GitHub operations                                       |
+| Playwright Chromium | host browser tests                                | host validation                                         |
+| Docker              | app packaging and shared runner                   | only when the selected policy/workflow uses Docker      |
+| kind + kubectl      | local Kubernetes cluster and its CLI              | only for `npm run k8s:*`                                |
+| Terraform 1.16      | builds that cluster and deploys the app to it     | only for `npm run k8s:tf:*`                             |
+| k9s                 | watches that cluster live, in the terminal        | only for `npm run k8s:k9s` (`Derailed.k9s`)             |
+| Java 17             | builds the phone app with Gradle                  | only for `npm run test:mobile` (`Microsoft.OpenJDK.17`) |
+| Android Studio      | the Android SDK, adb and the emulator phone       | only for `npm run test:mobile` (`Google.AndroidStudio`) |
+| Obsidian            | project memory and handoffs                       | optional UI; files remain plain Markdown                |
 
 Do not install a missing package or tool without user approval. PyYAML is not required because pipeline policy uses JSON.
 
@@ -279,7 +281,7 @@ Three are Claude only, adapted from [mattpocock/skills](https://github.com/mattp
 | skill             | use                                                                                                                                    |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `senior-leader`   | decompose mixed work into creation, recovery, reporting, and governance pods                                                           |
-| `qa-run`          | run a named Playwright suite and report failures                                                                                       |
+| `qa-run`          | run a named Playwright suite and report failures; "mobile" runs the phone app's Appium tests (`npm run test:mobile`)                   |
 | `docker-runtime`  | maintain Dockerfiles, Compose, runner dependencies, and CI portability                                                                 |
 | `bug-report`      | confirm a defect and write local-only bug evidence                                                                                     |
 | `incident-note`   | write an Obsidian incident/healing note                                                                                                |
@@ -354,6 +356,12 @@ npm.cmd run test:docker:e2e
 ```
 
 Use relevant Playwright coverage whenever `public/`, `server.js`, `framework/`, or `tests/` changes.
+
+When the phone app changes (`mobile/`, `framework/mobile/`, `tests/mobile/`, `scripts/mobile/`), run its tests on the PC; they are never on the PR gate:
+
+```powershell
+npm.cmd run test:mobile
+```
 
 For workflow YAML, use a locally available Actionlint binary or the already-cached image. Do not download a tool without approval.
 

@@ -13,5 +13,6 @@
     "config/**/*.ts",
     "framework/**/*.ts",
     "tests/**/*.ts"
-  ]
+  ],
+  "exclude": ["framework/mobile", "tests/mobile"]
 }

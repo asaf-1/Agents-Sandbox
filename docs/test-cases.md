@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**793 tests in 148 files · 54 planted bugs.**
+**798 tests in 149 files · 54 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,14 +15,14 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 793 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 798 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
 - **"What is a planted bug?"** A bug put in on purpose, 54 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
 
 ## Contents
 
-- [app](#app): 626 tests
+- [app](#app): 627 tests
   - [`tests/e2e/app/api-bank-backoffice.spec.ts`](#file-testse2eappapi-bank-backofficespects): 7 tests
   - [`tests/e2e/app/api-bank-bills-loans.spec.ts`](#file-testse2eappapi-bank-bills-loansspects): 13 tests
   - [`tests/e2e/app/api-bank-cards.spec.ts`](#file-testse2eappapi-bank-cardsspects): 7 tests
@@ -79,7 +79,7 @@ a test.
   - [`tests/e2e/app/react-bank-devices.spec.ts`](#file-testse2eappreact-bank-devicesspects): 4 tests
   - [`tests/e2e/app/react-bank-graphql.spec.ts`](#file-testse2eappreact-bank-graphqlspects): 8 tests
   - [`tests/e2e/app/react-bank-insights-flow.spec.ts`](#file-testse2eappreact-bank-insights-flowspects): 3 tests
-  - [`tests/e2e/app/react-bank-insights.spec.ts`](#file-testse2eappreact-bank-insightsspects): 5 tests
+  - [`tests/e2e/app/react-bank-insights.spec.ts`](#file-testse2eappreact-bank-insightsspects): 6 tests
   - [`tests/e2e/app/react-bank-keys.spec.ts`](#file-testse2eappreact-bank-keysspects): 2 tests
   - [`tests/e2e/app/react-bank-loans-flow.spec.ts`](#file-testse2eappreact-bank-loans-flowspects): 2 tests
   - [`tests/e2e/app/react-bank-locale.spec.ts`](#file-testse2eappreact-bank-localespects): 3 tests
@@ -133,7 +133,7 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 101 tests
+- [infra](#infra): 105 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
   - [`tests/e2e/infra/dependabot-auto-merge.spec.ts`](#file-testse2einfradependabot-auto-mergespects): 7 tests
   - [`tests/e2e/infra/docker-private-files.spec.ts`](#file-testse2einfradocker-private-filesspects): 2 tests
@@ -145,11 +145,12 @@ a test.
   - [`tests/e2e/infra/k8s-k9s.spec.ts`](#file-testse2einfrak8s-k9sspects): 5 tests
   - [`tests/e2e/infra/k8s-test-jobs.spec.ts`](#file-testse2einfrak8s-test-jobsspects): 6 tests
   - [`tests/e2e/infra/local-sync.spec.ts`](#file-testse2einfralocal-syncspects): 7 tests
+  - [`tests/e2e/infra/mobile-app.spec.ts`](#file-testse2einframobile-appspects): 3 tests
   - [`tests/e2e/infra/no-flaky-waits.spec.ts`](#file-testse2einfrano-flaky-waitsspects): 2 tests
   - [`tests/e2e/infra/no-shared-data.spec.ts`](#file-testse2einfrano-shared-dataspects): 2 tests
   - [`tests/e2e/infra/python-suite.spec.ts`](#file-testse2einfrapython-suitespects): 6 tests
   - [`tests/e2e/infra/render-blueprint.spec.ts`](#file-testse2einfrarender-blueprintspects): 3 tests
-  - [`tests/e2e/infra/result-block.spec.ts`](#file-testse2einfraresult-blockspects): 5 tests
+  - [`tests/e2e/infra/result-block.spec.ts`](#file-testse2einfraresult-blockspects): 6 tests
   - [`tests/e2e/infra/runner-start-code.spec.ts`](#file-testse2einfrarunner-start-codespects): 2 tests
   - [`tests/e2e/infra/runner-suites.spec.ts`](#file-testse2einfrarunner-suitesspects): 7 tests
   - [`tests/e2e/infra/ui-only-specs.spec.ts`](#file-testse2einfraui-only-specsspects): 3 tests
@@ -184,7 +185,7 @@ a test.
 
 ## app
 
-626 tests in 101 files.
+627 tests in 101 files.
 
 ### File: `tests/e2e/app/api-bank-backoffice.spec.ts`
 
@@ -2075,7 +2076,7 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
 
 ### File: `tests/e2e/app/react-bank-insights.spec.ts`
 
-5 tests in this file.
+6 tests in this file.
 
 What the file is about: axe-core's Playwright runner, which checks a page for accessibility problems.
 
@@ -2083,6 +2084,10 @@ What the file is about: axe-core's Playwright runner, which checks a page for ac
   - File: `tests/e2e/app/react-bank-insights.spec.ts`
   - Checks: The page shows the customer's real month, and says how it counts.
   - Expected: a bill, a transfer to someone else, a deposit and a shop order: each type's figure is what was paid, the five add up to the total, money in is the deposit, money out the total; the month and the four how-it-works lines show; no browser errors
+- **the change column shows a green arrow up when this month is more, and a grey dash for no change**
+  - File: `tests/e2e/app/react-bank-insights.spec.ts`
+  - Checks: The change column shows arrows, not words (his word, 2026-12-14: "show arrow in red and green for pos and neg instead of text"), coloured by the sign ("arrow and numbers should be in green if its a + only minus get red"): a green arrow up and the amount when this month is more, a grey dash for no change. A screen reader still hears "more" or "The same". (A red arrow down needs spending last month, which a customer made today cannot have.)
+  - Expected: a bill paid this month: Bills' change is a green arrow up with the bill's amount, read out as more; Cards, with nothing either month, is a grey dash read out as The same
 - **the account dropdown counts one account at a time**
   - File: `tests/e2e/app/react-bank-insights.spec.ts`
   - Checks: Picking an account recounts the page for that account only.
@@ -3394,7 +3399,7 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-101 tests in 19 files.
+105 tests in 20 files.
 
 ### File: `tests/e2e/infra/clear-leftovers.spec.ts`
 
@@ -3751,6 +3756,25 @@ What the file is about: Reads the script from disk.
   - Checks: It reads git and pulls; it never writes to it.
   - Expected: the script's code has no git add, commit, push, stash, reset, checkout, switch, merge or rebase; its one pull is --ff-only
 
+### File: `tests/e2e/infra/mobile-app.spec.ts`
+
+3 tests in this file.
+
+What the file is about: Reads files and folders, and their paths.
+
+- **every website page is in the app's page list, as a screen or web only**
+  - File: `tests/e2e/infra/mobile-app.spec.ts`
+  - Checks: A new website page must end with a decision: a phone screen, or "web only" (mobile/src/webPages.ts). Both lists must hold the same addresses.
+  - Expected: the routes in web/src/App.tsx and the addresses in mobile/src/webPages.ts are the same, none missing and none left over
+- **every address the app calls is answered by the bank, with that method**
+  - File: `tests/e2e/infra/mobile-app.spec.ts`
+  - Checks: If the bank renames or removes an address, the gate fails before the app breaks.
+  - Expected: each request(…) in mobile/App.tsx and mobile/src/ names a method and address that bank/openapi.json has; a made-up one is caught
+- **the app stays out of the Docker images, and its built files out of git**
+  - File: `tests/e2e/infra/mobile-app.spec.ts`
+  - Checks: The app's packages (about 1 GB) and its generated and built files never reach an image or git.
+  - Expected: the root .dockerignore lists mobile; mobile/.gitignore lists /android, /.appium/ and \*.apk
+
 ### File: `tests/e2e/infra/no-flaky-waits.spec.ts`
 
 2 tests in this file.
@@ -3833,7 +3857,7 @@ What the file is about: Reads the blueprint from disk.
 
 ### File: `tests/e2e/infra/result-block.spec.ts`
 
-5 tests in this file.
+6 tests in this file.
 
 What the file is about: Every spec must take `test` from the [RESULT] block, or it prints no block and nobody notices; this file checks that, and the block's own layout. The block is framework/fixtures/resultBlock.ts (appTest.ts adds the page objects). Offline: it reads files and calls pure functions.
 
@@ -3841,6 +3865,10 @@ What the file is about: Every spec must take `test` from the [RESULT] block, or 
   - File: `tests/e2e/infra/result-block.spec.ts`
   - Checks: Every spec and setup file takes `test` from the result block (directly or through appTest), never from @playwright/test or baseTest.
   - Expected: every .spec.ts and .setup.ts under tests/ imports test from framework/fixtures/resultBlock or appTest
+- **every phone test file uses the phone's [RESULT] block**
+  - File: `tests/e2e/infra/result-block.spec.ts`
+  - Checks: The phone tests (tests/mobile, WebdriverIO) print the phone's own block (framework/mobile/resultBlock.ts, printed by framework/mobile/wdio.conf.ts after each test): each file takes its helpers from there and says what each test expects (Part 7 of md/plans/mobile-app-plan.md).
+  - Expected: every .spec.ts in tests/mobile imports from framework/mobile/resultBlock and calls expected() once per test
 - **tests/ holds only test files**
   - File: `tests/e2e/infra/result-block.spec.ts`
   - Checks: tests/ holds only tests: the shared code lives in framework/.

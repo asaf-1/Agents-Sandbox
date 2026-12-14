@@ -5,8 +5,14 @@
 // testIDs as on the website's transfer page (web/src/pages/TransferPage.tsx).
 
 // React's state, the phone's parts, navigation, and the icons.
-import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type TextInputInstance,
+} from "react-native";
 import {
   useNavigation,
   useRoute,
@@ -47,6 +53,9 @@ export function TransferScreen() {
   const [amount, setAmount] = useState("");
   const [memo, setMemo] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  // The amount and memo boxes, for the keyboard's Next key.
+  const amountBox = useRef<TextInputInstance>(null);
+  const memoBox = useRef<TextInputInstance>(null);
 
   // The chosen account: the first one until the person picks another.
   const from = data?.accounts.find((a) => a.id === fromId) ?? data?.accounts[0];
@@ -117,7 +126,9 @@ export function TransferScreen() {
             );
           })}
 
-          {/* To, how much, and what for. */}
+          {/* To, how much, and what for. The keyboard's Next key moves on to
+              the next box with the keyboard still open; Done on the last one
+              closes it. */}
           <Field
             testID="transfer-to-number"
             label="To account number"
@@ -126,22 +137,31 @@ export function TransferScreen() {
             autoCapitalize="characters"
             autoCorrect={false}
             placeholder="PB-1000-0002"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => amountBox.current?.focus()}
           />
           <Field
+            ref={amountBox}
             testID="transfer-amount"
             label="Amount"
             value={amount}
             onChangeText={setAmount}
             keyboardType="decimal-pad"
             placeholder="0.00"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => memoBox.current?.focus()}
           />
           <Field
+            ref={memoBox}
             testID="transfer-memo"
             label="Memo (optional)"
             value={memo}
             onChangeText={setMemo}
             placeholder="What it is for"
             maxLength={140}
+            returnKeyType="done"
           />
 
           {/* What is wrong, then on to the check. */}

@@ -3,12 +3,16 @@
 // Strict mode for the whole file.
 "use strict";
 
-// Runs the phone tests (md/plans/mobile-app-plan.md, Part 1):
+// Runs the phone tests (md/plans/mobile-app-plan.md, Part 2):
 //
 //   npm run test:mobile          the emulator runs with no window
 //   npm run test:mobile:headed   the emulator's window is shown
+//   npm run test:mobile -- --spec tests/mobile/<file>.spec.ts   one file
+//   npm run test:mobile:py       the Python phone tests (Part 6): Appium
+//                                started here, then pytest with
+//                                config/pytest-mobile.ini (and :headed)
 //
-// 1. Finds the Android tools and Java (Part 0 put them on this PC).
+// 1. Finds the Android tools and Java (Part 1 put them on this PC).
 // 2. Installs the app's packages in mobile/ when they are missing.
 // 3. Installs Appium's Android driver into mobile/.appium/ when missing.
 // 4. Builds the app (the APK) when its files changed since the last build.
@@ -25,6 +29,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { spawn, spawnSync } = require("node:child_process");
+// Waits for a program's ready line (Appium, for the Python tests).
+const { waitForReadyLine } = require("../ready-line");
 
 // The repository, the app's folder, the built app, and this run's logs.
 const ROOT = path.resolve(__dirname, "..", "..");
@@ -52,12 +58,26 @@ const APPIUM_HOME = path.join(MOBILE, ".appium");
 // Appium's Android driver, pinned (7 days old when picked, 2026-12-13).
 const DRIVER = "appium-uiautomator2-driver@10.5.0";
 
-// The emulator phone Android Studio made in Part 0; MOBILE_AVD picks another.
+// The emulator phone Android Studio made in Part 1; MOBILE_AVD picks another.
 const AVD = process.env.MOBILE_AVD || "Medium_Phone_API_37.0";
 
 // This PC, and whether to show the emulator's window.
 const isWindows = process.platform === "win32";
 const headed = process.argv.includes("--headed");
+// --py: the phone's Python tests (Part 6) instead of the TypeScript ones.
+const python = process.argv.includes("--py");
+
+// The Python tests' interpreter (npm run py:setup makes .venv), their pinned
+// packages, and Appium's own program, which they need started for them.
+const PYTHON = isWindows
+  ? path.join(ROOT, ".venv", "Scripts", "python.exe")
+  : path.join(ROOT, ".venv", "bin", "python");
+const PY_REQUIREMENTS = path.join(
+  ROOT,
+  "config",
+  "python-mobile-requirements.txt",
+);
+const APPIUM_PROGRAM = path.join(MOBILE, "node_modules", "appium", "index.js");
 
 // Says what the script is doing, in one line.
 function say(text) {
@@ -162,16 +182,37 @@ function fail(text) {
 // Checks the tools are there before anything starts.
 if (!SDK || !fs.existsSync(ADB) || !fs.existsSync(EMULATOR)) {
   fail(
-    "The Android tools are missing. Install them first (Part 0 of md/plans/mobile-app-plan.md).",
+    "The Android tools are missing. Install them first (Part 1 of md/plans/mobile-app-plan.md).",
   );
 }
-if (!JAVA) fail("Java 17 is missing. Install it first (Part 0 of the plan).");
+if (!JAVA) fail("Java 17 is missing. Install it first (Part 1 of the plan).");
 
 // 2. The app's packages, in mobile/ only (the root's are never touched).
 if (!fs.existsSync(path.join(MOBILE, "node_modules"))) {
   say("npm ci in mobile/ (the app's packages, once)");
   const code = run(isWindows ? "npm.cmd" : "npm", ["ci"], { cwd: MOBILE });
   if (code !== 0) process.exit(code);
+}
+
+// 2b. For --py: .venv, and the phone's Python packages in it, installed from
+// their pinned file with every SHA256 checked when Appium's client is missing.
+if (python) {
+  if (!fs.existsSync(PYTHON)) fail("No .venv yet. Run npm run py:setup first.");
+  const has = spawnSync(PYTHON, ["-c", "import appium"], { env: ENV });
+  if (has.status !== 0) {
+    say("pip install the phone's Python packages (pinned, hash-checked)");
+    const code = run(PYTHON, [
+      "-m",
+      "pip",
+      "install",
+      "--disable-pip-version-check",
+      "--require-hashes",
+      "--only-binary=:all:",
+      "-r",
+      PY_REQUIREMENTS,
+    ]);
+    if (code !== 0) process.exit(code);
+  }
 }
 
 // 3. Appium's Android driver, pinned, in mobile/.appium/.
@@ -314,12 +355,15 @@ function bootLine(child, timeoutMs) {
 let serial = runningEmulators()[0];
 let emulatorProcess = null;
 let emulatorMinutes = "0.0 (already running)";
+// Appium, when this script starts it for the Python tests.
+let appiumProcess = null;
 
 // Stops what this script started, once.
 let cleanedUp = false;
 function cleanUp() {
   if (cleanedUp) return;
   cleanedUp = true;
+  if (appiumProcess) appiumProcess.kill();
   if (emulatorProcess && serial) {
     say(`stopping the emulator ${serial}`);
     adb(["-s", serial, "emu", "kill"]);
@@ -331,6 +375,62 @@ process.on("SIGINT", () => {
   cleanUp();
   process.exit(130);
 });
+
+// The Python tests (Part 6): Appium started on this computer only, waited
+// for by the line it prints once it listens (never the clock), then pytest
+// with the phone's own settings (config/pytest-mobile.ini), the helpers on
+// the path and UTF-8 out, like scripts/python/test.js. Appium's output goes
+// to its own log. Returns pytest's exit code.
+async function runPythonTests(passOn) {
+  say("starting Appium on 127.0.0.1:4723");
+  appiumProcess = spawn(
+    process.execPath,
+    [APPIUM_PROGRAM, "--address", "127.0.0.1", "--port", "4723"],
+    { stdio: ["ignore", "pipe", "pipe"], env: ENV, cwd: MOBILE },
+  );
+  const appiumLog = fs.createWriteStream(path.join(OUT, "appium-py.log"));
+  appiumProcess.stdout.pipe(appiumLog, { end: false });
+  appiumProcess.stderr.pipe(appiumLog, { end: false });
+  appiumProcess.once("exit", () => appiumLog.end());
+  try {
+    await waitForReadyLine(
+      appiumProcess,
+      /listener started on/,
+      60_000,
+      "Appium",
+    );
+  } catch (error) {
+    cleanUp();
+    fail(error.message);
+  }
+  console.log("\n> pytest -c config/pytest-mobile.ini");
+  return run(
+    PYTHON,
+    [
+      "-m",
+      "pytest",
+      "-c",
+      path.join("config", "pytest-mobile.ini"),
+      "--rootdir",
+      ".",
+      `--junitxml=${path.join(".artifacts", "mobile", "junit-py.xml")}`,
+      ...passOn,
+    ],
+    {
+      cwd: ROOT,
+      env: {
+        ...ENV,
+        MOBILE_UDID: serial,
+        PYTHONDONTWRITEBYTECODE: "1",
+        PYTHONUTF8: "1",
+        PYTHONIOENCODING: "utf-8",
+        PYTHONPATH: [path.join(ROOT, "framework", "python"), ENV.PYTHONPATH]
+          .filter(Boolean)
+          .join(path.delimiter),
+      },
+    },
+  );
+}
 
 (async () => {
   if (!serial) {
@@ -378,23 +478,27 @@ process.on("SIGINT", () => {
   }
   say(`emulator ${serial} is ready`);
 
-  // 6. WebdriverIO: a fresh log folder, then the tests.
+  // 6. The tests, after a fresh log folder: WebdriverIO, or with --py
+  // Appium and pytest. Anything else on the command line goes to them, so one
+  // file runs alone: npm run test:mobile -- --spec tests/mobile/transfer.spec.ts
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   const testStart = Date.now();
-  const wdio = path.join(
-    MOBILE,
-    "node_modules",
-    "@wdio",
-    "cli",
-    "bin",
-    "wdio.js",
-  );
-  const status = run(
-    process.execPath,
-    [wdio, "run", path.join(ROOT, "framework", "mobile", "wdio.conf.ts")],
-    { cwd: ROOT, env: { ...ENV, MOBILE_UDID: serial } },
-  );
+  const passOn = process.argv
+    .slice(2)
+    .filter((arg) => arg !== "--headed" && arg !== "--py");
+  const status = python
+    ? await runPythonTests(passOn)
+    : run(
+        process.execPath,
+        [
+          path.join(MOBILE, "node_modules", "@wdio", "cli", "bin", "wdio.js"),
+          "run",
+          path.join(ROOT, "framework", "mobile", "wdio.conf.ts"),
+          ...passOn,
+        ],
+        { cwd: ROOT, env: { ...ENV, MOBILE_UDID: serial } },
+      );
   const testMinutes = minutesSince(testStart);
 
   // 7. Stop what this script started, and say how long each part took.

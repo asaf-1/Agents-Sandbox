@@ -75,6 +75,35 @@ test.describe("The [RESULT] block guard", () => {
     expect(wrong, wrong.join("\n")).toEqual([]);
   });
 
+  // The phone tests (tests/mobile, WebdriverIO) print the phone's own block
+  // (framework/mobile/resultBlock.ts, printed by framework/mobile/wdio.conf.ts
+  // after each test): each file takes its helpers from there and says what
+  // each test expects (Part 7 of md/plans/mobile-app-plan.md).
+  test("every phone test file uses the phone's [RESULT] block", () => {
+    expected(
+      "every .spec.ts in tests/mobile imports from framework/mobile/resultBlock and calls expected() once per test",
+    );
+    const files = filesUnder("tests/mobile").filter((file) =>
+      file.endsWith(".spec.ts"),
+    );
+    fact("files", files.length);
+    // A file that misses the import, or a test without its expected().
+    const wrong = files.flatMap((file) => {
+      const source = fs.readFileSync(path.join(ROOT, file), "utf8");
+      const imports = /from\s*["'][./]*framework\/mobile\/resultBlock["']/.test(
+        source,
+      );
+      const tests = (source.match(/^\s*it\(/gm) ?? []).length;
+      const says = (source.match(/^\s*expected\(/gm) ?? []).length;
+      if (!imports) return [`${file}: no framework/mobile/resultBlock import`];
+      if (says < tests) return [`${file}: ${tests} tests, ${says} expected()`];
+      return [];
+    });
+    fact("wrong", wrong);
+    expect(files.length).toBeGreaterThan(10);
+    expect(wrong, wrong.join("\n")).toEqual([]);
+  });
+
   // tests/ holds only tests: the shared code lives in framework/.
   test("tests/ holds only test files", () => {
     expected("every .ts file under tests/ is a .spec.ts or a .setup.ts");

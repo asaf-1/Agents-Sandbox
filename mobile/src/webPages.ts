@@ -1,9 +1,9 @@
 // Every page of the website (web/src/App.tsx), and where it is in the app: the
 // app's screen, or "web only". When a page is added to the website, it must be
 // added here too, one way or the other; a quick guard on the PR gate reads
-// both files and fails when one is missing (md/plans/mobile-app-plan.md,
-// Part 4). So a new feature always ends with a decision: build its phone
-// screen, or say it stays on the website.
+// both files and fails when one is missing (tests/e2e/infra/mobile-app.spec.ts,
+// Part 7 of md/plans/mobile-app-plan.md). So a new feature always ends with a
+// decision: build its phone screen, or say it stays on the website.
 
 // The app's screens, by the name each has in the app's navigation.
 export type AppScreen =

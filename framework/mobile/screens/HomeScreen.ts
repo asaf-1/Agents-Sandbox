@@ -12,6 +12,10 @@ export class HomeScreen {
   get notifications() {
     return $("id=home-notifications");
   }
+  // The red count on the bell (only there while something is unread).
+  get unread() {
+    return $("id=home-unread");
+  }
   get total() {
     return $("id=bank-total");
   }

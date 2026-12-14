@@ -5023,16 +5023,33 @@ th.cell-num {
   letter-spacing: 0.06em;
 }
 
+/* The colour follows the sign (his word, 2026-12-14): up is green, down is
+   red. */
 .insights-more {
-  color: var(--down);
+  color: var(--up);
 }
 
 .insights-less {
-  color: var(--up);
+  color: var(--down);
 }
 
 .insights-same {
   color: var(--text-3);
+}
+
+/* The change column: the arrow, then the amount, on one line. */
+.insights-more,
+.insights-less,
+.insights-same {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.insights-arrow {
+  width: 14px;
+  height: 14px;
+  flex: none;
 }
 
 .insights-payees li {

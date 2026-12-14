@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Playwright-1.65-2EAD33?logo=playwright&logoColor=white" alt="Playwright 1.65" />
   <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white" alt="OpenAPI 3.1" />
   <img src="https://img.shields.io/badge/Vitest-4-6E9F18?logo=vitest&logoColor=white" alt="Vitest 4" />
-  <img src="https://img.shields.io/badge/tests-793%20passing-brightgreen" alt="793 tests passing" />
+  <img src="https://img.shields.io/badge/tests-798%20passing-brightgreen" alt="798 tests passing" />
   <img src="https://img.shields.io/badge/Python-pytest%20%2B%20Playwright-3776AB?logo=python&logoColor=white" alt="Python: pytest and Playwright" />
   <img src="https://img.shields.io/badge/Appium-Android%20app-662D91?logo=appium&logoColor=white" alt="Appium: the Android app" />
   <img src="https://img.shields.io/badge/CI-4x4%20sharded-1f6feb" alt="CI 4x4 sharded" />
@@ -63,41 +63,42 @@ npm start
 
 ## Commands
 
-| Command                                                                    | What it does                                           |
-| -------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `npm start`                                                                | Serve the app on `127.0.0.1:4173`                      |
-| `npm run dev:all`                                                          | Serve the app with its Insights service beside it      |
-| `npm run build`                                                            | Build the React surface to `public/app`                |
-| `npm run dev:web`                                                          | Vite dev server for the React surface                  |
-| `npm test`                                                                 | Full Playwright suite — 793 tests                      |
-| `npm run test:ui-only` (or `test:ui-only:headed`)                          | The 40 UI-only tests, hidden or in a visible Chrome    |
-| `npm run py:setup`, then `npm run test:py` (or `test:py:headed`)           | The Python suite: pytest and Playwright for Python     |
-| `npm run test:mobile` (or `test:mobile:headed`)                            | The phone app's Appium tests, on an Android emulator   |
-| `npm run test:unit`                                                        | Vitest + Testing Library + MSW                         |
-| `npm run test:sanity`                                                      | Fastest confidence check, one spec                     |
-| `npm run test:canary`                                                      | The bank canary, the short check run after a merge     |
-| `npm run k6:stress` (or `baseline`, `load`, `spike`, `soak`, `breakpoint`) | A k6 load test on a fresh bank on your PC              |
-| `npm run k8s:k9s`                                                          | k9s: watch the local Kubernetes cluster live           |
-| `npm run k8s:test:jobs`                                                    | The website's tests inside the cluster, as seven Jobs  |
-| `npm run test:contract`                                                    | The bank's core API replies and their fields           |
-| `npm run test:visual`                                                      | Screenshot comparison (opt-in)                         |
-| `npm run test:e2e:ui`                                                      | Playwright UI mode, for debugging a failure            |
-| `npm run format:check`                                                     | Prettier — one of the two checks CI runs               |
-| `npm run flows:list`                                                       | Every flow the remote runner can start, with its id    |
-| `npm run flows:check`                                                      | Fail if the flow catalog is stale — the other CI check |
-| `npm run test:flow -- --flow group-sanity`                                 | Run one catalog flow locally                           |
-| `npm run test:remote -- --flow group-sanity`                               | Start it on the GitHub-hosted runner                   |
-| `npm run test:runner`                                                      | The test runner's own browser tests, against its stub  |
-| `npm run test:runner:headed`                                               | The same, in a Chrome window you can watch             |
-| `npm run trace:up`                                                         | Start Jaeger, the trace viewer, on your PC (Docker)    |
-| `npm run trace:start`                                                      | Serve the app with tracing on, sending to Jaeger       |
-| `npm run trace:down`                                                       | Stop Jaeger and wipe its traces                        |
-| `npm run test:tracing`                                                     | Tracing's own tests, with no Docker needed             |
-| `npm run test:traced -- <spec>`                                            | Run tests with tracing on; each links to its trace     |
-| `npm run bug-hunt`                                                         | Walk every page as five users and report what breaks   |
-| `npm run bug-hunt:score -- <folder>`                                       | Score a `/bug-hunt` run with Claude against the bugs   |
-| `npm run media:record`                                                     | Record the README's GIFs and the slide PNGs again      |
-| `npm run test:docker:e2e`                                                  | Full regression inside the container                   |
+| Command                                                                    | What it does                                             |
+| -------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `npm start`                                                                | Serve the app on `127.0.0.1:4173`                        |
+| `npm run dev:all`                                                          | Serve the app with its Insights service beside it        |
+| `npm run build`                                                            | Build the React surface to `public/app`                  |
+| `npm run dev:web`                                                          | Vite dev server for the React surface                    |
+| `npm test`                                                                 | Full Playwright suite — 798 tests                        |
+| `npm run test:ui-only` (or `test:ui-only:headed`)                          | The 40 UI-only tests, hidden or in a visible Chrome      |
+| `npm run py:setup`, then `npm run test:py` (or `test:py:headed`)           | The Python suite: pytest and Playwright for Python       |
+| `npm run test:mobile` (or `test:mobile:headed`)                            | The phone app's Appium tests, on an Android emulator     |
+| `npm run test:mobile:py` (or `test:mobile:py:headed`)                      | The phone app's tests in Python (Appium's Python client) |
+| `npm run test:unit`                                                        | Vitest + Testing Library + MSW                           |
+| `npm run test:sanity`                                                      | Fastest confidence check, one spec                       |
+| `npm run test:canary`                                                      | The bank canary, the short check run after a merge       |
+| `npm run k6:stress` (or `baseline`, `load`, `spike`, `soak`, `breakpoint`) | A k6 load test on a fresh bank on your PC                |
+| `npm run k8s:k9s`                                                          | k9s: watch the local Kubernetes cluster live             |
+| `npm run k8s:test:jobs`                                                    | The website's tests inside the cluster, as seven Jobs    |
+| `npm run test:contract`                                                    | The bank's core API replies and their fields             |
+| `npm run test:visual`                                                      | Screenshot comparison (opt-in)                           |
+| `npm run test:e2e:ui`                                                      | Playwright UI mode, for debugging a failure              |
+| `npm run format:check`                                                     | Prettier — one of the two checks CI runs                 |
+| `npm run flows:list`                                                       | Every flow the remote runner can start, with its id      |
+| `npm run flows:check`                                                      | Fail if the flow catalog is stale — the other CI check   |
+| `npm run test:flow -- --flow group-sanity`                                 | Run one catalog flow locally                             |
+| `npm run test:remote -- --flow group-sanity`                               | Start it on the GitHub-hosted runner                     |
+| `npm run test:runner`                                                      | The test runner's own browser tests, against its stub    |
+| `npm run test:runner:headed`                                               | The same, in a Chrome window you can watch               |
+| `npm run trace:up`                                                         | Start Jaeger, the trace viewer, on your PC (Docker)      |
+| `npm run trace:start`                                                      | Serve the app with tracing on, sending to Jaeger         |
+| `npm run trace:down`                                                       | Stop Jaeger and wipe its traces                          |
+| `npm run test:tracing`                                                     | Tracing's own tests, with no Docker needed               |
+| `npm run test:traced -- <spec>`                                            | Run tests with tracing on; each links to its trace       |
+| `npm run bug-hunt`                                                         | Walk every page as five users and report what breaks     |
+| `npm run bug-hunt:score -- <folder>`                                       | Score a `/bug-hunt` run with Claude against the bugs     |
+| `npm run media:record`                                                     | Record the README's GIFs and the slide PNGs again        |
+| `npm run test:docker:e2e`                                                  | Full regression inside the container                     |
 
 Agent scenarios, per-category runs, and the rest are in
 [`docs/repo-guide.md`](docs/repo-guide.md#test-commands).
@@ -146,8 +147,11 @@ The same bank as an Android app: five tabs (Home, Pay, Cards, Practice, More)
 with every customer page of the website, built with React Native and Expo. Its
 tests use Appium and WebdriverIO on an emulator: each run starts a bank of its
 own, each test makes its own customer, opens the app with its own run key, and
-taps, types and reads the screen like a person. It runs on your PC with
-`npm run test:mobile`, never on the pull-request gate.
+taps, types and reads the screen like a person: 25 tests, from a transfer and
+the keyboard to the back button, rotation, no network, links to a screen and
+Android's permission question, plus 3 in Python. They run on your PC with
+`npm run test:mobile` and `npm run test:mobile:py`, never on the pull-request
+gate; the gate only reads a few files, in seconds.
 
 For more info, see the [phone app documentation](docs/features/mobile-app.md).
 

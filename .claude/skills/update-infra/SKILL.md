@@ -91,7 +91,8 @@ All paths are relative to the repository root.
        Android Studio takes its newest release. The Android SDK parts inside
        it (platform tools, the emulator, the system image) are updated from
        Android Studio's own SDK Manager, not winget. Prove it with
-       `npm.cmd run test:mobile` (expect `1 passed`).
+       `npm.cmd run test:mobile` (expect 25 passing) and `npm.cmd run test:mobile:py`
+       (expect `3 passed`).
    - **He updates these by hand, with VS Code closed:** Git `Git.Git` and
      Node (`OpenJS.NodeJS.LTS`). They can't be replaced while VS Code runs:
      its Git Bash terminals hold Git for Windows (the installer aborts: "The
@@ -176,7 +177,11 @@ All paths are relative to the repository root.
      wheel. A new version that needs a new package gets that package too,
      with its hash (`--require-hashes` refuses anything not listed). Keep the
      file's notes in step. Prove it: `npm run py:setup`, `npm run test:py`,
-     and `npx playwright test tests/e2e/infra/python-suite.spec.ts`.
+     and `npx playwright test tests/e2e/infra/python-suite.spec.ts`. The phone's
+     Python pins (`config/python-mobile-requirements.txt`, since 2026-12-14)
+     follow the same rules, and a package both files pin (h11, idna, certifi,
+     typing-extensions) moves in both at once, to the same version; prove it
+     with `npm run test:mobile:py`.
 9. **Report back**, done first: what moved, what passed, what the user still
    has to do (the "for a person" list, the PC programs from step 7 and
    Jaeger or the Python packages from step 8 still behind), then the one step

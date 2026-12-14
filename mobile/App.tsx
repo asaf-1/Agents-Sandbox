@@ -2,7 +2,8 @@
 // signed-out screens (Sign in, Create an account) or the five tabs (Home,
 // Pay, Cards, Practice, More). Every amount follows the customer's Settings.
 // A test opens it with a link (sandboxbank://open?runKey=…) that hands it the
-// test's run key.
+// test's run key. A link can also name a screen (…&screen=cards, the list is
+// src/links.ts): signed in, the app goes there; signed out, after sign-in.
 
 // React's state and effects, links, the safe area, navigation, and the icons.
 import { useCallback, useEffect, useState } from "react";
@@ -10,8 +11,10 @@ import { ActivityIndicator, Linking, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
+  CommonActions,
   DarkTheme,
   NavigationContainer,
+  createNavigationContainerRef,
   type Theme,
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -27,6 +30,7 @@ import {
 // The bank's calls, money's format, the session, the screens, and the look.
 import { BankError, setRunKey, whoAmI, type BankAccount } from "./src/api";
 import { setMoneyFormat } from "./src/money";
+import { LINK_SCREENS, linkScreenFrom } from "./src/links";
 import { SessionContext } from "./src/session";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { SignUpScreen } from "./src/screens/SignUpScreen";
@@ -107,6 +111,18 @@ const theme: Theme = {
     primary: colors.violetSoft,
   },
 };
+
+// The navigation, for a link that opens a screen.
+const navigationRef = createNavigationContainerRef();
+
+// Whether the signed-in tabs are what the navigation shows now (not the
+// sign-in screens), so a link's screen can be opened.
+function tabsShown(): boolean {
+  const names = navigationRef.isReady()
+    ? (navigationRef.getRootState()?.routeNames ?? [])
+    : [];
+  return names.includes("HomeTab");
+}
 
 // The run key in a link, or null. Read by hand: the phone's URL support is
 // partial.
@@ -189,6 +205,10 @@ export default function App() {
   // message when it can't be reached.
   const [account, setAccount] = useState<BankAccount | null | undefined>();
   const [problem, setProblem] = useState<string | null>(null);
+  // A screen a link asked for, until it is opened, and whether the tabs are
+  // showing (a link's screen opens only then: after sign-in when signed out).
+  const [linkScreen, setLinkScreen] = useState<string | null>(null);
+  const [tabsReady, setTabsReady] = useState(false);
 
   // Ask the bank who is signed in. No answer at all leaves Sign in with the
   // reason on it.
@@ -203,9 +223,11 @@ export default function App() {
   }, []);
 
   // A link that carries a run key: keep it for every call from now on, and
-  // ask the bank again.
+  // ask the bank again. A link that names a screen: open it (below).
   const openLink = useCallback(
     (url: string | null | undefined) => {
+      const screen = linkScreenFrom(url);
+      if (screen) setLinkScreen(screen);
       const key = runKeyFrom(url);
       if (!key) return;
       setRunKey(key);
@@ -213,6 +235,19 @@ export default function App() {
     },
     [refresh],
   );
+
+  // The link's screen, once someone is signed in and the tabs are showing.
+  useEffect(() => {
+    if (!linkScreen || !account || !tabsReady) return;
+    const target = LINK_SCREENS[linkScreen];
+    navigationRef.dispatch(
+      CommonActions.navigate({
+        name: target.tab,
+        params: target.screen ? { screen: target.screen } : undefined,
+      }),
+    );
+    setLinkScreen(null);
+  }, [linkScreen, account, tabsReady]);
 
   // On start: the link the app was opened with, then any link that arrives
   // while it is open. Then ask the bank who is signed in.
@@ -244,7 +279,12 @@ export default function App() {
           <ActivityIndicator color={colors.violetSoft} />
         </View>
       ) : (
-        <NavigationContainer theme={theme}>
+        <NavigationContainer
+          ref={navigationRef}
+          theme={theme}
+          onReady={() => setTabsReady(tabsShown())}
+          onStateChange={() => setTabsReady(tabsShown())}
+        >
           {account ? (
             // Signed in: the five tabs. Back from another tab goes to Home first.
             <SessionContext.Provider value={{ account, setAccount }}>

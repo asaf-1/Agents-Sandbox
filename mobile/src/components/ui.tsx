@@ -5,7 +5,7 @@
 // asked. Text follows the size set in Android's settings.
 
 // React's types, the phone's screen parts, the safe area, and the icon type.
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -16,6 +16,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
   type TextInputProps,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -294,17 +295,24 @@ export function SmallButton({
 }
 
 // A labelled text box. The full-screen keyboard Android shows on a sideways
-// phone is turned off, so the app stays in view.
+// phone is turned off, so the app stays in view. `ref` reaches the box itself,
+// so a form can move the cursor to it (the keyboard's Next key).
 export function Field({
   label,
   testID,
   style,
+  ref,
   ...input
-}: { label: string; testID: string } & TextInputProps) {
+}: {
+  label: string;
+  testID: string;
+  ref?: Ref<TextInputInstance>;
+} & TextInputProps) {
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
+        ref={ref}
         testID={testID}
         accessibilityLabel={label}
         disableFullscreenUI

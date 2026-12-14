@@ -462,12 +462,13 @@ async function runPythonTests(passOn) {
     emulatorProcess.stderr.pipe(emulatorLog, { end: false });
     emulatorProcess.once("exit", () => emulatorLog.end());
 
-    // Wait for "Boot completed" (up to 4 minutes; a stop before it fails at
-    // once), then for adb to see the phone, then check once that Android says
-    // it booted. Events only, no polling and no pause (the iron rule against
-    // flaky tests, 2026-12-13).
+    // Wait for "Boot completed" (up to 8 minutes, for GitHub's machines with
+    // software graphics; the PC boots in about 20 seconds and never waits for
+    // the limit; a stop before it fails at once), then for adb to see the
+    // phone, then check once that Android says it booted. Events only, no
+    // polling and no pause (the iron rule against flaky tests, 2026-12-13).
     try {
-      await bootLine(emulatorProcess, 240_000);
+      await bootLine(emulatorProcess, 480_000);
     } catch (error) {
       cleanUp();
       fail(`${error.message} (its log: ${path.relative(ROOT, EMULATOR_LOG)})`);

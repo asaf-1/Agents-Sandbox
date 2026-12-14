@@ -373,11 +373,24 @@ jobs:
           # pipefail would count as a failure, so it is told that is fine).
           (yes || true) | "$tools/sdkmanager" --licenses > /dev/null
           "$tools/sdkmanager" --install platform-tools emulator "$ANDROID_IMAGE" > /dev/null
+          # One folder for the emulator phones, named for both avdmanager and
+          # the emulator: on the second run (2026-12-14) avdmanager saved the
+          # phone where the emulator did not look ("Unknown AVD name").
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           echo no | "$tools/avdmanager" create avd --force --name "$AVD_NAME" --package "$ANDROID_IMAGE" --device medium_phone
+          # The emulator must see the phone, or stop here and say so.
+          "$ANDROID_HOME/emulator/emulator" -version
+          avds=$("$ANDROID_HOME/emulator/emulator" -list-avds)
+          echo "Phones the emulator sees: $avds"
+          if [[ "$avds" != *"$AVD_NAME"* ]]; then
+            echo "::error::The emulator does not see $AVD_NAME in $ANDROID_AVD_HOME"
+            exit 1
+          fi
           echo "MOBILE_AVD=$AVD_NAME" >> "$GITHUB_ENV"
           # No screen and no sound card here: software graphics, no audio.
           echo "MOBILE_EMULATOR_ARGS=-gpu swiftshader_indirect -no-audio" >> "$GITHUB_ENV"
-          "$ANDROID_HOME/emulator/emulator" -version
 
       # Re-resolved rather than downloaded: same commit plus same inputs yields
       # the same plan, and every shard re-runs the same validation.

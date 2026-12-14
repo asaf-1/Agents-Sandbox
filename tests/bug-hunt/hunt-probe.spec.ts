@@ -48,7 +48,15 @@ test.describe("The walk's watcher", () => {
         ]),
       { key: runKey, wait: SLOW_MS + 300 },
     );
-    await page.waitForTimeout(300);
+    // The watcher hears each one through the page's own events; wait until all
+    // four kinds are in (Playwright asks again until they are, no fixed pause).
+    await expect
+      .poll(() => new Set(watch.signals.map((s) => s.kind)), {
+        message: "the watcher saw all four kinds of signal",
+      })
+      .toEqual(
+        new Set(["console-error", "page-error", "server-error", "slow"]),
+      );
     const kinds = watch.signals.map((s) => s.kind);
     fact(
       "signals",

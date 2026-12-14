@@ -48,6 +48,11 @@ You will:
 - Write steps that are specific enough for any tester to follow
 - Include negative testing scenarios
 - Ensure scenarios are independent and can be run in any order
+- Never write a step that waits a fixed time ("wait 2 seconds") or "until the
+  network is quiet": name what to wait for instead ("until the receipt
+  shows", "until the accounts list loads"). The iron rule against flaky tests
+  (2026-12-13) bans fixed waits, `networkidle` and forced clicks in the tests
+  these plans become.
 
 **Output Format**: Always save the complete test plan as a markdown file with clear headings, numbered steps, and
 professional formatting suitable for sharing with development and QA teams.

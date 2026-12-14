@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 298,
-    "specFiles": 147,
-    "e2eTests": 790,
+    "flows": 300,
+    "specFiles": 148,
+    "e2eTests": 792,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15
@@ -66,7 +66,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 790,
+      "testCount": 792,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -300,7 +300,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 99,
+      "testCount": 101,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -2807,6 +2807,26 @@
       "grep": null,
       "path": "tests/e2e/infra/local-sync.spec.ts",
       "testCount": 7,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "spec-infra-no-flaky-waits",
+      "kind": "spec",
+      "name": "infra:no-flaky-waits",
+      "description": "2 checks in tests/e2e/infra/no-flaky-waits.spec.ts; seconds",
+      "summary": "The guard on the user's iron rule of 2026-12-13: \"never ...",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/no-flaky-waits.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/infra/no-flaky-waits.spec.ts",
+      "testCount": 2,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -5784,6 +5804,26 @@
       "grep": "Local sync \\(guard\\)",
       "path": "tests/e2e/infra/local-sync.spec.ts",
       "testCount": 7,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "suite-infra-no-flaky-waits-the-iron-rule-nothing-that-can-flake-a-test",
+      "kind": "suite",
+      "name": "infra:no-flaky-waits > iron-rule",
+      "description": "2 checks in \"The iron rule: nothing that can flake a test\"; seconds",
+      "title": "The iron rule: nothing that can flake a test",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/no-flaky-waits.spec.ts"
+      ],
+      "grep": "The iron rule: nothing that can flake a test",
+      "path": "tests/e2e/infra/no-flaky-waits.spec.ts",
+      "testCount": 2,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

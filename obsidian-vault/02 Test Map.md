@@ -42,6 +42,13 @@ The two top-level files `tests/e2e/auth.setup.ts` (Admin storageState mint) and 
 - The products come from the test hook `POST /api/bank/test/products` (off when `NODE_ENV=production`); they never show in the catalogue lists.
 - Guarded by `tests/e2e/infra/no-shared-data.spec.ts`, which reads every test file of every kind.
 
+## Iron Rule: Nothing That Can Flake a Test (2026-12-13)
+
+- No fixed wait anywhere in tests, helpers, scripts or workflows: no `waitForTimeout`, no `setTimeout` used to wait, no `sleep`, `time.sleep`, `Start-Sleep` or shell `sleep N`; no `networkidle`; no `click({ force: true })` or any forced action.
+- Wait for the real thing: an element (`expect(...).toBeVisible()`), an answer (`waitForResponse`), a program's ready line (`framework/helpers/processReady.ts`, `scripts/ready-line.js`), a page's data (`waitForTestIds`, `waitForPageData`, `waitForRequestsSettled` in `framework/helpers/pageLoaded.ts`), the page's own frames, or Playwright's clock for the page's timers (`page.clock`).
+- A deadline is fine (a timer that only ends a wait the real event wakes), and so is k6's `sleep()`, a pretend person's pause that shapes the load.
+- Guarded by `tests/e2e/infra/no-flaky-waits.spec.ts`, which reads every test, framework, script and workflow file. The few waits on outside things (retry pauses for Docker Hub, GitHub, Neon and release sites; the GIF recorder's pacing; the k8s canary's Insights probe) are listed there by file, each with why, and the guard fails when one is no longer needed.
+
 ## Load-Bearing Render Contracts (do not break with CSS/markup changes)
 
 These are asserted by tests; visual changes must preserve them (see [[Tasks/010 CSS Polish]] and `docs/css-polish-plan.md`):
@@ -197,7 +204,7 @@ When a new UI-heavy page is added, extend the fixture model instead of scatterin
 - Scenario artifacts are written to `.artifacts/scenarios/<scenario>/`
 - Test run output is written to `.artifacts/test-results`
 - HTML reports are written to `.artifacts/playwright-report`
-- The current full suite count is `791` tests across the `setup`, `authenticated`, and `default` projects (789 passed / 2 skipped); the skips are the live OpenAI smoke (unless `RUN_LIVE_OPENAI_AGENT_TEST=true` and `OPENAI_API_KEY` are set) and the `test.fixme()` stale-CTA healer demo in `tests/e2e/generated/`
+- The current full suite count is `793` tests across the `setup`, `authenticated`, and `default` projects (791 passed / 2 skipped); the skips are the live OpenAI smoke (unless `RUN_LIVE_OPENAI_AGENT_TEST=true` and `OPENAI_API_KEY` are set) and the `test.fixme()` stale-CTA healer demo in `tests/e2e/generated/`
 - Auth storageState is written to `.artifacts/auth/admin.json` by the `setup` project
 
 ## Exact Commands
@@ -208,7 +215,7 @@ When a new UI-heavy page is added, extend the fixture model instead of scatterin
 npm.cmd run test:e2e
 ```
 
-Use this for full regression. Success looks like 789 deterministic tests passing with 2 skipped by default (the live OpenAI smoke and the `tests/e2e/generated/` stale-CTA healer demo), and the HTML report under `.artifacts/playwright-report/`.
+Use this for full regression. Success looks like 791 deterministic tests passing with 2 skipped by default (the live OpenAI smoke and the `tests/e2e/generated/` stale-CTA healer demo), and the HTML report under `.artifacts/playwright-report/`.
 
 ### Run the category suites
 

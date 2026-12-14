@@ -1,10 +1,9 @@
-// Starts the app server as a child process.
+// Starts the app server as a child process, and waits for the moment it says
+// it is ready (no polling and no pause: the iron rule against flaky tests,
+// 2026-12-13).
 const { spawn } = require("child_process");
-
-// Wait the given number of milliseconds.
-async function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+const { once } = require("events");
+const { waitForReadyLine, BANK_READY } = require("../ready-line");
 
 // Whether the server at this address answers the bank's ready check (it
 // answers 200 once the bank's database is up, bank/health.js).
@@ -16,25 +15,6 @@ async function isHealthy(baseUrl) {
   } catch {
     return false;
   }
-}
-
-// Ask every half second until the server is healthy or the time runs out.
-async function waitForHealth(baseUrl, timeoutMs) {
-  // When the wait began.
-  const startedAt = Date.now();
-
-  // Ask until the time is up; a healthy answer ends the wait.
-  while (Date.now() - startedAt < timeoutMs) {
-    if (await isHealthy(baseUrl)) {
-      return true;
-    }
-
-    // Not yet: wait half a second.
-    await sleep(500);
-  }
-
-  // Time ran out.
-  return false;
 }
 
 // Make sure the app runs locally, starting it when it does not. Returns a
@@ -53,28 +33,35 @@ async function ensureLocalServer(options = {}) {
     };
   }
 
-  // Start the server on port 4173, with its output hidden.
+  // Start the server on port 4173; its output is read only for the line it
+  // prints once it is ready.
   const child = spawn(process.execPath, ["server.js", "4173"], {
     cwd,
-    stdio: "ignore",
+    stdio: ["ignore", "pipe", "pipe"],
   });
+  // Keep reading after that line, so a full pipe never stalls it.
+  child.stdout.resume();
+  child.stderr.resume();
 
-  // Wait for it to answer.
-  const ready = await waitForHealth(baseUrl, timeoutMs);
-
-  // No answer in time: stop it and fail.
-  if (!ready) {
+  // Wait for its ready line (or the time limit; a server that stops first
+  // fails at once), then check its ready answer once.
+  try {
+    await waitForReadyLine(child, BANK_READY, timeoutMs, "the local server");
+    if (!(await isHealthy(baseUrl))) {
+      throw new Error(`the local server at ${baseUrl} is not ready`);
+    }
+  } catch (error) {
     child.kill("SIGTERM");
-    throw new Error(`Timed out waiting for the local server at ${baseUrl}.`);
+    throw new Error(
+      `Timed out waiting for the local server at ${baseUrl}: ${error.message}`,
+    );
   }
 
-  // Stops the server this call started.
+  // Stops the server this call started, and waits until it has exited.
   const stop = async () => {
-    // Only while it still runs; then give it a moment to exit.
-    if (!child.killed) {
-      child.kill("SIGTERM");
-      await sleep(300);
-    }
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    child.kill("SIGTERM");
+    await once(child, "exit");
   };
 
   // Started here, so the caller stops it when done.

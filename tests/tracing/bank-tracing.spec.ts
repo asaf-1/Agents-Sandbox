@@ -26,6 +26,11 @@ import {
   startOtlpReceiver,
   type OtlpReceiver,
 } from "../../framework/helpers/otlpReceiver";
+// Waits for the server's ready line.
+import {
+  BANK_READY,
+  waitForReadyLine,
+} from "../../framework/helpers/processReady";
 // The tracing module's pure pieces, checked directly at the end.
 import {
   errorLabel,
@@ -105,17 +110,11 @@ test.beforeAll(async () => {
   server.stdout?.on("data", (chunk) => serverOutput.push(String(chunk)));
   server.stderr?.on("data", (chunk) => serverOutput.push(String(chunk)));
 
-  // Ready when /api/bank/status answers 200; a server that exits first fails.
-  const deadline = Date.now() + 110_000;
-  while (Date.now() < deadline) {
-    if (server.exitCode !== null) break;
-    const ok = await fetch(`${base}/api/bank/status`)
-      .then((answer) => answer.ok)
-      .catch(() => false);
-    if (ok) return;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(`The traced server did not start:\n${serverOutput.join("")}`);
+  // Ready when it prints its ready line (no polling, no pause); a server that
+  // exits first fails at once. Then /api/bank/status must answer 200.
+  await waitForReadyLine(server, BANK_READY, 110_000, "the traced server");
+  const status = await fetch(`${base}/api/bank/status`);
+  expect(status.ok, `the traced server answers once ready`).toBe(true);
 });
 
 // After the tests: stop the server and the pretend viewer.

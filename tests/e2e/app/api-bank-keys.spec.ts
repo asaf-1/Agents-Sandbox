@@ -238,32 +238,43 @@ test.describe("API keys (/api/bank/keys)", () => {
     fact("limit/min", limit);
     const api = await browser.newContext();
 
-    // The limit is per clock minute. Sixty requests take a second or two, so
-    // starting late in a minute would let the count reset mid-loop; wait for
-    // a fresh minute when fewer than fifteen seconds of this one are left.
-    const secondsIntoMinute = new Date().getUTCSeconds();
-    if (secondsIntoMinute > 45) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, (61 - secondsIntoMinute) * 1000),
-      );
-    }
-
-    // Use up the whole minute's allowance.
+    // The limit is per clock minute. Use up the allowance until a request is
+    // refused. A minute that turns over mid-way shows as the remaining count
+    // going up again; the count of allowed requests starts over there, in the
+    // new minute. So no waiting for a fresh minute (the iron rule against
+    // flaky tests, 2026-12-13), and at most two minutes' worth of requests.
+    let allowedThisMinute = 0;
+    let previousRemaining = Number.POSITIVE_INFINITY;
     let last = null;
-    for (let i = 0; i < limit; i += 1) {
-      last = await api.request.get("/api/bank/clock", bearer(token));
-      expect(last.status(), `request ${i + 1}`).toBe(200);
+    let over = null;
+    for (let i = 0; i < limit * 2 + 2; i += 1) {
+      const answer = await api.request.get("/api/bank/clock", bearer(token));
+      if (answer.status() === 429) {
+        over = answer;
+        break;
+      }
+      expect(answer.status(), `request ${i + 1}`).toBe(200);
+      const remaining = Number(answer.headers()["x-ratelimit-remaining"]);
+      if (remaining > previousRemaining) allowedThisMinute = 0;
+      allowedThisMinute += 1;
+      previousRemaining = remaining;
+      last = answer;
     }
+    fact("allowed in the minute it was refused", allowedThisMinute);
+    expect(over, "a request over the minute's limit is refused").not.toBeNull();
+    expect(
+      allowedThisMinute,
+      "the whole minute's allowance was allowed first",
+    ).toBe(limit);
     expect(last!.headers()["x-ratelimit-remaining"]).toBe("0");
 
-    // One more is refused, saying how many seconds to wait.
-    const over = await api.request.get("/api/bank/clock", bearer(token));
-    expect(over.status()).toBe(429);
-    const body = await over.json();
+    // The refusal says how many seconds to wait.
+    expect(over!.status()).toBe(429);
+    const body = await over!.json();
     expect(body.code).toBe("KEY_RATE_LIMITED");
     expect(body.retryAfterSeconds).toBeGreaterThanOrEqual(1);
-    expect(Number(over.headers()["retry-after"])).toBe(body.retryAfterSeconds);
-    expect(over.headers()["x-ratelimit-limit"]).toBe(String(limit));
+    expect(Number(over!.headers()["retry-after"])).toBe(body.retryAfterSeconds);
+    expect(over!.headers()["x-ratelimit-limit"]).toBe(String(limit));
     await api.close();
   });
 

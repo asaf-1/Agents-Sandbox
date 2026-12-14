@@ -26,6 +26,14 @@ application behavior.
   - Includes a comment with the step text before each step execution. Do not duplicate comments if step requires
     multiple actions.
   - Always use best practices from the log when generating tests.
+  - **Iron rule (2026-12-13): nothing that can flake a test.** Never write a
+    fixed wait (`page.waitForTimeout`, a `setTimeout` used to wait, any
+    sleep), never wait for `networkidle`, and never force an action
+    (`click({ force: true })` and the like). Wait for the real thing: an
+    element (`await expect(...).toBeVisible()`), an answer
+    (`page.waitForResponse`), or a page's data (`waitForTestIds` in
+    `framework/helpers/pageLoaded.ts`). `tests/e2e/infra/no-flaky-waits.spec.ts`
+    fails the build on any of these.
 
    <example-generation>
    For following plan:

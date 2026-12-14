@@ -8,7 +8,7 @@
 // Node's file and path tools, and Playwright's page and answer types.
 import fs from "node:fs";
 import path from "node:path";
-import type { Page, Response } from "@playwright/test";
+import { expect, type Page, type Response } from "@playwright/test";
 // Signals, findings and the slow-answer limit.
 import {
   SLOW_MS,
@@ -21,6 +21,12 @@ import {
   type Pass,
   type Signal,
 } from "./findings";
+// Waits for a page's data (no Loading… line left, its requests settled).
+import {
+  countRequests,
+  waitForPageData,
+  waitForRequestsSettled,
+} from "../pageLoaded";
 
 // What one walk needs: who it is, whether it presses buttons, where to save
 // its screenshots, and how many pages it may open.
@@ -153,13 +159,24 @@ export class PageWatch {
   }
 }
 
-// Waits for a page to settle: its requests done (or five seconds), then a beat
-// for the last render.
+// Waits for a page to settle: first it has drawn something (its content, Page
+// not found, or the error screen), so a page still mounting is never taken for
+// a blank one; then no Loading… line is left and its requests have settled.
+// Each step gives up after five seconds and the walk moves on (a page that
+// stays blank is then a real finding). No network-quiet guess and no fixed
+// pause (the iron rule against flaky tests, 2026-12-13).
 async function settle(page: Page): Promise<void> {
-  await page
-    .waitForLoadState("networkidle", { timeout: 5_000 })
+  const drawn = async () =>
+    (await showsNotFound(page)) ||
+    (await page.getByTestId("app-error").count()) > 0 ||
+    ((await page.getByTestId("app-main").count()) > 0 &&
+      !(await mainIsEmpty(page)));
+  await expect
+    .poll(drawn, { timeout: 5_000 })
+    .toBe(true)
     .catch(() => {});
-  await page.waitForTimeout(300);
+  await waitForPageData(page, { timeout: 5_000 }).catch(() => {});
+  await waitForRequestsSettled(page, { timeout: 5_000 }).catch(() => {});
 }
 
 // The app's own links on the page (inside /app), and its download links
@@ -194,6 +211,8 @@ export async function walkSite(
 ): Promise<WalkResult> {
   const origin = new URL(options.base).origin;
   const watch = new PageWatch(page, origin);
+  // Count the page's requests from the first page on, for settle().
+  countRequests(page);
   const maxPages = options.maxPages ?? 80;
   // The pages still to open (with the page whose link led there), the
   // addresses already queued, and how many of each pattern were opened.

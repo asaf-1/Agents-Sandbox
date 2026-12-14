@@ -32,6 +32,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
+// Waits for a server's ready line.
+const { waitForReadyLine } = require("../ready-line");
 
 // The repo's root folder.
 const ROOT = path.resolve(__dirname, "..", "..");
@@ -65,24 +67,46 @@ function startServer(label, args, cwd, env, url, healthPath) {
   child.stdout.on("data", (chunk) => (log += chunk));
   child.stderr.on("data", (chunk) => (log += chunk));
 
-  // Ask the health check every tenth of a second, for up to 30 seconds; a
-  // server that quits ends the wait.
+  // Wait for the line it prints once it listens, the one with its own address
+  // (the bank: "running at http://…", the runner: "test runner UI on
+  // http://…"), up to 30 seconds; a server that quits ends the wait at once.
+  // Then its health check must answer once. No polling and no pause (the
+  // iron rule against flaky tests, 2026-12-13).
+  const ownAddress = new RegExp(url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const ready = (async () => {
-    for (let attempt = 0; attempt < 300; attempt += 1) {
-      try {
-        const response = await fetch(`${url}${healthPath}`);
-        if (response.ok) return;
-      } catch {
-        // not up yet
-      }
-      if (child.exitCode !== null) break;
-      await sleep(100);
+    try {
+      await waitForReadyLine(child, ownAddress, 30_000, label);
+      const response = await fetch(`${url}${healthPath}`);
+      if (!response.ok) throw new Error(`health answered ${response.status}`);
+    } catch (error) {
+      throw new Error(
+        `${label} did not start: ${error.message}\n${log.slice(-2000)}`,
+      );
     }
-    throw new Error(`${label} did not start:\n${log.slice(-2000)}`);
   })();
 
   // The process, and the promise that it is up.
   return { child, ready };
+}
+
+// A page at rest for a screenshot: fonts loaded, every animation that ends has
+// ended, then two frames drawn.
+async function settled(page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().endTime !== Infinity,
+        )
+        .map((animation) => animation.finished.catch(() => undefined)),
+    );
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+  });
 }
 
 // One story: a name, the server it needs, and its steps. Each step does
@@ -101,8 +125,11 @@ class Story {
 
   // Wait, take the screenshot, and note the frame with its caption.
   async frame(caption, options = {}) {
-    // Let fonts, transitions and live prices settle.
-    await sleep(options.settle ?? 500);
+    // Let fonts and transitions settle, by the page's own events: fonts
+    // loaded, every animation that ends has ended (endless ones, like the
+    // home picture's coins, are left running), then two drawn frames. No
+    // fixed pause (the iron rule against flaky tests, 2026-12-13).
+    await settled(this.page);
     const file = `${String(this.frames.length + 1).padStart(2, "0")}.png`;
     await this.page.screenshot({ path: path.join(this.dir, file) });
     this.frames.push({
@@ -165,14 +192,12 @@ async function bankTour(page) {
   await page.getByTestId("market-list").waitFor();
   await story.frame(
     "Eight coins with live practice prices that belong to each visitor alone",
-    { settle: 1500 },
   );
 
   // One coin's page.
   await page.goto(`${SITE}/app/markets/BTC`);
   await page.getByTestId("coin-price").waitFor();
   await story.frame("Each coin has its own page and chart", {
-    settle: 1500,
     key: "bank-coin",
   });
 
@@ -249,9 +274,7 @@ async function practiceMode(page) {
     .fill((picked.amountCents / 100).toFixed(2));
   await page.getByTestId("loan-term").selectOption(String(picked.termMonths));
   await page.getByTestId("loan-quote").waitFor();
-  await story.frame("Ask for a loan quote, as a customer would", {
-    settle: 1200,
-  });
+  await story.frame("Ask for a loan quote, as a customer would");
 
   // Open the schedule, and outline its last row.
   await page.getByTestId("quote-toggle-schedule").click();
@@ -442,9 +465,7 @@ async function runner(page) {
   await page
     .locator('[data-testid="rail-step"][data-stage="tests"][data-state="run"]')
     .waitFor({ timeout: 20_000 });
-  await story.frame("The run, live: Plan, then the tests, then the report", {
-    settle: 300,
-  });
+  await story.frame("The run, live: Plan, then the tests, then the report");
 
   // Wait for the failure.
   await page
@@ -493,7 +514,6 @@ async function runnerReports(page) {
   await page.getByTestId("report-runs").filter({ hasNotText: "—" }).waitFor();
   await story.frame("Reports: two weeks of runs, as pass rates and charts", {
     key: "runner-reports",
-    settle: 300,
   });
 
   // The pass-rate chart.
@@ -504,9 +524,7 @@ async function runnerReports(page) {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.getByTestId("reports-flow").selectOption("group-regression");
   await page.getByTestId("report-runs").filter({ hasNotText: "—" }).waitFor();
-  await story.frame("Filter by flow, person, period or outcome", {
-    settle: 400,
-  });
+  await story.frame("Filter by flow, person, period or outcome");
 
   // The Triage tab, for every flow.
   await page.getByTestId("tab-triage").click();
@@ -516,9 +534,7 @@ async function runnerReports(page) {
     .catch(() => {});
   await page.getByTestId("triage-flow").selectOption("");
   await page.getByTestId("triage-test").first().waitFor();
-  await story.frame("Triage: what fails most, what is flaky, and why", {
-    settle: 400,
-  });
+  await story.frame("Triage: what fails most, what is flaky, and why");
 
   // Open the first failure.
   const first = page.getByTestId("triage-test").first();
@@ -668,7 +684,6 @@ async function tracing(page) {
   await page.getByRole("heading", { name: /\d+ traces?/ }).waitFor();
   await story.frame(
     "Tracing on: every request the bank answers lands in Jaeger, on your PC",
-    { settle: 800 },
   );
 
   // One request and its queries.
@@ -679,21 +694,20 @@ async function tracing(page) {
     .waitFor();
   await story.frame(
     "One sign-in: the request on top, and every database query it ran, each timed",
-    { settle: 800 },
   );
 
   // The delete with practice mode off: the query checks the owner.
   await openPayeeQuery(page, refusedTrace);
   await story.frame(
     "Bob deletes Alice's payee and gets 404: the query checks the owner (user_id = $2)",
-    { settle: 800, hold: 2 },
+    { hold: 2 },
   );
 
   // The same delete with practice mode on: the owner check is gone.
   await openPayeeQuery(page, allowedTrace);
   await story.frame(
     "Practice mode on: 200, and the trace shows why. The owner check is gone",
-    { settle: 800, hold: 2, key: "tracing-payee-trace" },
+    { hold: 2, key: "tracing-payee-trace" },
   );
 
   // The same bug from its own test: `npm run test:traced` runs the planted
@@ -725,7 +739,7 @@ async function tracing(page) {
     .waitFor();
   await story.frame(
     "From the test itself: its steps (blue) and the bank's spans (orange) on one timeline",
-    { settle: 800, hold: 2 },
+    { hold: 2 },
   );
 
   // Close the two customers' cookie jars, and write the story's frames.json.

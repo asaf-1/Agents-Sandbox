@@ -86,12 +86,22 @@ test.describe("The home page picture", () => {
     await page.goto("/app");
     await expect(page.getByTestId("hero-art")).toBeVisible();
 
-    // Wait for the loop to place the coins, then take two readings.
+    // Wait for the loop to place the coins, take a reading, then wait until
+    // every coin has moved from it (Playwright asks again until they have; no
+    // fixed pause, the iron rule against flaky tests, 2026-12-13).
     await expect
       .poll(async () => (await coins(page))[0].transform)
       .toContain("translate");
     const first = await coins(page);
-    await page.waitForTimeout(1000);
+    await expect
+      .poll(
+        async () =>
+          (await coins(page)).every(
+            (coin, index) => coin.transform !== first[index].transform,
+          ),
+        { message: "every coin moves from where it was" },
+      )
+      .toBe(true);
     const second = await coins(page);
     fact("first", first);
     fact("second", second);
@@ -110,7 +120,7 @@ test.describe("The home page picture", () => {
   // Reduced motion: the picture stands still.
   test("with reduced motion the coins stand still", async ({ page }) => {
     expected(
-      "with prefers-reduced-motion: reduce, the coins are placed and do not move over a second, and the core faces front",
+      "with prefers-reduced-motion: reduce, the coins are placed and do not move over 60 drawn frames, and the core faces front",
     );
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/app");
@@ -118,15 +128,43 @@ test.describe("The home page picture", () => {
       .poll(async () => (await coins(page))[0].transform)
       .toContain("translate");
     const first = await coins(page);
-    await page.waitForTimeout(1000);
-    const second = await coins(page);
+    // Watch 60 frames the page draws (about a second): moving coins change
+    // place within them, standing ones never do. Counted in the page's own
+    // frames, not by a clock.
+    const moved = await page.evaluate(
+      ({ frames, start }) =>
+        new Promise<number>((resolve) => {
+          let left = frames;
+          let changes = 0;
+          const look = () => {
+            const now = [0, 1, 2].map((index) => {
+              const front = document.querySelector(
+                `[data-testid="hero-coin-front-${index}"]`,
+              );
+              const back = document.querySelector(
+                `[data-testid="hero-coin-back-${index}"]`,
+              );
+              const shown =
+                front?.getAttribute("visibility") === "visible" ? front : back;
+              return shown?.getAttribute("transform") ?? "";
+            });
+            if (now.some((transform, index) => transform !== start[index])) {
+              changes += 1;
+            }
+            left -= 1;
+            if (left === 0) resolve(changes);
+            else requestAnimationFrame(look);
+          };
+          requestAnimationFrame(look);
+        }),
+      { frames: 60, start: first.map((coin) => coin.transform) },
+    );
     fact(
       "transforms",
       first.map((coin) => coin.transform),
     );
-    expect(second.map((coin) => coin.transform)).toEqual(
-      first.map((coin) => coin.transform),
-    );
+    fact("frames with a coin moved (of 60)", moved);
+    expect(moved, "no coin moved in 60 drawn frames").toBe(0);
     // The core faces front and stays so.
     expect(await coreWidth(page)).toBeCloseTo(1, 3);
   });

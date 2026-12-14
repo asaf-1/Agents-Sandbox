@@ -204,7 +204,7 @@ test.describe("Website tests as Kubernetes Jobs (guard)", () => {
   // second net; it runs as the Playwright image's own non-root user.
   test("the test image keeps private files out and runs as a non-root user", () => {
     expected(
-      "built from git ls-files --exclude-standard, which lists no md/, .env or private note; the ignore file names them too; FROM the Dockerfile.e2e image (no pin of its own); USER 1001; the notes git tracks are in, set aside for a writable copy",
+      "built from git ls-files --exclude-standard, which lists no md/, .env or private note; the ignore file names them too; FROM the Dockerfile.e2e image (no pin of its own); USER 1001; the notes git tracks are in, set aside for a writable copy; the website's pages built in",
     );
     const launcher = text("scripts/k8s-jobs.js");
     expect(launcher, "the image is built from git's list").toMatch(
@@ -251,6 +251,10 @@ test.describe("Website tests as Kubernetes Jobs (guard)", () => {
       /^FROM .*(@sha256:|mcr\.microsoft\.com)/m,
     );
     expect(dockerfile, "not root").toMatch(/^USER 1001:1001$/m);
+    expect(
+      dockerfile,
+      "builds the website's pages, which a spec that starts its own bank in the pod opens",
+    ).toMatch(/^RUN npm run build$/m);
   });
 
   // The verdicts come from the end of each part's log; the options stay in

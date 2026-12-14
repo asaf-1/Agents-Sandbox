@@ -21,6 +21,8 @@ import {
   uniqueEmail,
   usd,
 } from "../../../framework/helpers/bank";
+// Waits for what a page shows once its data has arrived.
+import { waitForTestIds } from "../../../framework/helpers/pageLoaded";
 
 // Sandbox Bank money in the React app (/app/bank...). Each test signs up its
 // own customer through page.request, which shares the page's cookies, so the
@@ -500,14 +502,20 @@ test.describe("Sandbox Bank money (/app/bank)", () => {
     );
     await signUpCustomer(page.request, "Accessible Customer");
     const [checking] = (await moneyAccounts(page.request)).accounts;
-    for (const path of [
-      "/app/bank",
-      `/app/bank/accounts/${checking.id}`,
-      "/app/bank/transfer",
-    ]) {
+    // Each page, and what it shows once its data has arrived (the scan reads
+    // the filled page; no network-quiet guess).
+    const pages: [string, string[][]][] = [
+      ["/app/bank", [["bank-total"], ["bank-activity", "bank-activity-empty"]]],
+      [
+        `/app/bank/accounts/${checking.id}`,
+        [["account-balance"], ["history-table", "history-empty"]],
+      ],
+      ["/app/bank/transfer", [["transfer-form"]]],
+    ];
+    for (const [path, parts] of pages) {
       await page.goto(path);
       await expect(page.getByTestId("app-heading")).toBeVisible();
-      await page.waitForLoadState("networkidle");
+      await waitForTestIds(page, ...parts);
       const results = await new AxeBuilder({ page })
         .include('[data-testid="app-main"]')
         .analyze();

@@ -12,6 +12,8 @@ import { createServer, type AddressInfo } from "node:net";
 import fs from "node:fs";
 import { once } from "node:events";
 import path from "node:path";
+// Waits for the bank's ready line (shared with the Playwright helpers).
+import { BANK_READY, waitForReadyLine } from "../helpers/processReady";
 
 // The repository, where server.js is, and this run's output folder.
 const ROOT = path.resolve(__dirname, "..", "..");
@@ -29,7 +31,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-// Starts server.js and waits until the bank answers.
+// Starts server.js and waits until the bank says it is ready.
 export async function startBankServer(): Promise<{
   baseURL: string;
   port: number;
@@ -42,14 +44,18 @@ export async function startBankServer(): Promise<{
   delete env.DATABASE_URL;
   delete env.OTEL_EXPORTER_OTLP_ENDPOINT;
 
-  // Its output goes to a log file for this run.
+  // Its output goes to a log file for this run, and is read as it comes, for
+  // the line that says it is ready.
   fs.mkdirSync(OUT, { recursive: true });
-  const log = fs.openSync(path.join(OUT, "bank.log"), "w");
+  const log = fs.createWriteStream(path.join(OUT, "bank.log"));
   const child = spawn(process.execPath, ["server.js", String(port)], {
     cwd: ROOT,
     env,
-    stdio: ["ignore", log, log],
+    stdio: ["ignore", "pipe", "pipe"],
   });
+  child.stdout.pipe(log, { end: false });
+  child.stderr.pipe(log, { end: false });
+  child.once("exit", () => log.end());
 
   // Stops it and waits for it to be gone.
   const stop = async () => {
@@ -58,26 +64,19 @@ export async function startBankServer(): Promise<{
     await once(child, "exit");
   };
 
-  // Ask the bank until it answers, or give up and say where its log is.
-  const deadline = Date.now() + START_TIMEOUT_MS;
-  for (;;) {
-    if (child.exitCode !== null) {
-      throw new Error(
-        `the bank exited while starting; see .artifacts/mobile/bank.log`,
-      );
+  // Wait for the line it prints once it is ready (no polling, no pause), then
+  // check once that the bank answers.
+  try {
+    await waitForReadyLine(child, BANK_READY, START_TIMEOUT_MS, "the bank");
+    const response = await fetch(`${baseURL}/api/bank/status`);
+    if (!response.ok) {
+      throw new Error(`the bank answered ${response.status} once ready`);
     }
-    try {
-      const response = await fetch(`${baseURL}/api/bank/status`);
-      if (response.ok) return { baseURL, port, stop };
-    } catch {
-      // Not listening yet.
-    }
-    if (Date.now() > deadline) {
-      await stop();
-      throw new Error(
-        `the bank did not start in ${START_TIMEOUT_MS / 1000} s; see .artifacts/mobile/bank.log`,
-      );
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
+  } catch (error) {
+    await stop();
+    throw new Error(
+      `${(error as Error).message}\n(full log: .artifacts/mobile/bank.log)`,
+    );
   }
+  return { baseURL, port, stop };
 }

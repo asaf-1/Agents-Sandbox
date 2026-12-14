@@ -122,17 +122,25 @@ jobs:
         run: |
           mkdir -p .artifacts
 
-          # The bank's own ready check: its database answers and every
-          # migration ran (bank/health.js). A 503 while it starts fails curl
-          # -f, so the loop asks again.
-          for _ in {1..30}; do
+          # Wait for the line the bank prints once its database is up, every
+          # migration ran and its port is open ("... running at http://...",
+          # server.js), never by asking on a timer (the iron rule against
+          # flaky tests, 2026-12-13). The log is followed until the app stops
+          # (the container's own log, or the host app's file until its pid
+          # ends), so an app that stops while starting fails at once; 60 s is
+          # the upper bound only.
+          if [ "$CANARY_DOCKER_ENABLED" = "true" ]; then
+            follow_log() { docker logs -f "$CANARY_CONTAINER" 2>&1; }
+          else
+            follow_log() { tail -n +1 -f --pid="$(cat .artifacts/canary-host.pid)" .artifacts/canary-host.log; }
+          fi
+          if timeout 60 grep -m1 -q "running at http://" <(follow_log); then
+            # Then the bank's own ready check answers once: its database
+            # answers and every migration ran (bank/health.js).
             if curl -fsS "$CANARY_URL/api/bank/health/ready" -o .artifacts/canary-health.json; then
-              node -e "const fs = require('fs'); const body = JSON.parse(fs.readFileSync('.artifacts/canary-health.json', 'utf8')); console.log('ready:', JSON.stringify(body)); process.exit(body.status === 'ready' ? 0 : 1)"
-              exit 0
+              node -e "const fs = require('fs'); const body = JSON.parse(fs.readFileSync('.artifacts/canary-health.json', 'utf8')); console.log('ready:', JSON.stringify(body)); process.exit(body.status === 'ready' ? 0 : 1)" && exit 0
             fi
-
-            sleep 2
-          done
+          fi
 
           if [ "$CANARY_DOCKER_ENABLED" = "true" ]; then
             docker ps -a || true

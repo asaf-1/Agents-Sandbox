@@ -321,13 +321,27 @@ test.describe("Addresses", () => {
     page,
   }) => {
     expected(
-      "#/runs/1 opens the run page with 'Could not load this run' and the server's 'was not found'; at most three requests for it in 16 seconds",
+      "#/runs/1 opens the run page with 'Could not load this run' and the server's 'was not found'; three requests for it in all (at 0, 5 and 10 s of the page's clock), then none over three more refresh periods",
     );
-    // Every request for run 1's detail, counted.
+    // Every request for run 1's detail, and every answer to one, counted.
+    const isRun1 = (url: string) => new URL(url).pathname === "/api/runs/1";
     let asked = 0;
+    let answered = 0;
     page.on("request", (request) => {
-      if (new URL(request.url()).pathname === "/api/runs/1") asked += 1;
+      if (isRun1(request.url())) asked += 1;
     });
+    const onAnswer = (request: { url(): string }) => {
+      if (isRun1(request.url())) answered += 1;
+    };
+    page.on("requestfinished", onAnswer);
+    page.on("requestfailed", onAnswer);
+
+    // The page's clock is the test's, paused: its five-second refreshes run
+    // only when the test moves it on, so nothing waits by the real clock (the
+    // iron rule against flaky tests, 2026-12-13).
+    const start = new Date("2026-01-05T09:00:00Z");
+    await page.clock.install({ time: start });
+    await page.clock.pauseAt(new Date(start.getTime() + 1_000));
 
     await test.step("open #/runs/1", async () => {
       await page.goto("/#/runs/1");
@@ -341,14 +355,41 @@ test.describe("Addresses", () => {
       ).toContainText("was not found");
     });
 
-    await test.step("wait three refreshes and more", async () => {
-      // Five-second refreshes: tries at 0, 5 and 10 seconds, then none.
-      await page.waitForTimeout(16_000);
+    await test.step("move the page's clock on, one refresh at a time", async () => {
+      // The first try has been answered.
+      await expect
+        .poll(() => answered, { message: "the first try was answered" })
+        .toBe(asked);
+      expect(asked, "one try on opening the page").toBe(1);
+      // Five-second refreshes: the page plans the next one only after the
+      // last is answered, so move on one refresh at a time and wait for each
+      // try and its answer, by Playwright's own events.
+      for (const tries of [2, 3]) {
+        await page.clock.runFor(5_000);
+        await expect
+          .poll(() => asked, { message: `the page asked again (try ${tries})` })
+          .toBe(tries);
+        await expect
+          .poll(() => answered, { message: `try ${tries} was answered` })
+          .toBe(tries);
+      }
+      // Three more refresh periods. Then one request of the test's own:
+      // request events arrive in order, so once it is seen, any try the page
+      // started before it has been counted.
+      await page.clock.runFor(15_000);
+      await Promise.all([
+        page.waitForRequest((request) =>
+          request.url().includes("/test-marker-after-refreshes"),
+        ),
+        page.evaluate(() =>
+          fetch("/test-marker-after-refreshes").catch(() => undefined),
+        ),
+      ]);
       fact("requests for run 1", asked);
       expect(
         asked,
         "the page stops asking for a run that is not there after three tries",
-      ).toBeLessThanOrEqual(3);
+      ).toBe(3);
     });
   });
 

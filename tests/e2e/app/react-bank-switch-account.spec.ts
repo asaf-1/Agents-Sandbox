@@ -22,10 +22,12 @@ import { navLink } from "../../../framework/helpers/nav";
 // on its way and empties the bank's cache when the account changes.
 // Everything after the first page load moves inside the app, never with
 // page.goto: a fresh load empties the cache by itself and would hide the bug.
-
-// How long B's accounts are held back, so a flash would be on screen long
-// enough to be seen.
-const HOLD_MS = 2_000;
+//
+// B's accounts are held back until the test lets them through, so the page
+// sits in the moment a flash would show for as long as the test looks, by
+// the test's own hand and not a timer; and a watcher inside the page records
+// any moment A's card is drawn (the iron rule against flaky tests,
+// 2026-12-13).
 
 test("after switching accounts, the next person never sees the last person's accounts", async ({
   page,
@@ -33,7 +35,7 @@ test("after switching accounts, the next person never sees the last person's acc
   baseURL,
 }) => {
   expected(
-    "A logs out, B logs in with B's accounts held back 2 s: A's account card never appears, B's does",
+    "A logs out, B logs in with B's accounts held back until the test lets them through: A's account card never appears, B's does",
   );
 
   // Two customers, each signed up on a request context of their own, so the
@@ -84,10 +86,21 @@ test("after switching accounts, the next person never sees the last person's acc
     ).toContainText("Guest");
   });
 
-  // From here on the accounts list is held back, like a slow connection.
-  await test.step("hold back the accounts list for 2 seconds", async () => {
+  // From here on the accounts list is held back, like a slow connection,
+  // until the test lets it through. `held` resolves once the first request
+  // for it is waiting.
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let markHeld!: () => void;
+  const held = new Promise<void>((resolve) => {
+    markHeld = resolve;
+  });
+  await test.step("hold back the accounts list until the test lets it through", async () => {
     await page.route(/\/api\/bank\/accounts(\?|$)/, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, HOLD_MS));
+      markHeld();
+      await released;
       await route.continue();
     });
   });
@@ -99,21 +112,44 @@ test("after switching accounts, the next person never sees the last person's acc
   });
 
   await test.step("open the Bank page as B, and watch for A's account", async () => {
-    // Watching starts before the click, so a flash can't be missed; it ends a
-    // second after B's accounts are let through.
-    const sawA = page
-      .getByTestId(`bank-account-card-${a.accountId}`)
-      .waitFor({ state: "attached", timeout: HOLD_MS + 1_000 })
-      .then(
-        () => true,
-        () => false,
-      );
+    // A watcher inside the page notes any moment A's card is drawn, from now
+    // on, so a flash can't be missed however short.
+    await page.evaluate((cardId) => {
+      const flag = window as unknown as { sawA: boolean };
+      flag.sawA = false;
+      const check = () => {
+        if (document.querySelector(`[data-testid="${cardId}"]`))
+          flag.sawA = true;
+      };
+      new MutationObserver(check).observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+      check();
+    }, `bank-account-card-${a.accountId}`);
     await (await navLink(page, "nav-link-bank")).click();
+
+    // While B's accounts are held: the Bank page is open, and A's card is not
+    // on it (the moment the old bug showed it).
+    await held;
+    await expect(
+      page.getByTestId("bank-page"),
+      "the Bank page is open",
+    ).toBeVisible();
+    await expect(
+      page.getByTestId(`bank-account-card-${a.accountId}`),
+      "A's account is not on B's Bank page while B's accounts are on their way",
+    ).toHaveCount(0);
+
+    // B's accounts arrive, and B's card shows.
+    release();
     await expect(
       page.getByTestId(`bank-account-card-${b.accountId}`),
       "B sees their own account once it arrives",
-    ).toBeVisible({ timeout: HOLD_MS + 8_000 });
-    const flashed = await sawA;
+    ).toBeVisible();
+    const flashed = await page.evaluate(
+      () => (window as unknown as { sawA: boolean }).sawA,
+    );
     fact("A's account shown to B", flashed);
     expect(flashed, "A's account never appeared on B's Bank page").toBe(false);
   });

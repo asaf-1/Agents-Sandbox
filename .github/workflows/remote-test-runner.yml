@@ -359,6 +359,12 @@ jobs:
           ANDROID_IMAGE: system-images;android-37.0;google_apis_playstore;x86_64
           AVD_NAME: ci-phone
         run: |
+          # The emulator program loads the PulseAudio library at start, even
+          # with sound off, and GitHub's Ubuntu image lacks it (found on the
+          # first run, 2026-12-14: "libpulse.so.0: cannot open shared object
+          # file"). From Ubuntu's own installer, which checks its packages.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libpulse0 > /dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm

@@ -1,4 +1,4 @@
-// The first phone test (Part 1 of md/plans/mobile-app-plan.md): a customer of
+// The first phone test (Part 2 of md/plans/mobile-app-plan.md): a customer of
 // this test's own signs in on the Android app by typing, Home greets them and
 // shows their accounts, and Profile shows who they are. It proves every piece
 // end to end: the app, the emulator, Appium, the run's own bank (through adb
@@ -8,8 +8,9 @@
 // The test's own customer and run key, opening the app, the result block, and
 // the screens.
 import { uniqueRunKey } from "../../framework/helpers/testData";
-import { openWithRunKey } from "../../framework/mobile/app";
-import { signUpCustomer } from "../../framework/mobile/bankApi";
+import { scrollTo } from "../../framework/mobile/android";
+import { openWithRunKey, signInOnPhone } from "../../framework/mobile/app";
+import { signInAnswer, signUpCustomer } from "../../framework/mobile/bankApi";
 import { expected, fact, step } from "../../framework/mobile/resultBlock";
 import { HomeScreen } from "../../framework/mobile/screens/HomeScreen";
 import { LoginScreen } from "../../framework/mobile/screens/LoginScreen";
@@ -71,6 +72,77 @@ describe("Signing in on the phone app", () => {
       });
       await expect(profile.email).toHaveText(customer.email, {
         message: "Profile shows the customer's own email",
+      });
+    });
+  });
+
+  it("a wrong password shows the bank's own message and stays on Sign in", async () => {
+    expected(
+      "with a wrong password the app shows the same message the bank gives, and Home never opens",
+    );
+
+    // The test's own customer, and the bank's words for a wrong password.
+    const customer = await step("sign up a customer of this test's own", () =>
+      signUpCustomer(),
+    );
+    const wrong = `${customer.password}-wrong`;
+    const bank = await step("ask the bank what it says to that password", () =>
+      signInAnswer(customer.email, wrong),
+    );
+    fact("bank said", `${bank.status} ${bank.message}`);
+
+    // The app, the same password typed in.
+    await step("open the app and type the wrong password", async () => {
+      await openWithRunKey(uniqueRunKey("mobile-wrong-password"));
+      await login.signIn(customer.email, wrong);
+    });
+
+    // The bank's message on Sign in, and Sign in still showing.
+    await step("Sign in shows the bank's message and stays", async () => {
+      await expect(login.error).toHaveText(bank.message, {
+        message: "the app shows the bank's own message for a wrong password",
+      });
+      await expect(login.page).toBeDisplayed({
+        message: "the app stays on Sign in",
+      });
+      await expect(home.page).not.toBeExisting({
+        message: "Home never opens with a wrong password",
+      });
+    });
+  });
+
+  it("signing out from Profile goes back to Sign in, and Back does not return", async () => {
+    expected(
+      "Sign out on Profile shows Sign in without the customer's email, and Android's Back from there does not reopen Home",
+    );
+
+    // A customer of the test's own, signed in.
+    const customer = await step("sign up a customer of this test's own", () =>
+      signUpCustomer(),
+    );
+    await signInOnPhone(customer, uniqueRunKey("mobile-sign-out"));
+
+    // Profile's Sign out, at the bottom of the screen.
+    await step("open Profile and press Sign out", async () => {
+      await tabs.openMore("profile");
+      await profile.page.waitForDisplayed();
+      await (await scrollTo("profile-signout")).click();
+    });
+
+    // Sign in, without the customer's email, and Back does not bring the
+    // signed-in screens back.
+    await step("Sign in shows, without the customer's email", async () => {
+      await expect(login.page).toBeDisplayed({
+        message: "signing out shows Sign in",
+      });
+      await expect(login.email).not.toHaveText(customer.email, {
+        message: "the email box does not keep the signed-out customer's email",
+      });
+    });
+    await step("Android's Back does not reopen Home", async () => {
+      await driver.back();
+      await expect(home.page).not.toBeExisting({
+        message: "Back after signing out never shows Home",
       });
     });
   });

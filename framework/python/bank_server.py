@@ -97,7 +97,11 @@ def _start_and_wait(
                 woke.set()
         woke.set()  # The output ended: the server stopped.
 
-    threading.Thread(target=pump, name=f"{what} output", daemon=True).start()
+    reader = threading.Thread(target=pump, name=f"{what} output", daemon=True)
+    reader.start()
+    # Kept with the process, so _stop can let it finish before closing the
+    # pipe it reads.
+    process.output_reader = reader
     if not woke.wait(timeout_s):
         _stop(process)
         raise RuntimeError(f"{what} did not start in {timeout_s} s:\n{_tail(log, path)}")
@@ -110,7 +114,12 @@ def _start_and_wait(
     return process
 
 
-# Stops a server and waits for it to be gone.
+# Stops a server and waits for it to be gone, then closes its output pipe once
+# the reader thread has read to the end (it ends with the output, an event, not
+# a clock; the timeout is an upper bound only). An open pipe left to the
+# garbage collector raises a ResourceWarning, which pytest's
+# `filterwarnings = error` fails the run on, whenever the collection happens to
+# fall inside a test (found 2026-12-14, on the phone's Python run).
 def _stop(process: subprocess.Popen) -> None:
     if process.poll() is None:
         process.terminate()
@@ -119,6 +128,16 @@ def _stop(process: subprocess.Popen) -> None:
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait()
+    reader = getattr(process, "output_reader", None)
+    if reader is not None:
+        reader.join(timeout=10)
+    if process.stdout is not None and not reader_alive(reader):
+        process.stdout.close()
+
+
+# Whether a reader thread is still reading (it would fail on a closed pipe).
+def reader_alive(reader) -> bool:
+    return reader is not None and reader.is_alive()
 
 
 class BankServer:

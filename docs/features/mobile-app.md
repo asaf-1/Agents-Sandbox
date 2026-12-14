@@ -7,6 +7,8 @@ the website's customer side on a phone: the same bank, the same accounts, the
 same planted bugs, through the same API. It exists to practise mobile test
 automation on a real native app, not a web page in a wrapper.
 
+![The phone app on the Android emulator: sign in, Home, send money, the receipt, freezing a card, practice mode](../assets/mobile-app.gif)
+
 ## What is in the app
 
 Five tabs along the bottom:
@@ -28,6 +30,12 @@ Every amount follows the customer's Settings, like the website: choose euros in
 German style and Home shows `34.840,00 €` and `13. Dez.`. Nothing is fixed in
 the app: every balance, rate, price and limit comes from the bank.
 
+On the transfer form, the keyboard's **Next** key moves to the next box and
+**Done** closes it. A link can open a screen:
+`sandboxbank://open?screen=cards` opens Cards (signed out, it asks for the
+sign-in first, then opens Cards); `mobile/src/links.ts` lists the screens a
+link may name.
+
 ## How the tests work
 
 ```
@@ -47,12 +55,32 @@ npm run test:mobile
   `bank-total` by id. The ids match the website's `data-testid` values for
   the same thing.
 - **Nothing shared:** every test makes its own customer and its own run key,
-  and every run gets a fresh bank, the same rule as the website's tests.
+  every test starts on a cleared app (signed out, Android's permissions asked
+  again), and every run gets a fresh bank, the same rule as the website's
+  tests.
 - **No waiting by the clock:** a test waits for the element or the answer it
   needs, never for a fixed time.
 
-The first test signs a new customer in by typing, then checks that Home greets
-them by name with their accounts and that Profile shows who they are.
+The 25 tests (`tests/mobile/*.spec.ts`) cover:
+
+| Area             | What the tests check                                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| Signing in       | Sign in by typing, a wrong password (the bank's own message), sign out (Back doesn't return), sign up    |
+| Home             | Each balance and the total as the bank reports them; pulling down shows a deposit made meanwhile         |
+| History          | The first of 30 deposits, found by scrolling and Show older                                              |
+| Send money       | A transfer with its receipt and both new balances; more than the balance refused; Next, Done and Back    |
+| Cards            | The Freeze switch freezes the card at the bank, and back                                                 |
+| Android's Back   | Every screen behind More, Pay and Home; from a tab to Home; from Home out of the app and back, signed in |
+| The phone itself | Turning it sideways keeps the form; the Home button and back; closing and reopening (still signed in)    |
+| No connection    | The app says it can't reach the bank, then works again                                                   |
+| Links            | A link opens Cards; signed out, it asks for the sign-in first                                            |
+| Permissions      | Allowing and denying Android's notification question                                                     |
+| A planted bug    | `bankNotificationCount`, armed for the test's run key: the bell counts notifications already read        |
+| Screen readers   | Everything tappable on the main screens has a name TalkBack can read                                     |
+| Crypto           | Buying a coin at the bank's price; the app holds what the bank holds                                     |
+
+Three more are in Python (`tests/mobile/test_phone.py`, Appium's Python client
+with pytest): signing in, a transfer, and the Back button.
 
 ## Try it
 
@@ -68,16 +96,20 @@ You need, once:
 
 Then:
 
-| Command                      | What it does                                            |
-| ---------------------------- | ------------------------------------------------------- |
-| `npm run test:mobile`        | The phone tests, with the emulator in the background    |
-| `npm run test:mobile:headed` | The same, with the emulator's window on screen to watch |
+| Command                                                     | What it does                                            |
+| ----------------------------------------------------------- | ------------------------------------------------------- |
+| `npm run test:mobile`                                       | The phone tests, with the emulator in the background    |
+| `npm run test:mobile:headed`                                | The same, with the emulator's window on screen to watch |
+| `npm run test:mobile -- --spec tests/mobile/<file>.spec.ts` | One test file                                           |
+| `npm run test:mobile:py` (or `test:mobile:py:headed`)       | The 3 Python phone tests                                |
 
 The first run installs the app's packages (in `mobile/`, never the root's) and
 Appium's Android driver, and builds the app: a few minutes. After that, a
-rebuild after an app change takes about half a minute, and the test itself
-about 12 seconds on a running emulator (measured 2026-12-13). Logs go to
-`.artifacts/mobile/`.
+rebuild after an app change takes about a minute and a half, and all 25 tests
+about 6 minutes on a running emulator (measured 2026-12-14). The Python tests
+need the repo's Python set up once (`npm run py:setup`); the first run then
+installs their pinned packages (`config/python-mobile-requirements.txt`, every
+file checked by its SHA256) into `.venv`. Logs go to `.artifacts/mobile/`.
 
 To use the app by hand: `npm start`, start the emulator, run
 `adb reverse tcp:4173 tcp:4173`, then open Sandbox Bank on the phone. The demo
@@ -91,14 +123,19 @@ account in the app to do anything that changes money.
 | The app                 | `mobile/` (its own `package.json`; Expo, React Native)                     |
 | Its screens             | `mobile/src/screens/`                                                      |
 | The website's page list | `mobile/src/webPages.ts`                                                   |
-| Tests                   | `tests/mobile/*.spec.ts`                                                   |
+| Tests                   | `tests/mobile/*.spec.ts`, and `tests/mobile/test_phone.py` in Python       |
 | Screens and helpers     | `framework/mobile/` (the WebdriverIO settings, the bank, the result block) |
+| Python helpers          | `framework/python/mobile_fixtures.py`, `config/pytest-mobile.ini`          |
 | The run script          | `scripts/mobile/test.js`                                                   |
+| The gate's quick checks | `tests/e2e/infra/mobile-app.spec.ts`                                       |
 
 ## What it never does
 
 - It is never on the pull-request gate or the post-merge runs: an emulator is
-  too heavy for them. It runs on your PC.
+  too heavy for them. It runs on your PC. The gate only reads a few files, in
+  seconds: every website page is in the app's list (a screen or web only),
+  every address the app calls is in the bank's API, the app's built files stay
+  out of git and the images, and every phone test prints its result block.
 - It never talks to the live site on Render or its database.
 - It doesn't change the bank: the app uses the API the website uses.
 - No iPhone (that needs a Mac), no Google Play, no cloud builds.

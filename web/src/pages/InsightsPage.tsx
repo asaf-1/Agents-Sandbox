@@ -3,9 +3,11 @@
 // history and the Insights service counts it; this page only shows the
 // answer, or why there is none.
 
-// React's state, the router's link, and the data cache.
+// React's state, the router's link, the change column's arrows, and the data
+// cache.
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 // The call, its types and the customer's money format.
 import {
@@ -292,7 +294,8 @@ function CompareCard({
       <h2>This month against last month</h2>
       <p className="muted">
         {monthName(data.month, locale)} against{" "}
-        {monthName(data.lastMonth, locale)}. Green is less spent, red is more.
+        {monthName(data.lastMonth, locale)}. A green arrow up is more than last
+        month, a red arrow down is less.
       </p>
       <ul className="insights-rows insights-compare">
         <li className="insights-head" aria-hidden="true">
@@ -316,20 +319,31 @@ function CompareCard({
               <span className="sr-only">Last month </span>
               {money(t.lastMonthCents)}
             </span>
+            {/* An arrow for the change, not words, coloured by its sign: a
+                green one up for more than last month, a red one down for less,
+                a grey dash for the same. A screen reader still hears the
+                words. */}
             <span
               className="insights-num"
               data-testid={`insights-change-${t.type}`}
             >
               {t.changeCents > 0 ? (
-                <span className="insights-more">
-                  {money(t.changeCents)} more
+                <span className="insights-more" data-direction="more">
+                  <ArrowUp className="insights-arrow" aria-hidden="true" />
+                  {money(t.changeCents)}
+                  <span className="sr-only"> more</span>
                 </span>
               ) : t.changeCents < 0 ? (
-                <span className="insights-less">
-                  {money(-t.changeCents)} less
+                <span className="insights-less" data-direction="less">
+                  <ArrowDown className="insights-arrow" aria-hidden="true" />
+                  {money(-t.changeCents)}
+                  <span className="sr-only"> less</span>
                 </span>
               ) : (
-                <span className="insights-same">The same</span>
+                <span className="insights-same" data-direction="same">
+                  <Minus className="insights-arrow" aria-hidden="true" />
+                  <span className="sr-only">The same</span>
+                </span>
               )}
             </span>
           </li>

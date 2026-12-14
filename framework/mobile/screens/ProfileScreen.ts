@@ -15,6 +15,10 @@ export class ProfileScreen {
   get alerts() {
     return $("id=profile-alerts");
   }
+  // What the app says after Android answered the Alerts question.
+  get answer() {
+    return $("id=profile-alerts-answer");
+  }
   get signOut() {
     return $("id=profile-signout");
   }

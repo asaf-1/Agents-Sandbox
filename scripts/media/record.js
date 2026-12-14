@@ -17,6 +17,9 @@
 // runs one test through `npm run test:traced`, which needs port 4173 free.
 // The load-tests story runs a real `npm run k6:stress`, which needs k6 on the
 // PC and port 4174 free, and starts its own fresh bank there (in memory).
+// The mobile-app story drives the real phone app on the Android emulator with
+// Appium (it needs the app built by `npm run test:mobile`, starts the emulator
+// with no window when none runs, and points the app at the site on 4180).
 // The k8s-jobs story (Windows only) runs a real `npm run k8s:test:jobs` on the
 // local kind cluster, which must be up (`npm run k8s:tf:up`), and photographs
 // a real k9s window in Windows Terminal while it runs.
@@ -1223,6 +1226,234 @@ async function k8sJobs(page) {
   story.save();
 }
 
+// ---------------------------------------------------------------------------
+// The phone app (Part 7 of md/plans/mobile-app-plan.md)
+// ---------------------------------------------------------------------------
+
+// The app, as scripts/mobile/test.js builds it (npm run test:mobile), and its
+// Android id (mobile/app.json).
+const MOBILE = path.join(ROOT, "mobile");
+const APK = path.join(
+  MOBILE,
+  "android",
+  "app",
+  "build",
+  "outputs",
+  "apk",
+  "release",
+  "app-release.apk",
+);
+const APP_ID = "com.agentssandbox.sandboxbank";
+// The emulator scripts/mobile/test.js uses; MOBILE_AVD picks another.
+const AVD = process.env.MOBILE_AVD || "Medium_Phone_API_37.0";
+
+// The Android tools and Java, where Part 1 of the plan installed them (the
+// same places scripts/mobile/test.js looks).
+function androidTools() {
+  const isWindows = process.platform === "win32";
+  const sdk =
+    [
+      process.env.ANDROID_HOME,
+      process.env.ANDROID_SDK_ROOT,
+      process.env.LOCALAPPDATA
+        ? path.join(process.env.LOCALAPPDATA, "Android", "Sdk")
+        : "",
+    ].find((dir) => dir && fs.existsSync(dir)) || "";
+  const microsoft = "C:\\Program Files\\Microsoft";
+  const jdk =
+    process.env.JAVA_HOME ||
+    (isWindows && fs.existsSync(microsoft)
+      ? fs
+          .readdirSync(microsoft)
+          .filter((name) => name.startsWith("jdk-17"))
+          .sort()
+          .map((name) => path.join(microsoft, name))
+          .pop() || ""
+      : "");
+  const exe = (name) => (isWindows ? `${name}.exe` : name);
+  return {
+    adb: path.join(sdk, "platform-tools", exe("adb")),
+    emulator: path.join(sdk, "emulator", exe("emulator")),
+    env: {
+      ...process.env,
+      ANDROID_HOME: sdk,
+      ANDROID_SDK_ROOT: sdk,
+      JAVA_HOME: jdk,
+      APPIUM_HOME: path.join(MOBILE, ".appium"),
+    },
+  };
+}
+
+// The phone app on the Android emulator: the same bank, on a phone. It needs
+// the app built (npm run test:mobile builds it); it starts the emulator with
+// no window when none is running (and stops it after), and Appium; the app
+// reaches this recorder's own bank through adb reverse (the phone's
+// 127.0.0.1:4173 to 4180). Each frame is a real screenshot of the phone, on
+// the same dark page as the k8s story's window. Every wait is for the real
+// thing: the emulator's boot line, Appium's ready line, each screen's element
+// (Appium waits for the screen to be still before it finds one).
+async function mobileApp(page) {
+  const tools = androidTools();
+  if (!fs.existsSync(APK)) {
+    throw new Error(
+      "the mobile-app story needs the app built: npm run test:mobile builds it",
+    );
+  }
+  const adb = (...args) =>
+    spawnSync(tools.adb, args, {
+      encoding: "utf8",
+      env: tools.env,
+    }).stdout.trim();
+  const emulators = () =>
+    adb("devices")
+      .split("\n")
+      .map((line) => line.trim().split(/\s+/))
+      .filter(
+        ([serial, state]) =>
+          serial.startsWith("emulator-") && state === "device",
+      )
+      .map(([serial]) => serial);
+
+  // The customer, their accounts and a card, made through the bank's API.
+  const story = new Story("mobile-app", page);
+  const email = await signUp(page, "Maya Phone");
+  const accounts = await (
+    await page.request.get(`${SITE}/api/bank/accounts`)
+  ).json();
+  const [checking, savings] = accounts.accounts;
+  const issued = await page.request.post(`${SITE}/api/bank/cards`, {
+    data: { accountId: checking.id },
+  });
+  if (issued.status() !== 201) throw new Error("the card was not issued");
+  const card = (await issued.json()).card;
+
+  // The emulator: the one running, or one started here.
+  let emulator = null;
+  let serial = emulators()[0];
+  let appium = null;
+  let driver = null;
+  try {
+    if (!serial) {
+      console.log(`  [mobile-app] starting the emulator ${AVD} (no window)`);
+      emulator = spawn(
+        tools.emulator,
+        ["-avd", AVD, "-no-snapshot-save", "-no-boot-anim", "-no-window"],
+        { stdio: ["ignore", "pipe", "pipe"], env: tools.env },
+      );
+      await waitForReadyLine(
+        emulator,
+        /Boot completed/,
+        240_000,
+        "the emulator",
+      );
+      adb("wait-for-device");
+      serial = emulators()[0];
+    }
+
+    // Appium, then the phone pointed at this recorder's bank.
+    appium = spawn(
+      process.execPath,
+      [
+        path.join(MOBILE, "node_modules", "appium", "index.js"),
+        "--address",
+        "127.0.0.1",
+        "--port",
+        "4723",
+      ],
+      { stdio: ["ignore", "pipe", "pipe"], env: tools.env, cwd: MOBILE },
+    );
+    await waitForReadyLine(appium, /listener started on/, 60_000, "Appium");
+    adb("-s", serial, "reverse", "tcp:4173", `tcp:${SITE_PORT}`);
+
+    // The app, freshly installed and signed out.
+    const { remote } = require(
+      path.join(MOBILE, "node_modules", "webdriverio"),
+    );
+    driver = await remote({
+      hostname: "127.0.0.1",
+      port: 4723,
+      path: "/",
+      logLevel: "warn",
+      capabilities: {
+        platformName: "Android",
+        "appium:automationName": "UiAutomator2",
+        "appium:udid": serial,
+        "appium:app": APK,
+        "appium:enforceAppInstall": true,
+        "appium:disableIdLocatorAutocompletion": true,
+        "appium:newCommandTimeout": 120,
+      },
+    });
+    const byId = (id) => driver.$(`id=${id}`);
+    const shown = async (id) => {
+      const element = await byId(id);
+      await element.waitForDisplayed({ timeout: 30_000 });
+      return element;
+    };
+    // A frame: the keyboard put away, then the phone's own screenshot.
+    const shot = async (caption, options) => {
+      if (await driver.isKeyboardShown()) await driver.hideKeyboard();
+      const png = await driver.takeScreenshot();
+      await page.setContent(windowHtml(png));
+      await story.frame(caption, options);
+    };
+
+    // Sign in by typing.
+    await (await shown("login-email")).setValue(email);
+    await (await shown("login-password")).setValue(PASSWORD);
+    await shot("The same Sandbox Bank as an Android app, tested with Appium");
+    await (await shown("login-submit")).click();
+    await shown("home-greeting");
+    await shown(`account-balance-${checking.id}`);
+    await shot(
+      "Home on the phone: every account and the total, from the same bank",
+      {
+        key: "mobile-home",
+      },
+    );
+
+    // Send money to Savings: the form, then the receipt.
+    await (await shown("tab-pay")).click();
+    await (await shown("pay-transfer")).click();
+    await (await shown("transfer-to-number")).setValue(savings.number);
+    await (await shown("transfer-amount")).setValue("25");
+    await shot("Send money: $25 from Checking to the customer's own Savings");
+    await (await shown("transfer-review")).click();
+    await (await shown("transfer-confirm")).click();
+    await shown("receipt-from-balance");
+    await shot("Sent: the receipt shows Checking's new balance", { hold: 2 });
+
+    // Freeze the card with its switch.
+    await (await shown("transfer-done")).click();
+    await (await shown("tab-cards")).click();
+    const freeze = await shown(`card-freeze-${card.id}`);
+    await freeze.click();
+    await driver.waitUntil(
+      async () => (await freeze.getAttribute("checked")) === "true",
+      {
+        timeout: 30_000,
+        timeoutMsg: "the card's switch never showed frozen",
+      },
+    );
+    await shot("Cards: one switch freezes the card at the bank");
+
+    // Practice mode, on the phone too.
+    await (await shown("tab-practice")).click();
+    await shown("practice-count");
+    await shot("Practice mode: the same planted bugs, on the phone", {
+      hold: 2,
+    });
+    story.save();
+  } finally {
+    if (driver) await driver.deleteSession();
+    if (serial) adb("-s", serial, "reverse", "--remove", "tcp:4173");
+    if (appium) appium.kill();
+    if (emulator && serial) adb("-s", serial, "emu", "kill");
+    // adb leaves a helper running after its first use; stop it.
+    adb("kill-server");
+  }
+}
+
 // Every story, the server it needs, and what records it.
 const STORIES = {
   runner: { server: "runner", run: runner },
@@ -1233,6 +1464,9 @@ const STORIES = {
   "practice-mode": { server: "site", run: practiceMode },
   "bank-cards": { server: "site", run: cards },
   "developer-keys": { server: "site", run: developerKeys },
+  // Needs the phone app built (npm run test:mobile) and the Android tools;
+  // starts the emulator (no window) when none is running.
+  "mobile-app": { server: "site", run: mobileApp },
   // Needs Jaeger up (`npm run trace:up`); the site then starts with tracing on.
   tracing: { server: "site", run: tracing },
   // Windows only: needs Docker, the cluster up (npm run k8s:tf:up) and k9s;

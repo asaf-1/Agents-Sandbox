@@ -25,7 +25,10 @@ flowchart LR
   Shop (less its refunds), Cards, Coins, and Transfers to other people.
 - **Money in and out:** deposits, transfers from others, loans and coin sales
   against what was spent, and what was kept.
-- **This month against last month,** type by type.
+- **This month against last month,** type by type: a green arrow up and the
+  amount when this month is more, a red arrow down when it is less, a grey
+  dash when it is the same (a screen reader hears "more", "less" or "The
+  same").
 - **Top payees:** where the money went, biggest first.
 
 All accounts together, or Checking or Savings alone. Each person sees only

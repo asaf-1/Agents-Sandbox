@@ -7,10 +7,12 @@
 // After the tests: the forward removed and the bank stopped. Appium itself is
 // started and stopped by WebdriverIO's Appium service.
 
-// Running adb, and paths.
-import { execFileSync } from "node:child_process";
+// Paths.
 import path from "node:path";
-// The run's own bank, and the [RESULT] block.
+// adb and the phone's forward to the bank, the app's id, the run's own bank,
+// and the [RESULT] block.
+import { PHONE_BANK_PORT, adb, forwardBank } from "./adb";
+import { APP_ID } from "./app";
 import { startBankServer } from "./bankServer";
 import { finishRecord, startRecord } from "./resultBlock";
 
@@ -28,21 +30,6 @@ const APK = path.join(
   "app-release.apk",
 );
 const OUT = path.join(ROOT, ".artifacts", "mobile");
-
-// The port the app calls on the phone (BANK_URL in mobile/src/api.ts).
-const PHONE_BANK_PORT = 4173;
-
-// adb, from the Android tools, for the emulator scripts/mobile/test.js chose.
-function adb(...args: string[]): string {
-  const sdk = process.env.ANDROID_HOME ?? "";
-  const exe = path.join(
-    sdk,
-    "platform-tools",
-    process.platform === "win32" ? "adb.exe" : "adb",
-  );
-  const serial = process.env.MOBILE_UDID ? ["-s", process.env.MOBILE_UDID] : [];
-  return execFileSync(exe, [...serial, ...args], { encoding: "utf8" });
-}
 
 // Stops this run's bank (set by onPrepare).
 let stopBank: (() => Promise<void>) | null = null;
@@ -99,7 +86,7 @@ export const config: WebdriverIO.Config = {
     const bank = await startBankServer();
     stopBank = bank.stop;
     process.env.MOBILE_BANK_URL = bank.baseURL;
-    adb("reverse", `tcp:${PHONE_BANK_PORT}`, `tcp:${bank.port}`);
+    forwardBank(bank.port);
     console.log(
       `[mobile] bank ${bank.baseURL}, phone 127.0.0.1:${PHONE_BANK_PORT} -> it`,
     );
@@ -115,8 +102,15 @@ export const config: WebdriverIO.Config = {
     if (stopBank) await stopBank();
   },
 
-  // Each test gets a fresh [RESULT] record, printed when it ends.
-  beforeTest: () => startRecord(),
+  // Each test gets a fresh [RESULT] record, printed when it ends, and starts
+  // on a fresh app: its data cleared (no cookie, so signed out; Android's
+  // permissions asked again), then started. No test inherits another's
+  // customer or answers (the iron rule: no two tests share data).
+  beforeTest: async () => {
+    startRecord();
+    await driver.execute("mobile: clearApp", { appId: APP_ID });
+    await driver.execute("mobile: activateApp", { appId: APP_ID });
+  },
   afterTest: (test, _context, result) => {
     console.log(
       finishRecord({

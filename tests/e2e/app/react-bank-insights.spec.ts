@@ -224,6 +224,74 @@ test.describe("Insights page (/app/insights)", () => {
     }
   });
 
+  // The change column shows arrows, not words (his word, 2026-12-14: "show
+  // arrow in red and green for pos and neg instead of text"), coloured by the
+  // sign ("arrow and numbers should be in green if its a + only minus get
+  // red"): a green arrow up and the amount when this month is more, a grey
+  // dash for no change. A screen reader still hears "more" or "The same". (A
+  // red arrow down needs spending last month, which a customer made today
+  // cannot have.)
+  test("the change column shows a green arrow up when this month is more, and a grey dash for no change", async ({
+    browser,
+  }) => {
+    expected(
+      "a bill paid this month: Bills' change is a green arrow up with the bill's amount, read out as more; Cards, with nothing either month, is a grey dash read out as The same",
+    );
+    const bill = 9_900;
+    const { context, page, insights, checking } = await customer(
+      browser,
+      "Insights Arrows Customer",
+    );
+    try {
+      await test.step("pay a bill, then open Insights", async () => {
+        await payBill(page.request, checking.id, "Water Works", bill);
+        await insights.goto();
+        await insights.waitForNumbers("all");
+      });
+
+      await test.step("Bills: a green arrow up and the amount", async () => {
+        const bills = insights
+          .change("bills")
+          .locator('[data-direction="more"]');
+        await expect(bills, "Bills went up").toBeVisible();
+        await expect(
+          bills.locator(".insights-arrow"),
+          "an arrow, not a word",
+        ).toBeVisible();
+        await expect(bills, "the amount, read out as more").toHaveText(
+          `${usd(bill)} more`,
+        );
+        // Green: the site's own colour for going up (--up).
+        const colours = await bills.evaluate((el) => ({
+          shown: getComputedStyle(el).color,
+          green: getComputedStyle(document.documentElement)
+            .getPropertyValue("--up")
+            .trim(),
+        }));
+        fact("colours", JSON.stringify(colours));
+        const probe = await page.evaluate((green) => {
+          const span = document.createElement("span");
+          span.style.color = green;
+          document.body.append(span);
+          const value = getComputedStyle(span).color;
+          span.remove();
+          return value;
+        }, colours.green);
+        expect(colours.shown, "the arrow and amount are green").toBe(probe);
+      });
+
+      await test.step("Cards: a grey dash, read out as The same", async () => {
+        const cards = insights
+          .change("cards")
+          .locator('[data-direction="same"]');
+        await expect(cards.locator(".insights-arrow"), "a dash").toBeVisible();
+        await expect(cards, "read out as The same").toHaveText("The same");
+      });
+    } finally {
+      await context.close();
+    }
+  });
+
   // Picking an account recounts the page for that account only.
   test("the account dropdown counts one account at a time", async ({
     browser,

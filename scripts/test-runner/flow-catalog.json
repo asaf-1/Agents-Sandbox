@@ -2,12 +2,13 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 302,
+    "flows": 304,
     "specFiles": 149,
-    "e2eTests": 797,
+    "e2eTests": 798,
     "visualTests": 1,
     "unitTestFiles": 6,
-    "pythonTests": 15
+    "pythonTests": 15,
+    "mobileTests": 28
   },
   "flows": [
     {
@@ -66,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 797,
+      "testCount": 798,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -300,7 +301,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 105,
+      "testCount": 106,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -454,6 +455,67 @@
       "needsApp": true,
       "tags": [
         "agents",
+        "slow"
+      ]
+    },
+    {
+      "id": "group-mobile",
+      "kind": "group",
+      "name": "mobile",
+      "label": "Mobile Test",
+      "description": "the phone app's Appium tests (WebdriverIO) on an Android emulator, on a fresh bank on the runner; the app is built and the emulator started first, so it takes a while",
+      "category": "mobile",
+      "area": "groups",
+      "runner": "appium",
+      "specs": [
+        "tests/mobile/accessibility.spec.ts",
+        "tests/mobile/app-life.spec.ts",
+        "tests/mobile/back-button.spec.ts",
+        "tests/mobile/cards.spec.ts",
+        "tests/mobile/deep-link.spec.ts",
+        "tests/mobile/history-scroll.spec.ts",
+        "tests/mobile/home.spec.ts",
+        "tests/mobile/no-network.spec.ts",
+        "tests/mobile/permission.spec.ts",
+        "tests/mobile/planted-bug.spec.ts",
+        "tests/mobile/rotation.spec.ts",
+        "tests/mobile/sign-in.spec.ts",
+        "tests/mobile/sign-up.spec.ts",
+        "tests/mobile/trade.spec.ts",
+        "tests/mobile/transfer.spec.ts"
+      ],
+      "grep": null,
+      "path": null,
+      "testCount": 25,
+      "specFileCount": 15,
+      "maxShards": 1,
+      "needsApp": false,
+      "tags": [
+        "mobile",
+        "slow"
+      ]
+    },
+    {
+      "id": "group-mobile-python",
+      "kind": "group",
+      "name": "mobile-python",
+      "label": "Mobile Python Test",
+      "description": "the phone app's tests in Python (Appium's Python client), on an Android emulator and a fresh bank on the runner; the app is built first",
+      "category": "mobile",
+      "area": "groups",
+      "runner": "appium-python",
+      "specs": [
+        "tests/mobile/test_phone.py"
+      ],
+      "grep": null,
+      "path": null,
+      "testCount": 3,
+      "specFileCount": 1,
+      "maxShards": 1,
+      "needsApp": false,
+      "tags": [
+        "mobile",
+        "python",
         "slow"
       ]
     },
@@ -2957,8 +3019,8 @@
       "id": "spec-infra-runner-suites",
       "kind": "spec",
       "name": "infra:runner-suites",
-      "description": "7 checks in tests/e2e/infra/runner-suites.spec.ts; under a minute",
-      "summary": "The guard on the test runner's suites (scripts/test-runner/flow-groups.json): one suite per test type, the way a QA team's catalogue reads (Asaf, 2026-11-20), each under one of the runner's four…",
+      "description": "8 checks in tests/e2e/infra/runner-suites.spec.ts; under a minute",
+      "summary": "The guard on the test runner's suites (scripts/test-runner/flow-groups.json): one suite per test type, the way a QA team's catalogue reads (Asaf, 2026-11-20), each under one of the runner's five…",
       "area": "infra",
       "runner": "playwright",
       "specs": [
@@ -2966,7 +3028,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/runner-suites.spec.ts",
-      "testCount": 7,
+      "testCount": 8,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -5974,7 +6036,7 @@
       "id": "suite-infra-runner-suites-test-runner-suites-guard",
       "kind": "suite",
       "name": "infra:runner-suites > test-guard",
-      "description": "7 checks in \"Test runner suites (guard)\"; under a minute",
+      "description": "8 checks in \"Test runner suites (guard)\"; under a minute",
       "title": "Test runner suites (guard)",
       "area": "infra",
       "runner": "playwright",
@@ -5983,7 +6045,7 @@
       ],
       "grep": "Test runner suites \\(guard\\)",
       "path": "tests/e2e/infra/runner-suites.spec.ts",
-      "testCount": 7,
+      "testCount": 8,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

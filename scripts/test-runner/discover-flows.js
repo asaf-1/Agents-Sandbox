@@ -41,6 +41,7 @@ const E2E_ROOT = "tests/e2e";
 const VISUAL_ROOT = "tests/visual";
 const UNIT_GLOB_ROOT = path.join("web", "src");
 const PYTHON_ROOT = "tests/python";
+const MOBILE_ROOT = "tests/mobile";
 
 // Setup projects are dependencies, not flows a person picks and runs.
 const EXCLUDED_FILES = new Set(["auth.setup.ts"]);
@@ -818,6 +819,42 @@ function discoverPythonFiles() {
     });
 }
 
+// The phone app's test files (tests/mobile), each with its runner and test
+// count: a *.spec.ts file is WebdriverIO ("appium", one test per `it(`), a
+// test_*.py file is Python ("appium-python", one per `def test_`). Read from
+// the files, like the Python suite's, so a new phone test joins its suite
+// with no edit here and the catalog builds with no Android tools installed.
+function discoverMobileFiles() {
+  // The folder.
+  const absoluteRoot = path.join(REPO_ROOT, MOBILE_ROOT);
+
+  // Missing: none.
+  if (!fs.existsSync(absoluteRoot)) return [];
+
+  // Each test file, in name order.
+  return fs
+    .readdirSync(absoluteRoot)
+    .filter(
+      (name) =>
+        /^[A-Za-z0-9-]+\.spec\.ts$/.test(name) ||
+        /^test_[A-Za-z0-9_]+\.py$/.test(name),
+    )
+    .sort()
+    .map((name) => {
+      const source = fs.readFileSync(path.join(absoluteRoot, name), "utf8");
+      const python = name.endsWith(".py");
+      return {
+        specPath: `${MOBILE_ROOT}/${name}`,
+        runner: python ? "appium-python" : "appium",
+        testCount: (
+          source.match(
+            python ? /^\s*def test_\w+\s*\(/gm : /^\s*it\(\s*["'`]/gm,
+          ) || []
+        ).length,
+      };
+    });
+}
+
 // The hand-written groups from flow-groups.json.
 function readGroups() {
   const raw = JSON.parse(fs.readFileSync(GROUPS_PATH, "utf8"));
@@ -859,7 +896,7 @@ function countGroupTests(group, files) {
 
 // Every flow: the curated groups, then one per spec file, then one per describe
 // block.
-function buildFlows(files, unitFileCount, pythonFiles = []) {
+function buildFlows(files, unitFileCount, pythonFiles = [], mobileFiles = []) {
   // Unique ids, the groups, every row's name, and the list.
   const makeId = makeIdFactory();
   const groups = readGroups();
@@ -876,10 +913,13 @@ function buildFlows(files, unitFileCount, pythonFiles = []) {
   for (const group of groups) {
     // A Python suite: the files of its type, found by name, so a new
     // tests/python/test_*.py file joins its suite with no edit here.
+    // A phone suite takes every phone file of its runner the same way.
     const python =
       group.runner === "pytest"
         ? pythonFiles.filter((file) => file.type === group.pythonType)
-        : null;
+        : group.runner === "appium" || group.runner === "appium-python"
+          ? mobileFiles.filter((file) => file.runner === group.runner)
+          : null;
 
     // The group's test count.
     const testCount = python
@@ -896,7 +936,7 @@ function buildFlows(files, unitFileCount, pythonFiles = []) {
       label: group.label || "",
       description: group.description || "",
       // The heading the runner shows the suite under (functional,
-      // non-functional, performance, agents).
+      // non-functional, performance, agents, mobile).
       category: group.category || null,
       area: "groups",
       runner: group.runner,
@@ -915,7 +955,9 @@ function buildFlows(files, unitFileCount, pythonFiles = []) {
         group.needsApp !== false &&
         group.runner !== "vitest" &&
         group.runner !== "k6" &&
-        group.runner !== "pytest",
+        group.runner !== "pytest" &&
+        group.runner !== "appium" &&
+        group.runner !== "appium-python",
       // A k6 group's stage (tests/k6/<stage>.js) and how long it runs, for
       // the command and the runner's time estimate.
       stage: group.runner === "k6" ? group.stage : undefined,
@@ -1017,7 +1059,8 @@ function buildCatalog({ offline = false } = {}) {
   const files = [...e2eFiles, ...visualFiles];
   const unitFileCount = countUnitTestFiles();
   const pythonFiles = discoverPythonFiles();
-  const flows = buildFlows(files, unitFileCount, pythonFiles);
+  const mobileFiles = discoverMobileFiles();
+  const flows = buildFlows(files, unitFileCount, pythonFiles, mobileFiles);
   const discovery = e2eListing ? "playwright" : "file-scan";
 
   // The catalog.
@@ -1034,6 +1077,10 @@ function buildCatalog({ offline = false } = {}) {
       ),
       unitTestFiles: unitFileCount,
       pythonTests: pythonFiles.reduce(
+        (total, file) => total + file.testCount,
+        0,
+      ),
+      mobileTests: mobileFiles.reduce(
         (total, file) => total + file.testCount,
         0,
       ),

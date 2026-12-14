@@ -444,6 +444,13 @@ async function runPythonTests(passOn) {
         "-no-snapshot-save",
         "-no-boot-anim",
         ...(headed ? [] : ["-no-window"]),
+        // Extra flags from the caller, never set on the PC: the runner's
+        // GitHub job sets software graphics and no sound, because GitHub's
+        // machines have neither a screen nor a sound card
+        // (.github/workflows/remote-test-runner.yml).
+        ...(process.env.MOBILE_EMULATOR_ARGS || "")
+          .split(/\s+/)
+          .filter(Boolean),
       ],
       { stdio: ["ignore", "pipe", "pipe"], env: ENV },
     );

@@ -261,6 +261,30 @@
       "specs": ["tests/e2e/scenarios"],
       "maxShards": 4,
       "tags": ["agents", "slow"]
+    },
+    {
+      "id": "group-mobile",
+      "name": "mobile",
+      "label": "Mobile Test",
+      "category": "mobile",
+      "description": "the phone app's Appium tests (WebdriverIO) on an Android emulator, on a fresh bank on the runner; the app is built and the emulator started first, so it takes a while",
+      "runner": "appium",
+      "specs": [],
+      "maxShards": 1,
+      "needsApp": false,
+      "tags": ["mobile", "slow"]
+    },
+    {
+      "id": "group-mobile-python",
+      "name": "mobile-python",
+      "label": "Mobile Python Test",
+      "category": "mobile",
+      "description": "the phone app's tests in Python (Appium's Python client), on an Android emulator and a fresh bank on the runner; the app is built first",
+      "runner": "appium-python",
+      "specs": [],
+      "maxShards": 1,
+      "needsApp": false,
+      "tags": ["mobile", "python", "slow"]
     }
   ]
 }

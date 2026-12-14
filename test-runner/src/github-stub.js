@@ -1454,11 +1454,13 @@ function artifactRecords(record, now) {
   const p = phases(record, now);
   const artifacts = [];
 
-  // No Playwright report for a unit-test, k6 load-test or Python run.
+  // No Playwright report for a unit-test, k6 load-test, Python or phone run.
   if (
     record.runner === "vitest" ||
     record.runner === "k6" ||
-    record.runner === "pytest"
+    record.runner === "pytest" ||
+    record.runner === "appium" ||
+    record.runner === "appium-python"
   ) {
     return artifacts;
   }

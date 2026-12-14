@@ -217,11 +217,14 @@ function buildPlan(flowId, rawOptions) {
     shards,
     needsApp: needsApp(flow) && !resolved.targetUrl,
     // Vitest and k6 open no browser; a Python flow gets its browser from the
-    // workflow's Python step (.github/actions/python-suite), not this one.
+    // workflow's Python step (.github/actions/python-suite), not this one;
+    // the phone tests drive an emulator, not a browser.
     needsBrowserInstall:
       flow.runner !== "vitest" &&
       flow.runner !== "k6" &&
-      flow.runner !== "pytest",
+      flow.runner !== "pytest" &&
+      flow.runner !== "appium" &&
+      flow.runner !== "appium-python",
     // argv/env per shard, so the executor never re-derives anything.
     steps: shards.map((shard, index) => ({
       shard,

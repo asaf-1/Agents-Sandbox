@@ -27,6 +27,13 @@ WORKDIR /workspace
 # folders the tests write to (/tmp, /dev/shm, .artifacts, obsidian-vault).
 COPY . .
 
+# The website's pages, built into public/app (git ignores them, so the copy
+# above has none). The tests aim at the cluster's site, but a few start a bank
+# of their own inside the pod (react-bank-insights.spec.ts, with its own
+# Insights service) and open its pages; without this they find only
+# "Not found" (found 2026-12-14).
+RUN npm run build
+
 # The Obsidian notes git tracks, moved aside: the agent scenarios write notes
 # into obsidian-vault/, so the Job mounts an empty, writable folder there and
 # scripts/k8s-jobs/run-area.js copies these into it before the tests start.

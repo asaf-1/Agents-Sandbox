@@ -66,12 +66,18 @@ jobs:
         run: |
           mkdir -p .artifacts/zap
           HOST=127.0.0.1 PORT=4173 node server.js > .artifacts/zap/site.log 2>&1 &
-          # The bank's ready check (bank/health.js): 200 once its database is
-          # up. The original demo site's /api/health went with it on 2026-11-20.
-          for i in $(seq 1 30); do
+          SITE_PID=$!
+          # Wait for the line the site prints once its database is up and its
+          # port is open ("... running at http://...", server.js), never by
+          # asking on a timer (the iron rule against flaky tests,
+          # 2026-12-13). tail follows the log and ends with the site, so a
+          # site that stops while starting fails at once; 30 s is the upper
+          # bound only. Then the bank's ready check (bank/health.js) answers
+          # once. The original demo site's /api/health went with it on
+          # 2026-11-20.
+          if timeout 30 grep -m1 -q "running at http://" <(tail -n +1 -f --pid="$SITE_PID" .artifacts/zap/site.log); then
             curl -fsS "$SITE_URL/api/bank/health/ready" > /dev/null && exit 0
-            sleep 1
-          done
+          fi
           echo "::error::The website did not answer on $SITE_URL/api/bank/health/ready."
           cat .artifacts/zap/site.log
           exit 1

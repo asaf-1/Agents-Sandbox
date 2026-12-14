@@ -6,6 +6,8 @@ import { once } from "node:events";
 import path from "node:path";
 // Adds a line to the running test's [RESULT] block.
 import { fact } from "../fixtures/resultBlock";
+// Waits for the bank's ready line.
+import { BANK_READY, waitForReadyLine } from "./processReady";
 
 // A short-lived Sandbox Bank server with its own settings, for a test that
 // needs a setting the suite's server (port 4173) doesn't have: the trusted
@@ -30,7 +32,8 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-// Starts server.js with these settings and waits until the bank answers.
+// Starts server.js with these settings and waits until the bank says it is
+// ready.
 export async function startBankServer(
   settings: Record<string, string>,
 ): Promise<{ baseURL: string; stop: () => Promise<void> }> {
@@ -61,24 +64,24 @@ export async function startBankServer(
     await once(child, "exit");
   };
 
-  // Ask the bank until it answers, or give up with what it printed.
-  const deadline = Date.now() + START_TIMEOUT_MS;
-  for (;;) {
-    if (child.exitCode !== null) {
-      throw new Error(`the bank server exited while starting:\n${output}`);
-    }
-    try {
-      const response = await fetch(`${baseURL}/api/bank/status`);
-      if (response.ok) return { baseURL, stop };
-    } catch {
-      // Not listening yet.
-    }
-    if (Date.now() > deadline) {
-      await stop();
+  // Wait for the line it prints once it is ready (no polling, no pause), then
+  // check once that the bank answers.
+  try {
+    await waitForReadyLine(
+      child,
+      BANK_READY,
+      START_TIMEOUT_MS,
+      "the bank server",
+    );
+    const response = await fetch(`${baseURL}/api/bank/status`);
+    if (!response.ok) {
       throw new Error(
-        `the bank server did not start in ${START_TIMEOUT_MS / 1000} s:\n${output.slice(-800)}`,
+        `the bank server answered ${response.status} once ready:\n${output.slice(-800)}`,
       );
     }
-    await new Promise((resolve) => setTimeout(resolve, 250));
+  } catch (error) {
+    await stop();
+    throw error;
   }
+  return { baseURL, stop };
 }

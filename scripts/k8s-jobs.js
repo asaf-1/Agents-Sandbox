@@ -48,8 +48,6 @@ const TEST_IMAGE = "agents-playground-tests";
 // The Job template, and where the logs go.
 const TEMPLATE = path.join(ROOT, "k8s", "tests", "website-tests-job.yaml");
 const LOG_DIR = path.join(ROOT, ".artifacts", "k8s-jobs");
-// How often to look at the running Jobs.
-const POLL_MS = 5000;
 // A pod that waits for one of these will never start: a failed part at once.
 const FATAL_WAITS = [
   "ErrImageNeverPull",
@@ -316,9 +314,69 @@ function saveLog(name, part) {
   return file;
 }
 
-// Waits for the given time.
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+// Wakes the run each time a test Job or one of its pods changes: kubectl's
+// watch prints a line per change, so the run looks again exactly then, never
+// on a timer (the iron rule against flaky tests, 2026-12-13). A change that
+// lands between two looks is kept ("changed"), so none is missed; a watch the
+// cluster closes is started again.
+function watchTestChanges() {
+  let changed = true;
+  let waiting = [];
+  let stopped = false;
+  const children = [];
+
+  const wake = () => {
+    changed = true;
+    const ready = waiting;
+    waiting = [];
+    for (const resolve of ready) resolve();
+  };
+
+  const start = (kind) => {
+    if (stopped) return;
+    const child = spawn(
+      "kubectl",
+      kubectlArgs(
+        "get",
+        kind,
+        "-l",
+        "app=website-tests",
+        "--watch",
+        "--output",
+        "name",
+      ),
+      { cwd: ROOT, stdio: ["ignore", "pipe", "ignore"] },
+    );
+    child.stdout.on("data", wake);
+    child.once("exit", () => {
+      if (stopped) return;
+      wake();
+      start(kind);
+    });
+    children.push(child);
+  };
+  start("jobs");
+  start("pods");
+
+  return {
+    // The next change (at once if one came since the last look).
+    next: () =>
+      new Promise((resolve) => {
+        if (changed) {
+          changed = false;
+          resolve();
+        } else {
+          waiting.push(() => {
+            changed = false;
+            resolve();
+          });
+        }
+      }),
+    stop: () => {
+      stopped = true;
+      for (const child of children) child.kill();
+    },
+  };
 }
 
 // The whole run.
@@ -405,46 +463,53 @@ async function main(argv) {
   const running = new Map();
   const results = [];
   step = Date.now();
+  const changes = watchTestChanges();
 
-  while (queue.length || running.size) {
-    // Start parts while there is room.
-    while (queue.length && running.size < options.parallel) {
-      const part = queue.shift();
-      const name = `tests-${part.key}`;
-      const job = renderJob(template, {
-        part: part.key,
-        tag,
-        memory: part.memory,
-        workers: options.workers,
-      });
-      run("kubectl", kubectlArgs("apply", "-f", "-"), { input: job });
-      console.log(`started ${name}: ${part.label}, ${part.tests} tests`);
-      running.set(name, { part, since: Date.now() });
+  try {
+    while (queue.length || running.size) {
+      // Start parts while there is room.
+      while (queue.length && running.size < options.parallel) {
+        const part = queue.shift();
+        const name = `tests-${part.key}`;
+        const job = renderJob(template, {
+          part: part.key,
+          tag,
+          memory: part.memory,
+          workers: options.workers,
+        });
+        run("kubectl", kubectlArgs("apply", "-f", "-"), { input: job });
+        console.log(`started ${name}: ${part.label}, ${part.tests} tests`);
+        running.set(name, { part, since: Date.now() });
+      }
+
+      // The next change to a Job or a pod.
+      await changes.next();
+
+      // 4. Each part that ended: its verdict, counts and log.
+      for (const [name, entry] of running) {
+        const state = jobState(name);
+        if (state.state === "running") continue;
+        running.delete(name);
+        const file = saveLog(name, entry.part.key);
+        const counts = countsOf(fs.readFileSync(file, "utf8"));
+        const result = {
+          part: entry.part,
+          state: state.state,
+          why: state.why,
+          counts,
+          took: Date.now() - entry.since,
+          file,
+        };
+        results.push(result);
+        console.log(
+          `${name}: ${state.state}${state.why ? ` (${state.why})` : ""}, ` +
+            `${countsInWords(counts)}, in ${duration(result.took)}; log ${path.relative(ROOT, file)}`,
+        );
+      }
     }
-
-    await sleep(POLL_MS);
-
-    // 4. Each part that ended: its verdict, counts and log.
-    for (const [name, entry] of running) {
-      const state = jobState(name);
-      if (state.state === "running") continue;
-      running.delete(name);
-      const file = saveLog(name, entry.part.key);
-      const counts = countsOf(fs.readFileSync(file, "utf8"));
-      const result = {
-        part: entry.part,
-        state: state.state,
-        why: state.why,
-        counts,
-        took: Date.now() - entry.since,
-        file,
-      };
-      results.push(result);
-      console.log(
-        `${name}: ${state.state}${state.why ? ` (${state.why})` : ""}, ` +
-          `${countsInWords(counts)}, in ${duration(result.took)}; log ${path.relative(ROOT, file)}`,
-      );
-    }
+  } finally {
+    // The watches stop whatever happened, so nothing is left running.
+    changes.stop();
   }
   const ran = Date.now() - step;
 

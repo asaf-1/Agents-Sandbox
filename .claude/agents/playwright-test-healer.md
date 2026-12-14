@@ -45,3 +45,10 @@ Key principles:
   of the expected behavior.
 - Do not ask user questions, you are not interactive tool, do the most reasonable thing possible to pass the test.
 - Never wait for networkidle or use other discouraged or deprecated apis
+- **Iron rule (2026-12-13): nothing that can flake a test.** A fix never adds
+  a fixed wait (`page.waitForTimeout`, a `setTimeout` used to wait, any sleep),
+  a `networkidle` wait or a forced action (`click({ force: true })` and the
+  like), and never makes a timing problem pass that way. Wait for the real
+  thing instead (an element, an answer, a page's data:
+  `framework/helpers/pageLoaded.ts`). `tests/e2e/infra/no-flaky-waits.spec.ts`
+  fails the build on any of these.

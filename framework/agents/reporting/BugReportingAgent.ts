@@ -54,6 +54,11 @@ const defaultConfirmationArtifactsRoot = path.join(
   "bug-reports",
 );
 
+// How long a confirmation run waits for the thing it looks for to be drawn.
+// The upper bound only: a page that draws it answers the moment it does, and
+// one that never does is reported as missing.
+const PAGE_WAIT_MS = 10_000;
+
 // True for a real object (not null).
 function isObject(value: unknown): value is Record<string, any> {
   return typeof value === "object" && value !== null;
@@ -432,7 +437,6 @@ export class BugReportingAgent {
       kind: "page-expectation",
       pageLabel,
       path: request.url,
-      settleMs: 1200,
       signatureKey: `manual-${slugify(request.url)}-${slugify(expectationDescription)}`,
       steps: [
         `Open ${request.url}.`,
@@ -927,8 +931,14 @@ export class BugReportingAgent {
     try {
       const page = await browser.newPage();
       await page.goto(this.normalizeTargetUrl(check.path, runKey), {
-        waitUntil: "networkidle",
+        waitUntil: "domcontentloaded",
       });
+      // Wait for the product itself (its price is drawn, broken or not), not
+      // for network quiet; a page that never draws it fails the contract.
+      await page
+        .getByTestId("product-price")
+        .waitFor({ state: "visible", timeout: PAGE_WAIT_MS })
+        .catch(() => undefined);
       const validationAgent = new PageValidationAgent(page as any);
       const contractResult =
         await validationAgent.validateContract(productPageContract);
@@ -1017,22 +1027,21 @@ export class BugReportingAgent {
       await page.goto(this.normalizeTargetUrl(check.path, runKey), {
         waitUntil: "domcontentloaded",
       });
-      // Let the page settle.
-      if (check.settleMs) {
-        await page.waitForTimeout(check.settleMs);
-      } else {
-        await page.waitForLoadState("networkidle").catch(() => undefined);
-      }
 
-      // Is the expected thing there? Is an error hint showing?
+      // Is the expected thing there? Wait for it itself, up to the limit: it
+      // shows the moment the page draws it, and one that never shows in that
+      // time is missing. No fixed settle and no network-quiet guess (the iron
+      // rule against flaky tests, 2026-12-13).
       const locator = this.buildExpectationLocator(
         page as any,
         check.expectation,
       );
       const isVisible = await locator
         .first()
-        .isVisible()
+        .waitFor({ state: "visible", timeout: PAGE_WAIT_MS })
+        .then(() => true)
         .catch(() => false);
+      // Is an error hint showing?
       const errorHintVisible = check.errorHintTestId
         ? await page
             .getByTestId(check.errorHintTestId)

@@ -36,7 +36,6 @@ export type PageExpectationCheck = {
   kind: "page-expectation";
   pageLabel: string;
   path: string;
-  settleMs?: number;
   signatureKey: string;
   steps: string[];
 };

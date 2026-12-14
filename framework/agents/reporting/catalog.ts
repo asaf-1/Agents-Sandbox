@@ -138,7 +138,6 @@ export const scenarioBugCatalog: ScenarioBugDefinition[] = [
       kind: "page-expectation",
       pageLabel: "Product Page",
       path: `/app/products/${PRODUCT_ID}`,
-      settleMs: 800,
       signatureKey: "synthetic-non-reproducible-product-line",
       steps: [
         `Open /app/products/${PRODUCT_ID}.`,

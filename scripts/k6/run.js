@@ -28,6 +28,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const net = require("node:net");
 const { execSync, spawn } = require("node:child_process");
+// Waits for the bank's ready line.
+const { waitForReadyLine, BANK_READY } = require("../ready-line");
 
 // The repo's root folder, and where the results go.
 const ROOT = path.resolve(__dirname, "..", "..");
@@ -184,24 +186,17 @@ function startBank(port) {
   return { child, output: () => output };
 }
 
-// Waits until the bank says ready, or gives up after 90 seconds.
+// Waits until the bank prints its ready line (or gives up after 90 seconds;
+// a bank that stops first fails at once), then checks its ready answer once.
+// No polling and no pause (the iron rule against flaky tests, 2026-12-13).
 async function waitReady(address, bank) {
-  const deadline = Date.now() + 90_000;
-  while (Date.now() < deadline) {
-    if (bank.child.exitCode !== null) {
-      throw new Error(`the bank stopped while starting:\n${bank.output()}`);
-    }
-    try {
-      const response = await fetch(`${address}/api/bank/health/ready`);
-      if (response.ok) return;
-    } catch {
-      // Not listening yet.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
+  await waitForReadyLine(bank.child, BANK_READY, 90_000, "the bank");
+  const response = await fetch(`${address}/api/bank/health/ready`);
+  if (!response.ok) {
+    throw new Error(
+      `the bank answered ${response.status} once ready:\n${bank.output().slice(-800)}`,
+    );
   }
-  throw new Error(
-    `the bank was not ready in 90 s:\n${bank.output().slice(-800)}`,
-  );
 }
 
 // A process's memory in megabytes, or null when it can't be read.
@@ -313,18 +308,18 @@ async function afterChecks(address) {
   const products = (
     await (await fetch(`${address}/api/bank/shop/products`)).json()
   ).products;
-  // Ready again: a bank that was pushed until it broke gets 30 seconds to
-  // work through what was waiting.
+  // Ready again: one ready check, answered once a bank that was pushed until
+  // it broke has worked through what was waiting (it gets 30 seconds). No
+  // asking again on a timer (the iron rule against flaky tests, 2026-12-13).
   let ready = 0;
-  const deadline = Date.now() + 30_000;
-  while (ready !== 200 && Date.now() < deadline) {
-    try {
-      ready = (await fetch(`${address}/api/bank/health/ready`)).status;
-    } catch {
-      ready = 0;
-    }
-    if (ready !== 200)
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+  try {
+    ready = (
+      await fetch(`${address}/api/bank/health/ready`, {
+        signal: AbortSignal.timeout(30_000),
+      })
+    ).status;
+  } catch {
+    ready = 0;
   }
   return {
     books,

@@ -17,6 +17,8 @@ import {
 } from "../../../framework/helpers/bank";
 // A sidebar link, with its group opened first if it is shut.
 import { navLink } from "../../../framework/helpers/nav";
+// Waits for what a page shows once its data has arrived.
+import { waitForTestIds } from "../../../framework/helpers/pageLoaded";
 
 // Sandbox Bank connected flows in the React app: two people (or a customer
 // and staff), each in their own browser, and what one does appears on the
@@ -121,15 +123,16 @@ test.describe("Sandbox Bank connected flows (/app)", () => {
   // The Pay dialog when the payer's accounts list arrives after the requests
   // list, as on a busy PC. It used to keep "no account": Pay sent an empty
   // account, the server said "Pick the account to pay from" and the dialog
-  // stayed open (2026-11-16). The list is held back 2 s so that order happens
-  // every time, and Pay is pressed at once, before the accounts arrive.
+  // stayed open (2026-11-16). The test holds the list back until the dialog
+  // is open, so that order happens every time, by the test's own hand and not
+  // by a timer (the iron rule against flaky tests, 2026-12-13).
   test("pay works when the accounts list arrives after the requests", async ({
     page,
     browser,
     baseURL,
   }) => {
     expected(
-      "with the payer's accounts 2 s late, Pay now waits for an account, sends the payer's first account, closes the dialog, and the row says Paid",
+      "with the payer's accounts held back until Pay is open, Pay now waits (disabled), then sends the payer's first account, closes the dialog, and the row says Paid",
     );
     // The asker asks the payer for $12.50 through the API.
     await signUpCustomer(page.request, "Late Asker");
@@ -148,18 +151,28 @@ test.describe("Sandbox Bank connected flows (/app)", () => {
     const { request: asked } = await created.json();
     fact("requestId", asked.id);
 
-    // The payer's accounts list is held back 2 seconds.
+    // The payer's accounts list is held back until the test lets it go.
+    let releaseAccounts!: () => void;
+    const accountsHeld = new Promise<void>((resolve) => {
+      releaseAccounts = resolve;
+    });
     await payer.route("**/api/bank/accounts*", async (route) => {
-      if (route.request().method() === "GET") {
-        await new Promise((resolve) => setTimeout(resolve, 2_000));
-      }
+      if (route.request().method() === "GET") await accountsHeld;
       await route.continue();
     });
 
-    // The payer opens Pay at once; Pay now waits for the account, then the
-    // payment goes from the payer's first account and goes through.
+    // The payer opens Pay while the accounts are still on their way: Pay now
+    // waits (it is disabled with no account to pay from).
     await payer.goto("/app/bank/requests");
     await payer.getByTestId(`request-pay-${asked.id}`).click();
+    await expect(
+      payer.getByTestId("request-pay-confirm"),
+      "Pay now waits while the payer's accounts are on their way",
+    ).toBeDisabled();
+
+    // The accounts arrive; the payment goes from the payer's first account
+    // and goes through.
+    releaseAccounts();
     const answered = payer.waitForResponse((response) =>
       response.url().includes(`/api/bank/requests/${asked.id}/pay`),
     );
@@ -324,16 +337,25 @@ test.describe("Sandbox Bank connected flows (/app)", () => {
       })
     ).json();
     fact("ticketId", ticket.id);
-    // Scan each page's main area.
-    for (const path of [
-      "/app/bank/requests",
-      "/app/notifications",
-      "/app/support",
-      `/app/support/${ticket.id}`,
-    ]) {
+    // Scan each page's main area, once it shows its data (the scan reads the
+    // filled page; no network-quiet guess).
+    const pages: [string, string[][]][] = [
+      [
+        "/app/bank/requests",
+        [
+          ["request-form"],
+          ["incoming-table", "incoming-empty"],
+          ["outgoing-table", "outgoing-empty"],
+        ],
+      ],
+      ["/app/notifications", [["notifications-list", "notifications-empty"]]],
+      ["/app/support", [["tickets-list", "tickets-empty"]]],
+      [`/app/support/${ticket.id}`, [["ticket-thread"]]],
+    ];
+    for (const [path, parts] of pages) {
       await page.goto(path);
       await expect(page.getByTestId("app-heading")).toBeVisible();
-      await page.waitForLoadState("networkidle");
+      await waitForTestIds(page, ...parts);
       const results = await new AxeBuilder({ page })
         .include('[data-testid="app-main"]')
         .analyze();

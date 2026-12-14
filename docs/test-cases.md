@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**791 tests in 147 files · 54 planted bugs.**
+**793 tests in 148 files · 54 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,7 +15,7 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 791 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 793 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
 - **"What is a planted bug?"** A bug put in on purpose, 54 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
@@ -133,7 +133,7 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 99 tests
+- [infra](#infra): 101 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
   - [`tests/e2e/infra/dependabot-auto-merge.spec.ts`](#file-testse2einfradependabot-auto-mergespects): 7 tests
   - [`tests/e2e/infra/docker-private-files.spec.ts`](#file-testse2einfradocker-private-filesspects): 2 tests
@@ -145,6 +145,7 @@ a test.
   - [`tests/e2e/infra/k8s-k9s.spec.ts`](#file-testse2einfrak8s-k9sspects): 5 tests
   - [`tests/e2e/infra/k8s-test-jobs.spec.ts`](#file-testse2einfrak8s-test-jobsspects): 6 tests
   - [`tests/e2e/infra/local-sync.spec.ts`](#file-testse2einfralocal-syncspects): 7 tests
+  - [`tests/e2e/infra/no-flaky-waits.spec.ts`](#file-testse2einfrano-flaky-waitsspects): 2 tests
   - [`tests/e2e/infra/no-shared-data.spec.ts`](#file-testse2einfrano-shared-dataspects): 2 tests
   - [`tests/e2e/infra/python-suite.spec.ts`](#file-testse2einfrapython-suitespects): 6 tests
   - [`tests/e2e/infra/render-blueprint.spec.ts`](#file-testse2einfrarender-blueprintspects): 3 tests
@@ -1953,8 +1954,8 @@ What the file is about: axe-core's Playwright runner, which checks a page for ac
   - Expected: the asker's row says Waiting; the payer is told, sees the request and pays it; both rows say Paid; the asker is told 'Your request was paid'
 - **pay works when the accounts list arrives after the requests**
   - File: `tests/e2e/app/react-bank-connected.spec.ts`
-  - Checks: The Pay dialog when the payer's accounts list arrives after the requests list, as on a busy PC. It used to keep "no account": Pay sent an empty account, the server said "Pick the account to pay from" and the dialog stayed open (2026-11-16). The list is held back 2 s so that order happens every time, and Pay is pressed at once, before the accounts arrive.
-  - Expected: with the payer's accounts 2 s late, Pay now waits for an account, sends the payer's first account, closes the dialog, and the row says Paid
+  - Checks: The Pay dialog when the payer's accounts list arrives after the requests list, as on a busy PC. It used to keep "no account": Pay sent an empty account, the server said "Pick the account to pay from" and the dialog stayed open (2026-11-16). The test holds the list back until the dialog is open, so that order happens every time, by the test's own hand and not by a timer (the iron rule against flaky tests, 2026-12-13).
+  - Expected: with the payer's accounts held back until Pay is open, Pay now waits (disabled), then sends the payer's first account, closes the dialog, and the row says Paid
 - **a declined request shows as Declined for the one who asked**
   - File: `tests/e2e/app/react-bank-connected.spec.ts`
   - Checks: A request the payer declines shows as Declined on both sides.
@@ -2670,7 +2671,7 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
 
 - **after switching accounts, the next person never sees the last person's accounts**
   - File: `tests/e2e/app/react-bank-switch-account.spec.ts`
-  - Expected: A logs out, B logs in with B's accounts held back 2 s: A's account card never appears, B's does
+  - Expected: A logs out, B logs in with B's accounts held back until the test lets them through: A's account card never appears, B's does
 
 ### File: `tests/e2e/app/react-bank-trading.spec.ts`
 
@@ -2805,7 +2806,7 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
 - **with reduced motion the coins stand still**
   - File: `tests/e2e/app/react-home-hero.spec.ts`
   - Checks: Reduced motion: the picture stands still.
-  - Expected: with prefers-reduced-motion: reduce, the coins are placed and do not move over a second, and the core faces front
+  - Expected: with prefers-reduced-motion: reduce, the coins are placed and do not move over 60 drawn frames, and the core faces front
 
 ### File: `tests/e2e/app/react-home.spec.ts`
 
@@ -3393,7 +3394,7 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-99 tests in 18 files.
+101 tests in 19 files.
 
 ### File: `tests/e2e/infra/clear-leftovers.spec.ts`
 
@@ -3709,7 +3710,7 @@ What the file is about: Reads the files the guard checks.
 - **the test image keeps private files out and runs as a non-root user**
   - File: `tests/e2e/infra/k8s-test-jobs.spec.ts`
   - Checks: The image is built on the PC, where private files live: it is built from git's own list, so nothing git ignores goes in; its ignore file is a second net; it runs as the Playwright image's own non-root user.
-  - Expected: built from git ls-files --exclude-standard, which lists no md/, .env or private note; the ignore file names them too; FROM the Dockerfile.e2e image (no pin of its own); USER 1001; the notes git tracks are in, set aside for a writable copy
+  - Expected: built from git ls-files --exclude-standard, which lists no md/, .env or private note; the ignore file names them too; FROM the Dockerfile.e2e image (no pin of its own); USER 1001; the notes git tracks are in, set aside for a writable copy; the website's pages built in
 - **reads a part's counts from its log, and keeps the options in range**
   - File: `tests/e2e/infra/k8s-test-jobs.spec.ts`
   - Checks: The verdicts come from the end of each part's log; the options stay in range.
@@ -3749,6 +3750,21 @@ What the file is about: Reads the script from disk.
   - File: `tests/e2e/infra/local-sync.spec.ts`
   - Checks: It reads git and pulls; it never writes to it.
   - Expected: the script's code has no git add, commit, push, stash, reset, checkout, switch, merge or rebase; its one pull is --ff-only
+
+### File: `tests/e2e/infra/no-flaky-waits.spec.ts`
+
+2 tests in this file.
+
+What the file is about: Node's file and path tools.
+
+- **the check finds each kind of flaky wait, and lets real waits through**
+  - File: `tests/e2e/infra/no-flaky-waits.spec.ts`
+  - Checks: The check catches each form, so the real check below can't pass by finding nothing; and what is fine stays fine.
+  - Expected: each fixed wait, networkidle and forced action is caught; comments, deadlines, fs.rm's force, k6's sleep and event waits are not
+- **no test, helper or script waits by the clock, for network quiet, or by force**
+  - File: `tests/e2e/infra/no-flaky-waits.spec.ts`
+  - Checks: Every test, helper and script file keeps the rule, apart from the few listed waits on outside things, each with why.
+  - Expected: no file under tests/, framework/ or scripts/ breaks the rule, apart from the listed outside waits; each listed file still needs its line
 
 ### File: `tests/e2e/infra/no-shared-data.spec.ts`
 

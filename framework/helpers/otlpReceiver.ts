@@ -3,8 +3,10 @@
 // /v1/traces), keeps every span, and lets a test wait for the one it needs. So
 // the spec needs no Docker and no Jaeger, and nothing leaves the machine.
 
-// Node's HTTP server, its address type, and gunzip for a compressed batch.
+// Node's HTTP server, its address type, gunzip for a compressed batch, and an
+// event to wake a waiting test when a batch arrives.
 import http from "node:http";
+import { EventEmitter } from "node:events";
 import type { AddressInfo } from "node:net";
 import { gunzipSync } from "node:zlib";
 
@@ -72,6 +74,8 @@ type OtlpBody = {
 // Starts the receiver on a free port of 127.0.0.1.
 export async function startOtlpReceiver(): Promise<OtlpReceiver> {
   const spans: ReceivedSpan[] = [];
+  // Says "spans" each time a batch arrives, so a wait wakes on it.
+  const arrived = new EventEmitter();
 
   // Each POST is one batch of spans; any other request gets a 404.
   const server = http.createServer((request, response) => {
@@ -86,6 +90,8 @@ export async function startOtlpReceiver(): Promise<OtlpReceiver> {
       let raw = Buffer.concat(chunks);
       if (request.headers["content-encoding"] === "gzip") raw = gunzipSync(raw);
       spans.push(...flatten(JSON.parse(raw.toString("utf8")) as OtlpBody));
+      // Tell whoever waits that a batch arrived.
+      arrived.emit("spans");
       // The answer OTLP expects: accepted, nothing rejected.
       response
         .writeHead(200, { "Content-Type": "application/json" })
@@ -98,17 +104,29 @@ export async function startOtlpReceiver(): Promise<OtlpReceiver> {
   return {
     url: `http://127.0.0.1:${port}`,
     spans,
-    // Checks every 50 ms. A miss lists the names of what did arrive, so a
-    // failure shows what the bank sent instead.
-    async waitFor(match, timeoutMs = 10_000) {
-      const deadline = Date.now() + timeoutMs;
-      while (Date.now() < deadline) {
-        const found = spans.find(match);
-        if (found) return found;
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      const seen = spans.map((span) => span.name).join(", ") || "none";
-      throw new Error(`No matching span in ${timeoutMs} ms. Received: ${seen}`);
+    // Looks again each time a batch arrives (no polling, no pause). A miss
+    // lists the names of what did arrive, so a failure shows what the bank
+    // sent instead. The timeout is the upper bound only.
+    waitFor(match, timeoutMs = 10_000) {
+      const already = spans.find(match);
+      if (already) return Promise.resolve(already);
+      return new Promise<ReceivedSpan>((resolve, reject) => {
+        const onSpans = () => {
+          const found = spans.find(match);
+          if (!found) return;
+          clearTimeout(deadline);
+          arrived.off("spans", onSpans);
+          resolve(found);
+        };
+        const deadline = setTimeout(() => {
+          arrived.off("spans", onSpans);
+          const seen = spans.map((span) => span.name).join(", ") || "none";
+          reject(
+            new Error(`No matching span in ${timeoutMs} ms. Received: ${seen}`),
+          );
+        }, timeoutMs);
+        arrived.on("spans", onSpans);
+      });
     },
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

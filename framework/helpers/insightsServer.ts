@@ -7,6 +7,8 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 // A web server and a client, for the gate below.
 import http from "node:http";
+// Waits for the service's ready line.
+import { INSIGHTS_READY, waitForReadyLine } from "./processReady";
 
 // The Insights service (services/insights/server.js) on a port of its own, for
 // a test (md/plans/insights-service-plan.md, Part 1). Each start gets a fresh
@@ -39,7 +41,7 @@ export type InsightsServer = {
   stop: () => Promise<void>;
 };
 
-// Starts the service with a new secret and waits until it answers. HOST is
+// Starts the service with a new secret and waits until it says it listens. HOST is
 // 127.0.0.1 unless defaultHost is set, which leaves HOST out so the service
 // picks its own default (the guard in tests/e2e/infra/insights-service.spec.ts).
 export async function startInsightsServer({
@@ -71,28 +73,26 @@ export async function startInsightsServer({
     await once(child, "exit");
   };
 
-  // Ask its health check until it answers, or give up with what it printed.
-  const deadline = Date.now() + START_TIMEOUT_MS;
-  for (;;) {
-    if (child.exitCode !== null) {
-      throw new Error(`the insights service exited while starting:\n${output}`);
-    }
-    try {
-      const response = await fetch(`${baseURL}/health/live`);
-      if (response.ok) {
-        return { baseURL, port, secret, output: () => output, stop };
-      }
-    } catch {
-      // Not listening yet.
-    }
-    if (Date.now() > deadline) {
-      await stop();
+  // Wait for the line it prints once it listens (no polling, no pause), then
+  // check its health once.
+  try {
+    await waitForReadyLine(
+      child,
+      INSIGHTS_READY,
+      START_TIMEOUT_MS,
+      "the insights service",
+    );
+    const response = await fetch(`${baseURL}/health/live`);
+    if (!response.ok) {
       throw new Error(
-        `the insights service did not start in ${START_TIMEOUT_MS / 1000} s:\n${output.slice(-800)}`,
+        `the insights service answered ${response.status} once ready:\n${output.slice(-800)}`,
       );
     }
-    await new Promise((resolve) => setTimeout(resolve, 100));
+  } catch (error) {
+    await stop();
+    throw error;
   }
+  return { baseURL, port, secret, output: () => output, stop };
 }
 
 // Runs the service with these settings, expecting it to refuse to start, and
@@ -110,10 +110,15 @@ export async function insightsStartRefusal(
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";
-  child.stdout.on("data", (chunk) => (output += chunk));
-  child.stderr.on("data", (chunk) => (output += chunk));
-  // A service that did start is stopped after a few seconds, so the test
-  // fails on the exit code instead of hanging.
+  // A service that did start (the bug the test looks for) is stopped the
+  // moment it says it listens, so the test fails on the exit code at once.
+  const onData = (chunk: Buffer) => {
+    output += chunk;
+    if (INSIGHTS_READY.test(output)) child.kill();
+  };
+  child.stdout.on("data", onData);
+  child.stderr.on("data", onData);
+  // The upper bound only, for a service that hangs without a word.
   const timer = setTimeout(() => child.kill(), 5_000);
   const [code] = (await once(child, "exit")) as [number | null];
   clearTimeout(timer);

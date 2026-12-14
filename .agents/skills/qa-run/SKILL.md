@@ -23,8 +23,11 @@ Map the argument to the correct test path:
 
 Steps:
 
-1. Check server is running: curl -s http://localhost:4173/api/bank/health/ready
-   If not: node server.js & then wait 2 seconds.
+1. Usually skip this: the Playwright config starts its own server. Only when a
+   suite needs one already running, check: curl -s http://127.0.0.1:4173/api/bank/health/ready
+   If not: start `node server.js` in the background and wait for its ready line
+   ("running at http://…"), never a fixed number of seconds (the iron rule
+   against flaky tests, 2026-12-13).
 2. Run: npx playwright test <path> --reporter=list
 3. Report: passed count, failed count, any failure names and errors.
 4. If failures exist, classify using framework/agents/diagnosis/FailureClassifier.ts categories and suggest next step.

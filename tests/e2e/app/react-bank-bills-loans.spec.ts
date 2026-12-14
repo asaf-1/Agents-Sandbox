@@ -19,6 +19,8 @@ import {
   signUpCustomer,
   usd,
 } from "../../../framework/helpers/bank";
+// Waits for what a page shows once its data has arrived.
+import { waitForTestIds } from "../../../framework/helpers/pageLoaded";
 
 // Sandbox Bank bill pay and loans in the React app. Customers sign up
 // through page.request (sharing the page's cookies) or the separate request
@@ -344,10 +346,24 @@ test.describe("Sandbox Bank loans (/app/bank/loans, /app/admin/loans)", () => {
     // A new customer with a payee scans their two pages.
     await signUpCustomer(page.request, "Accessible Loan Customer");
     await addPayee(page.request);
-    for (const path of ["/app/bank/bills", "/app/bank/loans"]) {
+    // Each page, and what it shows once its data has arrived (the scan reads
+    // the filled page; no network-quiet guess).
+    const pages: [string, string[][]][] = [
+      [
+        "/app/bank/bills",
+        [
+          ["payees-list"],
+          ["pay-form"],
+          ["sched-table", "sched-empty"],
+          ["payments-table", "payments-empty"],
+        ],
+      ],
+      ["/app/bank/loans", [["quote-monthly"], ["loans-table", "loans-empty"]]],
+    ];
+    for (const [path, parts] of pages) {
       await page.goto(path);
       await expect(page.getByTestId("app-heading")).toBeVisible();
-      await page.waitForLoadState("networkidle");
+      await waitForTestIds(page, ...parts);
       const results = await new AxeBuilder({ page })
         .include('[data-testid="app-main"]')
         .analyze();
@@ -360,7 +376,7 @@ test.describe("Sandbox Bank loans (/app/bank/loans, /app/admin/loans)", () => {
     await signIn(page.request, DEMO.admin);
     await page.goto("/app/admin/loans");
     await expect(page.getByTestId("app-heading")).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await waitForTestIds(page, ["loan-requests-table", "loan-requests-empty"]);
     const results = await new AxeBuilder({ page })
       .include('[data-testid="app-main"]')
       .analyze();

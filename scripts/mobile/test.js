@@ -40,6 +40,9 @@ const APK = path.join(
   "app-release.apk",
 );
 const OUT = path.join(ROOT, ".artifacts", "mobile");
+// The emulator's own output, when this script starts it (outside OUT, which
+// is emptied before the tests).
+const EMULATOR_LOG = path.join(ROOT, ".artifacts", "mobile-emulator.log");
 
 // What the last build was made from (gitignored), and where Appium keeps its
 // driver: in the project, not the user's own folder.
@@ -272,6 +275,42 @@ function runningEmulators() {
     .map(([serial]) => serial);
 }
 
+// Waits for the emulator to print the line it prints once Android has booted
+// ("INFO | Boot completed in 23456 ms"). Resolves the moment it arrives,
+// rejects at once if the emulator stops first, and gives up only after
+// `timeoutMs`, the upper bound that never slows a boot that works.
+function bootLine(child, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let output = "";
+    const finish = (error) => {
+      clearTimeout(deadline);
+      child.stdout.off("data", onData);
+      child.stderr.off("data", onData);
+      child.off("exit", onExit);
+      if (error) reject(error);
+      else resolve();
+    };
+    const onData = (chunk) => {
+      output += chunk;
+      if (/Boot completed/.test(output)) finish();
+    };
+    const onExit = (code) =>
+      finish(new Error(`the emulator stopped while starting (exit ${code})`));
+    const deadline = setTimeout(
+      () =>
+        finish(
+          new Error(
+            `the emulator did not finish booting in ${timeoutMs / 60_000} minutes`,
+          ),
+        ),
+      timeoutMs,
+    );
+    child.stdout.on("data", onData);
+    child.stderr.on("data", onData);
+    child.once("exit", onExit);
+  });
+}
+
 let serial = runningEmulators()[0];
 let emulatorProcess = null;
 let emulatorMinutes = "0.0 (already running)";
@@ -306,26 +345,34 @@ process.on("SIGINT", () => {
         "-no-boot-anim",
         ...(headed ? [] : ["-no-window"]),
       ],
-      { stdio: "ignore", env: ENV },
+      { stdio: ["ignore", "pipe", "pipe"], env: ENV },
     );
-    // Wait for it to appear, then to finish booting (up to 4 minutes).
-    const deadline = Date.now() + 240_000;
-    while (
+    // Its output goes to a log of its own (OUT is emptied before the tests),
+    // and is read as it comes for the line it prints once Android has booted.
+    fs.mkdirSync(path.dirname(EMULATOR_LOG), { recursive: true });
+    const emulatorLog = fs.createWriteStream(EMULATOR_LOG);
+    emulatorProcess.stdout.pipe(emulatorLog, { end: false });
+    emulatorProcess.stderr.pipe(emulatorLog, { end: false });
+    emulatorProcess.once("exit", () => emulatorLog.end());
+
+    // Wait for "Boot completed" (up to 4 minutes; a stop before it fails at
+    // once), then for adb to see the phone, then check once that Android says
+    // it booted. Events only, no polling and no pause (the iron rule against
+    // flaky tests, 2026-12-13).
+    try {
+      await bootLine(emulatorProcess, 240_000);
+    } catch (error) {
+      cleanUp();
+      fail(`${error.message} (its log: ${path.relative(ROOT, EMULATOR_LOG)})`);
+    }
+    adb(["wait-for-device"]);
+    serial = runningEmulators()[0];
+    if (
       !serial ||
       adb(["-s", serial, "shell", "getprop", "sys.boot_completed"]) !== "1"
     ) {
-      if (Date.now() > deadline) {
-        cleanUp();
-        fail("the emulator did not finish booting in 4 minutes");
-      }
-      if (emulatorProcess.exitCode !== null) {
-        cleanUp();
-        fail(
-          `the emulator stopped while starting (exit ${emulatorProcess.exitCode})`,
-        );
-      }
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      serial = serial || runningEmulators()[0];
+      cleanUp();
+      fail("the emulator said it booted, but adb does not see a booted phone");
     }
     emulatorMinutes = minutesSince(emulatorStart);
   }

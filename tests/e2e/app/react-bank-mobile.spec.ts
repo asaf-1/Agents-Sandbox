@@ -11,6 +11,12 @@ import type { Page } from "@playwright/test";
 import { DEMO, signIn } from "../../../framework/helpers/bank";
 // A sidebar link, with its group opened first if it is shut.
 import { navLink } from "../../../framework/helpers/nav";
+// Waits for a page's data, by what it shows and its own requests.
+import {
+  countRequests,
+  waitForPageData,
+  waitForRequestsSettled,
+} from "../../../framework/helpers/pageLoaded";
 
 // Sandbox Bank on a phone: the ☰ menu and tables shown as cards, at an
 // iPhone's 390 x 844. The rest of the suite runs at 1440 px, where none of
@@ -80,14 +86,18 @@ function walkBudget(routes: string[]): number {
 
 // Opens each page and returns the ones wider than the screen, with their
 // width. It waits for the page's data first: a table that loads late is what
-// would push a page wide. Markets and the ticker ask again every 5 seconds,
-// which leaves the half-second quiet that "networkidle" needs.
+// would push a page wide. "Loaded" is no Loading… line left and the page's
+// requests settled (none on its way over two drawn frames), from the page's
+// own events; no network-quiet guess and no pause (the iron rule against
+// flaky tests, 2026-12-13).
 async function widePages(page: Page, routes: string[]): Promise<string[]> {
   const wide: string[] = [];
+  countRequests(page);
   for (const route of routes) {
     await page.goto(route);
     await expect(page.getByTestId("practice-switch"), route).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await waitForPageData(page);
+    await waitForRequestsSettled(page);
     // The page's full width against the screen's.
     const { scroll, screen } = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,

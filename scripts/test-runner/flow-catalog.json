@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 304,
-    "specFiles": 149,
-    "e2eTests": 798,
+    "flows": 306,
+    "specFiles": 150,
+    "e2eTests": 804,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15,
-    "mobileTests": 28
+    "mobileTests": 29
   },
   "flows": [
     {
@@ -67,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 798,
+      "testCount": 804,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -113,7 +113,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 264,
+      "testCount": 269,
       "maxShards": 4,
       "needsApp": true,
       "tags": [
@@ -301,7 +301,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 106,
+      "testCount": 107,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -470,6 +470,7 @@
       "specs": [
         "tests/mobile/accessibility.spec.ts",
         "tests/mobile/app-life.spec.ts",
+        "tests/mobile/app-version.spec.ts",
         "tests/mobile/back-button.spec.ts",
         "tests/mobile/cards.spec.ts",
         "tests/mobile/deep-link.spec.ts",
@@ -486,8 +487,8 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 25,
-      "specFileCount": 15,
+      "testCount": 26,
+      "specFileCount": 16,
       "maxShards": 1,
       "needsApp": false,
       "tags": [
@@ -517,6 +518,26 @@
         "mobile",
         "python",
         "slow"
+      ]
+    },
+    {
+      "id": "spec-app-api-bank-app-version",
+      "kind": "spec",
+      "name": "app:api-bank-version",
+      "description": "5 checks in tests/e2e/app/api-bank-app-version.spec.ts; under a minute",
+      "summary": "Playwright's types, and its test tools with the [RESULT] block printed after every test.",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/api-bank-app-version.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/app/api-bank-app-version.spec.ts",
+      "testCount": 5,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
       ]
     },
     {
@@ -2879,7 +2900,7 @@
       "id": "spec-infra-mobile-app",
       "kind": "spec",
       "name": "infra:mobile-app",
-      "description": "3 checks in tests/e2e/infra/mobile-app.spec.ts; seconds",
+      "description": "4 checks in tests/e2e/infra/mobile-app.spec.ts; under a minute",
       "summary": "The phone app's quick guards on the PR gate (Part 7 of md/plans/mobile-app-plan.md).",
       "area": "infra",
       "runner": "playwright",
@@ -2888,7 +2909,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/mobile-app.spec.ts",
-      "testCount": 3,
+      "testCount": 4,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -3515,6 +3536,26 @@
         "visual"
       ],
       "warning": "Screenshot baselines are platform-specific. A remote Linux run needs Linux baselines committed, or it will fail on pixel diffs."
+    },
+    {
+      "id": "suite-app-api-bank-app-version-bank-app-versions-x-app-version",
+      "kind": "suite",
+      "name": "app:api-bank-version > versions-x",
+      "description": "5 checks in \"Bank app versions (X-App-Version)\"; under a minute",
+      "title": "Bank app versions (X-App-Version)",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/api-bank-app-version.spec.ts"
+      ],
+      "grep": "Bank app versions \\(X-App-Version\\)",
+      "path": "tests/e2e/app/api-bank-app-version.spec.ts",
+      "testCount": 5,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
     },
     {
       "id": "suite-app-api-bank-backoffice-the-shop-s-back-office-api",
@@ -5896,7 +5937,7 @@
       "id": "suite-infra-mobile-app-the-phone-app-s-quick-guards",
       "kind": "suite",
       "name": "infra:mobile-app > phone-s",
-      "description": "3 checks in \"The phone app's quick guards\"; seconds",
+      "description": "4 checks in \"The phone app's quick guards\"; under a minute",
       "title": "The phone app's quick guards",
       "area": "infra",
       "runner": "playwright",
@@ -5905,7 +5946,7 @@
       ],
       "grep": "The phone app's quick guards",
       "path": "tests/e2e/infra/mobile-app.spec.ts",
-      "testCount": 3,
+      "testCount": 4,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

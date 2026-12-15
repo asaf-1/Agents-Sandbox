@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Playwright-1.65-2EAD33?logo=playwright&logoColor=white" alt="Playwright 1.65" />
   <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white" alt="OpenAPI 3.1" />
   <img src="https://img.shields.io/badge/Vitest-4-6E9F18?logo=vitest&logoColor=white" alt="Vitest 4" />
-  <img src="https://img.shields.io/badge/tests-799%20passing-brightgreen" alt="799 tests passing" />
+  <img src="https://img.shields.io/badge/tests-805%20passing-brightgreen" alt="805 tests passing" />
   <img src="https://img.shields.io/badge/Python-pytest%20%2B%20Playwright-3776AB?logo=python&logoColor=white" alt="Python: pytest and Playwright" />
   <img src="https://img.shields.io/badge/Appium-Android%20app-662D91?logo=appium&logoColor=white" alt="Appium: the Android app" />
   <img src="https://img.shields.io/badge/CI-4x4%20sharded-1f6feb" alt="CI 4x4 sharded" />
@@ -69,7 +69,7 @@ npm start
 | `npm run dev:all`                                                          | Serve the app with its Insights service beside it        |
 | `npm run build`                                                            | Build the React surface to `public/app`                  |
 | `npm run dev:web`                                                          | Vite dev server for the React surface                    |
-| `npm test`                                                                 | Full Playwright suite — 799 tests                        |
+| `npm test`                                                                 | Full Playwright suite — 805 tests                        |
 | `npm run test:ui-only` (or `test:ui-only:headed`)                          | The 40 UI-only tests, hidden or in a visible Chrome      |
 | `npm run py:setup`, then `npm run test:py` (or `test:py:headed`)           | The Python suite: pytest and Playwright for Python       |
 | `npm run test:mobile` (or `test:mobile:headed`)                            | The phone app's Appium tests, on an Android emulator     |
@@ -147,9 +147,11 @@ The same bank as an Android app: five tabs (Home, Pay, Cards, Practice, More)
 with every customer page of the website, built with React Native and Expo. Its
 tests use Appium and WebdriverIO on an emulator: each run starts a bank of its
 own, each test makes its own customer, opens the app with its own run key, and
-taps, types and reads the screen like a person: 25 tests, from a transfer and
-the keyboard to the back button, rotation, no network, links to a screen and
-Android's permission question, plus 3 in Python. They run on your PC with
+taps, types and reads the screen like a person: 26 tests, from a transfer and
+the keyboard to the back button, rotation, no network, links to a screen,
+Android's permission question and an app too old for the bank, plus 3 in
+Python. The app sends its version on every call, and one older than the bank
+serves shows "Update required" instead of breaking. They run on your PC with
 `npm run test:mobile` and `npm run test:mobile:py`, or on GitHub from the test
 runner's Mobile heading (an emulator on GitHub's machine, about 20 minutes),
 never on the pull-request gate; the gate only reads a few files, in seconds.

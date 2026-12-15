@@ -6,6 +6,8 @@
 
 // The phone's Android version, for the name the app gives itself.
 import { Platform } from "react-native";
+// This app's version, sent with every call (the bank refuses one too old).
+import { APP_VERSION, APP_VERSION_HEADER } from "./version";
 
 // Where the bank is. On the emulator, the phone's 127.0.0.1:4173 is forwarded
 // to the computer's bank by `adb reverse` (scripts/mobile/test.js), so the app
@@ -183,11 +185,29 @@ function withRunKey(path: string): string {
   return `${path}${joiner}runKey=${encodeURIComponent(runKey)}`;
 }
 
+// --- An app the bank no longer serves ------------------------------------------
+
+// The bank's two versions when it refuses this app as too old (426
+// APP_TOO_OLD, bank/appVersion.js): this app's, and the oldest it serves.
+export interface AppTooOld {
+  appVersion: string;
+  oldestAppVersion: string;
+}
+const tooOldListeners = new Set<(info: AppTooOld) => void>();
+
+// Be told when the bank refuses this app as too old (App.tsx then shows
+// "Update required"); the answer stops listening.
+export function onAppTooOld(listener: (info: AppTooOld) => void): () => void {
+  tooOldListeners.add(listener);
+  return () => tooOldListeners.delete(listener);
+}
+
 // --- Every call goes through here ----------------------------------------------
 
-// JSON in and out, the run key on the address, and a failed status thrown as a
-// BankError with the bank's message. Every area's calls use it
-// (moneyApi.ts, cryptoApi.ts, shopApi.ts, supportApi.ts, youApi.ts).
+// JSON in and out, the run key on the address, this app's version in
+// X-App-Version, and a failed status thrown as a BankError with the bank's
+// message. Every area's calls use it (moneyApi.ts, cryptoApi.ts, shopApi.ts,
+// supportApi.ts, youApi.ts).
 export async function request<T>(
   path: string,
   method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE" = "GET",
@@ -202,6 +222,7 @@ export async function request<T>(
       headers: {
         "content-type": "application/json",
         "user-agent": USER_AGENT,
+        [APP_VERSION_HEADER]: APP_VERSION,
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -215,6 +236,16 @@ export async function request<T>(
   // Read the answer; an empty body is null.
   const text = await response.text();
   const parsed = text ? JSON.parse(text) : null;
+
+  // This app is older than the bank serves: tell App.tsx, which shows
+  // "Update required" over everything, then fail the call like any refusal.
+  if (response.status === 426 && parsed && parsed.code === "APP_TOO_OLD") {
+    const info: AppTooOld = {
+      appVersion: String(parsed.appVersion ?? APP_VERSION),
+      oldestAppVersion: String(parsed.oldestAppVersion ?? ""),
+    };
+    tooOldListeners.forEach((listener) => listener(info));
+  }
 
   // A refusal: the bank's own words (a field's message first), or the status.
   if (!response.ok) {

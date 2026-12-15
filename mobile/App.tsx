@@ -4,6 +4,8 @@
 // A test opens it with a link (sandboxbank://open?runKey=…) that hands it the
 // test's run key. A link can also name a screen (…&screen=cards, the list is
 // src/links.ts): signed in, the app goes there; signed out, after sign-in.
+// When the bank refuses this app as too old (426 APP_TOO_OLD), "Update
+// required" shows over everything until the bank serves it again.
 
 // React's state and effects, links, the safe area, navigation, and the icons.
 import { useCallback, useEffect, useState } from "react";
@@ -28,7 +30,14 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 // The bank's calls, money's format, the session, the screens, and the look.
-import { BankError, setRunKey, whoAmI, type BankAccount } from "./src/api";
+import {
+  BankError,
+  onAppTooOld,
+  setRunKey,
+  whoAmI,
+  type AppTooOld,
+  type BankAccount,
+} from "./src/api";
 import { setMoneyFormat } from "./src/money";
 import { LINK_SCREENS, linkScreenFrom } from "./src/links";
 import { SessionContext } from "./src/session";
@@ -72,6 +81,7 @@ import {
   ProductsScreen,
 } from "./src/screens/ShopScreens";
 import { SupportScreen, TicketScreen } from "./src/screens/SupportScreens";
+import { UpdateScreen } from "./src/screens/UpdateScreen";
 import {
   DevicesScreen,
   EditProfileScreen,
@@ -209,6 +219,29 @@ export default function App() {
   // showing (a link's screen opens only then: after sign-in when signed out).
   const [linkScreen, setLinkScreen] = useState<string | null>(null);
   const [tabsReady, setTabsReady] = useState(false);
+  // The bank's two versions once it refuses this app as too old; null while
+  // it serves it.
+  const [tooOld, setTooOld] = useState<AppTooOld | null>(null);
+
+  // Any call the bank refuses as too old shows "Update required".
+  useEffect(() => onAppTooOld(setTooOld), []);
+
+  // Check again: ask the bank who is signed in. Served: "Update required"
+  // goes and the app carries on. Still too old: it stays (the refusal has set
+  // the versions again). No answer at all: Sign in, with the reason.
+  const checkAgain = useCallback(async () => {
+    try {
+      const next = await whoAmI();
+      setTooOld(null);
+      setProblem(null);
+      setAccount(next);
+    } catch (error) {
+      if (error instanceof BankError && error.status === 426) return;
+      setTooOld(null);
+      setAccount(null);
+      setProblem(error instanceof BankError ? error.message : String(error));
+    }
+  }, []);
 
   // Ask the bank who is signed in. No answer at all leaves Sign in with the
   // reason on it.
@@ -273,7 +306,10 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      {account === undefined ? (
+      {tooOld ? (
+        // The bank no longer serves this app: nothing else shows.
+        <UpdateScreen info={tooOld} onCheckAgain={checkAgain} />
+      ) : account === undefined ? (
         // Asking the bank.
         <View style={styles.center} testID="app-loading">
           <ActivityIndicator color={colors.violetSoft} />

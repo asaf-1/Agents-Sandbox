@@ -16,6 +16,8 @@ const { describeLimits } = require("./limits");
 const security = require("../security-headers");
 // The bank's own health checks: live here, ready in routes.js.
 const health = require("./health");
+// The oldest phone app version the bank serves, and the check of each call's.
+const { OLDEST_APP_VERSION, checkAppVersion } = require("./appVersion");
 
 // A request id a caller may send in X-Request-Id: 8 to 64 letters, digits,
 // dots, dashes or underscores. Anything else is replaced with a new one.
@@ -149,6 +151,7 @@ function createBank({ getFlags, getRunKey } = {}) {
           database: db.kind,
           migrations: migrations.applied,
           limits: describeLimits(),
+          oldestAppVersion: OLDEST_APP_VERSION,
         },
         getFlags,
         getRunKey,
@@ -194,6 +197,13 @@ function createBank({ getFlags, getRunKey } = {}) {
             code: "STARTING",
             message: "The bank is starting. Try again in a moment.",
           });
+          return;
+        }
+        // A phone app older than the bank serves: 426, before any route
+        // (bank/appVersion.js). Calls without X-App-Version pass untouched.
+        const refusal = checkAppVersion(request, path);
+        if (refusal) {
+          answerJson(request, response, refusal.status, refusal.body);
           return;
         }
         // The test hook, only with BANK_TEST_HOOKS=true: closes the database.

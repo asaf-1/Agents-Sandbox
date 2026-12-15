@@ -404,11 +404,13 @@
   // The Report job, which only a sharded run waits on after its shards.
   var REPORT_SECONDS = 45;
   // A phone run builds the app and starts an Android emulator before its
-  // first test, and each phone test takes longer than a browser one. A guess
-  // until the first timed run on GitHub (2026-12-14); the last real run wins
-  // over it.
-  var MOBILE_SETUP_SECONDS = 600;
-  var MOBILE_SECONDS_PER_TEST = 15;
+  // first test, and each phone test takes longer than a browser one.
+  // Measured on GitHub on 2026-12-14: about 11 minutes before the first test
+  // (set-up 2, the app's build 7 to 8, the emulator's boot under 1), then
+  // about 24 seconds a test (25 tests in 9.8 minutes; 3 Python ones in 1.5).
+  // The last real run wins over it.
+  var MOBILE_SETUP_SECONDS = 660;
+  var MOBILE_SECONDS_PER_TEST = 24;
 
   // The run's verdict in words. Keep in step with classifyOutcome in
   // src/github.js, which is where these outcomes come from.
@@ -3298,7 +3300,8 @@
   // heading of the list. Both work with the search, and the level buttons
   // count with them.
 
-  // A suite's heading (Functional, Non-Functional, Performance, AI Agents).
+  // A suite's heading (Functional, Non-Functional, Performance, AI Agents,
+  // Mobile).
   function categoryOf(flow) {
     return (
       SUITE_CATEGORIES.filter(function (candidate) {

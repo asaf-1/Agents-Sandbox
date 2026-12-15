@@ -32,10 +32,10 @@ unconfigured checkout can never fire real CI runs by accident.
 
 ## What a colleague sees
 
-- **Dashboard.** How recent runs went, and the suites as rows under four
-  headings (Functional, Non-Functional, Performance (k6), AI Agents), each
+- **Dashboard.** How recent runs went, and the suites as rows under five
+  headings (Functional, Non-Functional, Performance (k6), AI Agents, Mobile), each
   with what it checks, how many tests, about how long, and how it went last time.
-- **Run.** Three levels: suites (one per test type, under the same four
+- **Run.** Three levels: suites (one per test type, under the same five
   headings), pages (one spec file each) and single checks (one describe block
   each), with a search and two dropdowns (a type or a part of the bank, then
   one heading of the list). Run asks one question first: what runs, where, in

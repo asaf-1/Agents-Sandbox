@@ -166,4 +166,65 @@ test.describe("The phone app's quick guards", () => {
       expect(gitIgnore, `${entry} stays out of git`).toContain(entry);
     }
   });
+
+  // The app and the bank are two versions (Part 10 of the mobile plan): the
+  // app we ship must be one its own bank still serves, and every call must
+  // say which version it is.
+  test("the app's version is one the bank serves, and every call carries it", () => {
+    expected(
+      "mobile/app.json has a version like 1.2.3 and a versionCode from 1; it is not older than the oldest the bank serves (bank/appVersion.js); api.ts sends X-App-Version from version.ts, which reads app.json",
+    );
+    const app = JSON.parse(read("mobile/app.json")).expo;
+    const bank = read("bank/appVersion.js");
+    const oldest = /const DEFAULT_OLDEST = "([^"]+)"/.exec(bank)?.[1] ?? "";
+    fact("app version", app.version);
+    fact("versionCode", app.android.versionCode);
+    fact("bank's oldest", oldest);
+
+    // Both versions are three whole numbers with dots; versionCode is a
+    // whole number from 1 (Android refuses anything else).
+    const looksRight = /^\d+\.\d+\.\d+$/;
+    expect(app.version, "the app's version looks like 1.2.3").toMatch(
+      looksRight,
+    );
+    expect(oldest, "the bank's oldest version looks like 1.2.3").toMatch(
+      looksRight,
+    );
+    expect(
+      Number.isInteger(app.android.versionCode) && app.android.versionCode >= 1,
+      "Android's versionCode is a whole number from 1",
+    ).toBe(true);
+
+    // Not older: compared number by number, so 1.10.0 is newer than 1.9.0.
+    const numbers = (v: string) => v.split(".").map(Number);
+    const notOlder = (a: string, b: string) => {
+      const [x, y] = [numbers(a), numbers(b)];
+      const i = x.findIndex((n, k) => n !== y[k]);
+      return i === -1 || x[i] > y[i];
+    };
+    expect(notOlder("1.10.0", "1.9.0"), "the compare reads numbers").toBe(true);
+    expect(notOlder("1.9.0", "1.10.0"), "the compare reads numbers").toBe(
+      false,
+    );
+    expect(
+      notOlder(app.version, oldest),
+      "the app in mobile/app.json is one its own bank serves: raise the app's version before the bank's oldest",
+    ).toBe(true);
+
+    // Every call says which version it is, from the one place it is written.
+    const version = read("mobile/src/version.ts");
+    const api = read("mobile/src/api.ts");
+    expect(version, "version.ts reads the version from app.json").toContain(
+      "appConfig.expo.version",
+    );
+    expect(version, "the header's name is X-App-Version").toContain(
+      'APP_VERSION_HEADER = "X-App-Version"',
+    );
+    expect(bank, "the bank reads the same header").toContain(
+      'HEADER = "x-app-version"',
+    );
+    expect(api, "request() sends the header on every call").toContain(
+      "[APP_VERSION_HEADER]: APP_VERSION,",
+    );
+  });
 });

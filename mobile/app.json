@@ -9,6 +9,7 @@
     "backgroundColor": "#06080f",
     "android": {
       "package": "com.agentssandbox.sandboxbank",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png",

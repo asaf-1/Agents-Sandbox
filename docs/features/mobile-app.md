@@ -36,6 +36,31 @@ On the transfer form, the keyboard's **Next** key moves to the next box and
 sign-in first, then opens Cards); `mobile/src/links.ts` lists the screens a
 link may name.
 
+## The app and the bank are two versions
+
+A phone keeps an old app until its owner updates it, while the bank moves on.
+So the app says its version on every call, and the bank says which versions it
+still serves:
+
+- **The app's version** is written once, in `mobile/app.json` (`1.0.0`, and
+  Android's build number, `versionCode` 1). Every call carries it in the
+  `X-App-Version` header.
+- **The bank's oldest supported version** is on `GET /api/bank/status`, as
+  `oldestAppVersion` (`1.0.0` today, in `bank/appVersion.js`).
+- **An older app** gets `426 APP_TOO_OLD` with both versions, before any of
+  the bank's routes, and shows **Update required**: Your version, Required
+  version, why it is shown, and **Check again**. Nothing else shows behind it.
+  The bank's status and health checks still answer it.
+- **The website** sends no version, and nothing changes for it.
+
+To see it: start the bank with `BANK_OLDEST_APP_VERSION=2.0.0`, open the app
+(steps under "Try it" below) and it shows Update required. Start the bank
+again without the setting and tap Check again: the app goes on to Sign in.
+
+The order of a release is the app first, then the bank: the bank's oldest
+version is raised only once the new app is out. A check on every pull request
+fails if `mobile/app.json` would be refused by its own bank.
+
 ## How the tests work
 
 ```
@@ -61,23 +86,24 @@ npm run test:mobile
 - **No waiting by the clock:** a test waits for the element or the answer it
   needs, never for a fixed time.
 
-The 25 tests (`tests/mobile/*.spec.ts`) cover:
+The 26 tests (`tests/mobile/*.spec.ts`) cover:
 
-| Area             | What the tests check                                                                                     |
-| ---------------- | -------------------------------------------------------------------------------------------------------- |
-| Signing in       | Sign in by typing, a wrong password (the bank's own message), sign out (Back doesn't return), sign up    |
-| Home             | Each balance and the total as the bank reports them; pulling down shows a deposit made meanwhile         |
-| History          | The first of 30 deposits, found by scrolling and Show older                                              |
-| Send money       | A transfer with its receipt and both new balances; more than the balance refused; Next, Done and Back    |
-| Cards            | The Freeze switch freezes the card at the bank, and back                                                 |
-| Android's Back   | Every screen behind More, Pay and Home; from a tab to Home; from Home out of the app and back, signed in |
-| The phone itself | Turning it sideways keeps the form; the Home button and back; closing and reopening (still signed in)    |
-| No connection    | The app says it can't reach the bank, then works again                                                   |
-| Links            | A link opens Cards; signed out, it asks for the sign-in first                                            |
-| Permissions      | Allowing and denying Android's notification question                                                     |
-| A planted bug    | `bankNotificationCount`, armed for the test's run key: the bell counts notifications already read        |
-| Screen readers   | Everything tappable on the main screens has a name TalkBack can read                                     |
-| Crypto           | Buying a coin at the bank's price; the app holds what the bank holds                                     |
+| Area             | What the tests check                                                                                      |
+| ---------------- | --------------------------------------------------------------------------------------------------------- |
+| Signing in       | Sign in by typing, a wrong password (the bank's own message), sign out (Back doesn't return), sign up     |
+| Home             | Each balance and the total as the bank reports them; pulling down shows a deposit made meanwhile          |
+| History          | The first of 30 deposits, found by scrolling and Show older                                               |
+| Send money       | A transfer with its receipt and both new balances; more than the balance refused; Next, Done and Back     |
+| Cards            | The Freeze switch freezes the card at the bank, and back                                                  |
+| Android's Back   | Every screen behind More, Pay and Home; from a tab to Home; from Home out of the app and back, signed in  |
+| The phone itself | Turning it sideways keeps the form; the Home button and back; closing and reopening (still signed in)     |
+| No connection    | The app says it can't reach the bank, then works again                                                    |
+| Links            | A link opens Cards; signed out, it asks for the sign-in first                                             |
+| Permissions      | Allowing and denying Android's notification question                                                      |
+| A planted bug    | `bankNotificationCount`, armed for the test's run key: the bell counts notifications already read         |
+| Screen readers   | Everything tappable on the main screens has a name TalkBack can read                                      |
+| Crypto           | Buying a coin at the bank's price; the app holds what the bank holds                                      |
+| App versions     | On a bank that needs a newer app: Update required with both versions; Check again once the bank serves it |
 
 Three more are in Python (`tests/mobile/test_phone.py`, Appium's Python client
 with pytest): signing in, a transfer, and the Back button.
@@ -105,8 +131,9 @@ Then:
 
 The first run installs the app's packages (in `mobile/`, never the root's) and
 Appium's Android driver, and builds the app: a few minutes. After that, a
-rebuild after an app change takes about a minute and a half, and all 25 tests
-about 6 minutes on a running emulator (measured 2026-12-14). The Python tests
+rebuild after an app change takes about a minute and a half (three when
+`app.json` changed), and all 26 tests about 7 minutes on a running emulator
+(measured 2026-12-15). The Python tests
 need the repo's Python set up once (`npm run py:setup`); the first run then
 installs their pinned packages (`config/python-mobile-requirements.txt`, every
 file checked by its SHA256) into `.venv`. Logs go to `.artifacts/mobile/`.
@@ -138,7 +165,9 @@ account in the app to do anything that changes money.
   the emulator on a fresh machine). The gate only reads a few files, in
   seconds: every website page is in the app's list (a screen or web only),
   every address the app calls is in the bank's API, the app's built files stay
-  out of git and the images, and every phone test prints its result block.
+  out of git and the images, the app's version is one the bank serves, and
+  every phone test prints its result block.
 - It never talks to the live site on Render or its database.
-- It doesn't change the bank: the app uses the API the website uses.
+- It doesn't change the bank's answers: the app uses the API the website uses.
+  The one thing the bank does for the app alone is check its version.
 - No iPhone (that needs a Mac), no Google Play, no cloud builds.

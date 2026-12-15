@@ -328,9 +328,10 @@
         "tags": ["Sandbox Bank"],
         "operationId": "getBankStatus",
         "summary": "Which database the bank runs on",
+        "description": "Also the oldest phone app version the bank serves. Answered to an app of any version, so an old one can read it.",
         "responses": {
           "200": {
-            "description": "Database and migration count",
+            "description": "Database, migration count, limits and the oldest app version",
             "content": {
               "application/json": {
                 "schema": {
@@ -756,12 +757,18 @@
         "tags": ["Sandbox Bank"],
         "operationId": "getBankAccount",
         "summary": "The signed-in account, with profile and settings",
+        "description": "The phone app's first call. Like every /api/bank call but the status and the health checks, it answers 426 to an app older than the bank serves (X-App-Version).",
         "security": [
           {
             "bankSession": []
           },
           {
             "bankApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppVersion"
           }
         ],
         "responses": {
@@ -775,6 +782,16 @@
               }
             }
           },
+          "400": {
+            "description": "X-App-Version is not like 1.2.3",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in",
             "content": {
@@ -784,6 +801,9 @@
                 }
               }
             }
+          },
+          "426": {
+            "$ref": "#/components/responses/AppTooOld"
           }
         }
       }
@@ -8054,6 +8074,31 @@
         "description": "A personal API key from /app/developer, as `Authorization: Bearer pbk_…`. A read key may only make GET requests and GraphQL queries; a write key may do what the signed-in customer may. Limited per key per minute (X-RateLimit-Limit, X-RateLimit-Remaining; 429 with Retry-After when exceeded). Keys cannot manage keys."
       }
     },
+    "parameters": {
+      "AppVersion": {
+        "name": "X-App-Version",
+        "in": "header",
+        "required": false,
+        "description": "The phone app's version, sent by the app on every call. Every /api/bank call except /api/bank/status and the health checks answers 426 APP_TOO_OLD when it is older than the bank's oldestAppVersion (GET /api/bank/status), and 400 when it is not like 1.2.3. The website and other callers send none and are answered as usual.",
+        "schema": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "example": "1.0.0"
+        }
+      }
+    },
+    "responses": {
+      "AppTooOld": {
+        "description": "The phone app is older than the bank serves: update it",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/BankAppTooOld"
+            }
+          }
+        }
+      }
+    },
     "schemas": {
       "Order": {
         "type": "object",
@@ -8452,8 +8497,13 @@
       "BankStatusResponse": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["database", "migrations", "limits"],
+        "required": ["database", "migrations", "limits", "oldestAppVersion"],
         "properties": {
+          "oldestAppVersion": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d+\\.\\d+$",
+            "description": "The oldest phone app version the bank serves (BANK_OLDEST_APP_VERSION, else bank/appVersion.js); an older app gets 426 APP_TOO_OLD"
+          },
           "database": {
             "type": "string",
             "enum": ["postgres", "pglite"]
@@ -8595,6 +8645,27 @@
             "type": "integer",
             "minimum": 1,
             "description": "On a 429 or a 503 SERVER_BUSY: how long to wait before trying again"
+          }
+        }
+      },
+      "BankAppTooOld": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message", "appVersion", "oldestAppVersion"],
+        "properties": {
+          "code": {
+            "const": "APP_TOO_OLD"
+          },
+          "message": {
+            "type": "string"
+          },
+          "appVersion": {
+            "type": "string",
+            "description": "The version the app sent in X-App-Version"
+          },
+          "oldestAppVersion": {
+            "type": "string",
+            "description": "The oldest version the bank serves, as on GET /api/bank/status"
           }
         }
       },

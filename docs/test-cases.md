@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**799 tests in 149 files · 54 planted bugs.**
+**805 tests in 150 files · 54 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,14 +15,15 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 799 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 805 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
 - **"What is a planted bug?"** A bug put in on purpose, 54 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
 
 ## Contents
 
-- [app](#app): 627 tests
+- [app](#app): 632 tests
+  - [`tests/e2e/app/api-bank-app-version.spec.ts`](#file-testse2eappapi-bank-app-versionspects): 5 tests
   - [`tests/e2e/app/api-bank-backoffice.spec.ts`](#file-testse2eappapi-bank-backofficespects): 7 tests
   - [`tests/e2e/app/api-bank-bills-loans.spec.ts`](#file-testse2eappapi-bank-bills-loansspects): 13 tests
   - [`tests/e2e/app/api-bank-cards.spec.ts`](#file-testse2eappapi-bank-cardsspects): 7 tests
@@ -133,7 +134,7 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 106 tests
+- [infra](#infra): 107 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
   - [`tests/e2e/infra/dependabot-auto-merge.spec.ts`](#file-testse2einfradependabot-auto-mergespects): 7 tests
   - [`tests/e2e/infra/docker-private-files.spec.ts`](#file-testse2einfradocker-private-filesspects): 2 tests
@@ -145,7 +146,7 @@ a test.
   - [`tests/e2e/infra/k8s-k9s.spec.ts`](#file-testse2einfrak8s-k9sspects): 5 tests
   - [`tests/e2e/infra/k8s-test-jobs.spec.ts`](#file-testse2einfrak8s-test-jobsspects): 6 tests
   - [`tests/e2e/infra/local-sync.spec.ts`](#file-testse2einfralocal-syncspects): 7 tests
-  - [`tests/e2e/infra/mobile-app.spec.ts`](#file-testse2einframobile-appspects): 3 tests
+  - [`tests/e2e/infra/mobile-app.spec.ts`](#file-testse2einframobile-appspects): 4 tests
   - [`tests/e2e/infra/no-flaky-waits.spec.ts`](#file-testse2einfrano-flaky-waitsspects): 2 tests
   - [`tests/e2e/infra/no-shared-data.spec.ts`](#file-testse2einfrano-shared-dataspects): 2 tests
   - [`tests/e2e/infra/python-suite.spec.ts`](#file-testse2einfrapython-suitespects): 6 tests
@@ -185,7 +186,34 @@ a test.
 
 ## app
 
-627 tests in 101 files.
+632 tests in 102 files.
+
+### File: `tests/e2e/app/api-bank-app-version.spec.ts`
+
+5 tests in this file.
+
+What the file is about: Reads openapi.json from disk, so answers can be checked against the contract.
+
+- **status names the oldest app version the bank serves**
+  - File: `tests/e2e/app/api-bank-app-version.spec.ts`
+  - Checks: The bank says which app versions it serves, in the shape the contract gives, so the app and the runbook can read it.
+  - Expected: GET /api/bank/status: 200, matches BankStatusResponse, oldestAppVersion like 1.2.3
+- **no header, the oldest version and a newer one are all answered as usual**
+  - File: `tests/e2e/app/api-bank-app-version.spec.ts`
+  - Checks: The website and curl send no header, and an app at the oldest version or newer is served: nothing changes for any of them.
+  - Expected: signed in, GET /api/bank/me answers 200 with the same customer: with no X-App-Version, with the oldest version, and with a newer one
+- **an older app gets 426 APP_TOO_OLD with both versions, and its session still works**
+  - File: `tests/e2e/app/api-bank-app-version.spec.ts`
+  - Checks: An app older than the bank serves is refused before any route, with both versions so it can show them; the customer's session is untouched.
+  - Expected: signed in, GET /api/bank/accounts with an older X-App-Version: 426, code APP_TOO_OLD, the sent and the oldest version, matches BankAppTooOld; the same call with no header: 200
+- **status and the health checks still answer an older app**
+  - File: `tests/e2e/app/api-bank-app-version.spec.ts`
+  - Checks: An old app must still be able to ask the bank which version it needs, and the hosts' health checks never depend on who asks.
+  - Expected: with an older X-App-Version: GET /api/bank/status 200 with oldestAppVersion, /api/bank/health/live 200, /api/bank/health/ready 200
+- **a header that is not like 1.2.3 gets 400, naming X-App-Version**
+  - File: `tests/e2e/app/api-bank-app-version.spec.ts`
+  - Checks: A header that is not a version is a mistake to name, never a guess.
+  - Expected: GET /api/bank/me with X-App-Version '1.0' and 'latest': 400 VALIDATION_FAILED, errors name X-App-Version
 
 ### File: `tests/e2e/app/api-bank-backoffice.spec.ts`
 
@@ -3399,7 +3427,7 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-106 tests in 20 files.
+107 tests in 20 files.
 
 ### File: `tests/e2e/infra/clear-leftovers.spec.ts`
 
@@ -3758,7 +3786,7 @@ What the file is about: Reads the script from disk.
 
 ### File: `tests/e2e/infra/mobile-app.spec.ts`
 
-3 tests in this file.
+4 tests in this file.
 
 What the file is about: Reads files and folders, and their paths.
 
@@ -3774,6 +3802,10 @@ What the file is about: Reads files and folders, and their paths.
   - File: `tests/e2e/infra/mobile-app.spec.ts`
   - Checks: The app's packages (about 1 GB) and its generated and built files never reach an image or git.
   - Expected: the root .dockerignore lists mobile; mobile/.gitignore lists /android, /.appium/ and \*.apk
+- **the app's version is one the bank serves, and every call carries it**
+  - File: `tests/e2e/infra/mobile-app.spec.ts`
+  - Checks: The app and the bank are two versions (Part 10 of the mobile plan): the app we ship must be one its own bank still serves, and every call must say which version it is.
+  - Expected: mobile/app.json has a version like 1.2.3 and a versionCode from 1; it is not older than the oldest the bank serves (bank/appVersion.js); api.ts sends X-App-Version from version.ts, which reads app.json
 
 ### File: `tests/e2e/infra/no-flaky-waits.spec.ts`
 

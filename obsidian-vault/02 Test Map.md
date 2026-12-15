@@ -19,7 +19,7 @@
 - `tests/e2e/app/`
   - the React `/app` surface: shell/routing, Orders/Users/Products/Account flows, axe accessibility, and OpenAPI schema contract tests (ajv); each defect spec arms one flag per `runKey` (see `docs/react-surface-defects.md`)
 
-The phone app's tests live in `tests/mobile/` (since 2026-12-13): Appium with WebdriverIO and Mocha, not Playwright, so `npm test` never loads them. Their helpers and screen objects are in `framework/mobile/`; they run on an Android emulator on the PC with `npm run test:mobile` (25 tests in 15 files since 2026-12-14: sign-in, sign-up, Home, history scroll, transfer and keyboard, cards, the back button, rotation, background and reopen, no network, links, permissions, a planted bug, screen readers, a coin buy), each run on a bank of its own and each test on a cleared app, and never on the PR gate. Three more are in Python (`tests/mobile/test_phone.py`, Appium's Python client with pytest, `config/pytest-mobile.ini`), run with `npm run test:mobile:py`. The gate reads files only: `tests/e2e/infra/mobile-app.spec.ts` (3) and a phone rule in `result-block.spec.ts`.
+The phone app's tests live in `tests/mobile/` (since 2026-12-13): Appium with WebdriverIO and Mocha, not Playwright, so `npm test` never loads them. Their helpers and screen objects are in `framework/mobile/`; they run on an Android emulator on the PC with `npm run test:mobile` (26 tests in 16 files since 2026-12-15: sign-in, sign-up, Home, history scroll, transfer and keyboard, cards, the back button, rotation, background and reopen, no network, links, permissions, a planted bug, screen readers, a coin buy, and an app too old for the bank, `app-version.spec.ts`, which starts a second bank of its own with `BANK_OLDEST_APP_VERSION`), each run on a bank of its own and each test on a cleared app, and never on the PR gate. Three more are in Python (`tests/mobile/test_phone.py`, Appium's Python client with pytest, `config/pytest-mobile.ini`), run with `npm run test:mobile:py`. The gate reads files only: `tests/e2e/infra/mobile-app.spec.ts` (4, the fourth since 2026-12-15: the app's version in `mobile/app.json` is one its bank serves and every call sends it) and a phone rule in `result-block.spec.ts`. The bank's side of the versions is `tests/e2e/app/api-bank-app-version.spec.ts` (5: status names `oldestAppVersion`, no header and the oldest or a newer version are served, an older one gets 426 `APP_TOO_OLD`, status and health still answer it, a bad header gets 400).
 
 Component/unit tests for the React surface live under `web/src/**/*.test.tsx` (Vitest + Testing Library + MSW); run with `npm run test:unit`. Opt-in visual snapshots live in `tests/visual/` (`npm run test:visual`, separate config, excluded from the gated suite).
 
@@ -204,7 +204,7 @@ When a new UI-heavy page is added, extend the fixture model instead of scatterin
 - Scenario artifacts are written to `.artifacts/scenarios/<scenario>/`
 - Test run output is written to `.artifacts/test-results`
 - HTML reports are written to `.artifacts/playwright-report`
-- The current full suite count is `799` tests across the `setup`, `authenticated`, and `default` projects (797 passed / 2 skipped); the skips are the live OpenAI smoke (unless `RUN_LIVE_OPENAI_AGENT_TEST=true` and `OPENAI_API_KEY` are set) and the `test.fixme()` stale-CTA healer demo in `tests/e2e/generated/`
+- The current full suite count is `805` tests across the `setup`, `authenticated`, and `default` projects (803 passed / 2 skipped); the skips are the live OpenAI smoke (unless `RUN_LIVE_OPENAI_AGENT_TEST=true` and `OPENAI_API_KEY` are set) and the `test.fixme()` stale-CTA healer demo in `tests/e2e/generated/`
 - Auth storageState is written to `.artifacts/auth/admin.json` by the `setup` project
 
 ## Exact Commands
@@ -215,7 +215,7 @@ When a new UI-heavy page is added, extend the fixture model instead of scatterin
 npm.cmd run test:e2e
 ```
 
-Use this for full regression. Success looks like 797 deterministic tests passing with 2 skipped by default (the live OpenAI smoke and the `tests/e2e/generated/` stale-CTA healer demo), and the HTML report under `.artifacts/playwright-report/`.
+Use this for full regression. Success looks like 803 deterministic tests passing with 2 skipped by default (the live OpenAI smoke and the `tests/e2e/generated/` stale-CTA healer demo), and the HTML report under `.artifacts/playwright-report/`.
 
 ### Run the category suites
 

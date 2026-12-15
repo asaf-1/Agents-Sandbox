@@ -3,7 +3,9 @@
 // touched), the same way framework/helpers/bankServer.ts and
 // framework/python/bank_server.py start one. Its output goes to
 // .artifacts/mobile/bank.log. framework/mobile/wdio.conf.ts starts it before
-// the tests and stops it after.
+// the tests and stops it after. A test that needs a bank set up its own way
+// (tests/mobile/app-version.spec.ts: a bank that serves only newer apps)
+// starts a second one with its own settings and log, and stops it itself.
 
 // Child processes, a socket (to find a free port), files, waiting for an
 // event, and paths.
@@ -31,23 +33,32 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-// Starts server.js and waits until the bank says it is ready.
-export async function startBankServer(): Promise<{
+// Starts server.js and waits until the bank says it is ready. `settings` are
+// added to its environment; `logName` is its log file in .artifacts/mobile/.
+export async function startBankServer({
+  settings = {},
+  logName = "bank.log",
+}: { settings?: Record<string, string>; logName?: string } = {}): Promise<{
   baseURL: string;
   port: number;
   stop: () => Promise<void>;
 }> {
   const port = await freePort();
   const baseURL = `http://127.0.0.1:${port}`;
-  // This process's settings, minus the database and tracing, on 127.0.0.1.
-  const env: NodeJS.ProcessEnv = { ...process.env, HOST: "127.0.0.1" };
+  // This process's settings, minus the database and tracing, on 127.0.0.1,
+  // plus the caller's own.
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    HOST: "127.0.0.1",
+    ...settings,
+  };
   delete env.DATABASE_URL;
   delete env.OTEL_EXPORTER_OTLP_ENDPOINT;
 
   // Its output goes to a log file for this run, and is read as it comes, for
   // the line that says it is ready.
   fs.mkdirSync(OUT, { recursive: true });
-  const log = fs.createWriteStream(path.join(OUT, "bank.log"));
+  const log = fs.createWriteStream(path.join(OUT, logName));
   const child = spawn(process.execPath, ["server.js", String(port)], {
     cwd: ROOT,
     env,
@@ -75,7 +86,7 @@ export async function startBankServer(): Promise<{
   } catch (error) {
     await stop();
     throw new Error(
-      `${(error as Error).message}\n(full log: .artifacts/mobile/bank.log)`,
+      `${(error as Error).message}\n(full log: .artifacts/mobile/${logName})`,
     );
   }
   return { baseURL, port, stop };

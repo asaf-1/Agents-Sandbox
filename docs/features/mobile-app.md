@@ -132,7 +132,10 @@ account in the app to do anything that changes money.
 ## What it never does
 
 - It is never on the pull-request gate or the post-merge runs: an emulator is
-  too heavy for them. It runs on your PC. The gate only reads a few files, in
+  too heavy for them. It runs on your PC, or on GitHub when someone presses
+  Run on the test runner's Mobile heading (Mobile Test, about 20 minutes;
+  Mobile Python Test, about 13: most of it is building the app and starting
+  the emulator on a fresh machine). The gate only reads a few files, in
   seconds: every website page is in the app's list (a screen or web only),
   every address the app calls is in the bank's API, the app's built files stay
   out of git and the images, and every phone test prints its result block.

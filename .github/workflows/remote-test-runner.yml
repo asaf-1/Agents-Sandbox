@@ -327,6 +327,71 @@ jobs:
         timeout-minutes: 12
         uses: ./.github/actions/python-suite
 
+      # The same Python set-up for the phone's Python tests (Mobile Python
+      # Test); scripts/mobile/test.js --py then adds their own pinned packages
+      # (config/python-mobile-requirements.txt) to that .venv.
+      - name: Set up Python for the phone's Python tests
+        if: needs.plan.outputs.runner == 'appium-python'
+        timeout-minutes: 12
+        uses: ./.github/actions/python-suite
+
+      # The phone app's tests, only for a Mobile suite (2026-12-14): Java 17
+      # for the app's Gradle build, then the Android emulator. The pieces come
+      # from Android's own installer (sdkmanager), which checks every download
+      # itself; it can't pin the emulator, adb or the image's revision, only
+      # the image's Android version (his yes, 2026-12-14). The image and the
+      # phone model match the PC's (Android 37, Medium Phone, 1080x2400). KVM
+      # is switched on so the emulator runs at full speed. The run script then
+      # builds the app, boots the emulator (waiting for its "Boot completed"
+      # line), starts a fresh bank and Appium, and runs the tests.
+      - name: Set up Java 17 for the phone app
+        if: needs.plan.outputs.runner == 'appium' || needs.plan.outputs.runner == 'appium-python'
+        uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: "17"
+
+      - name: Set up the Android emulator
+        if: needs.plan.outputs.runner == 'appium' || needs.plan.outputs.runner == 'appium-python'
+        timeout-minutes: 15
+        shell: bash
+        env:
+          ANDROID_IMAGE: system-images;android-37.0;google_apis_playstore;x86_64
+          AVD_NAME: ci-phone
+        run: |
+          # The emulator program loads the PulseAudio library at start, even
+          # with sound off, and GitHub's Ubuntu image lacks it (found on the
+          # first run, 2026-12-14: "libpulse.so.0: cannot open shared object
+          # file"). From Ubuntu's own installer, which checks its packages.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libpulse0 > /dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # The licenses accepted ("yes" stops when sdkmanager is done, which
+          # pipefail would count as a failure, so it is told that is fine).
+          (yes || true) | "$tools/sdkmanager" --licenses > /dev/null
+          "$tools/sdkmanager" --install platform-tools emulator "$ANDROID_IMAGE" > /dev/null
+          # One folder for the emulator phones, named for both avdmanager and
+          # the emulator: on the second run (2026-12-14) avdmanager saved the
+          # phone where the emulator did not look ("Unknown AVD name").
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$tools/avdmanager" create avd --force --name "$AVD_NAME" --package "$ANDROID_IMAGE" --device medium_phone
+          # The emulator must see the phone, or stop here and say so.
+          "$ANDROID_HOME/emulator/emulator" -version
+          avds=$("$ANDROID_HOME/emulator/emulator" -list-avds)
+          echo "Phones the emulator sees: $avds"
+          if [[ "$avds" != *"$AVD_NAME"* ]]; then
+            echo "::error::The emulator does not see $AVD_NAME in $ANDROID_AVD_HOME"
+            exit 1
+          fi
+          echo "MOBILE_AVD=$AVD_NAME" >> "$GITHUB_ENV"
+          # No screen and no sound card here: software graphics, no audio.
+          echo "MOBILE_EMULATOR_ARGS=-gpu swiftshader_indirect -no-audio" >> "$GITHUB_ENV"
+
       # Re-resolved rather than downloaded: same commit plus same inputs yields
       # the same plan, and every shard re-runs the same validation.
       - name: Resolve plan for this shard
@@ -335,12 +400,13 @@ jobs:
       - name: Run flow
         run: node scripts/test-runner/exec-flow.js --shard ${{ matrix.shard }}
 
-      # Playwright's report only: Vitest, k6 and Python make none (a k6 run's
-      # numbers are in .artifacts/k6/ and a Python run's JUnit report in
-      # .artifacts/python/, both uploaded below; their [RESULT] blocks are in
+      # Playwright's report only: Vitest, k6, Python and the phone tests make
+      # none (a k6 run's numbers are in .artifacts/k6/, a Python run's JUnit
+      # report in .artifacts/python/ and a phone run's logs in
+      # .artifacts/mobile/, all uploaded below; their [RESULT] blocks are in
       # this job's log).
       - name: Upload blob report
-        if: always() && needs.plan.outputs.runner != 'vitest' && needs.plan.outputs.runner != 'k6' && needs.plan.outputs.runner != 'pytest'
+        if: always() && needs.plan.outputs.runner != 'vitest' && needs.plan.outputs.runner != 'k6' && needs.plan.outputs.runner != 'pytest' && needs.plan.outputs.runner != 'appium' && needs.plan.outputs.runner != 'appium-python'
         uses: actions/upload-artifact@v4
         with:
           name: remote-test-blob-${{ github.run_number }}-${{ matrix.shard }}
@@ -383,7 +449,7 @@ jobs:
         run: npm ci
 
       - name: Download blob reports
-        if: needs.plan.outputs.runner != 'vitest' && needs.plan.outputs.runner != 'k6' && needs.plan.outputs.runner != 'pytest'
+        if: needs.plan.outputs.runner != 'vitest' && needs.plan.outputs.runner != 'k6' && needs.plan.outputs.runner != 'pytest' && needs.plan.outputs.runner != 'appium' && needs.plan.outputs.runner != 'appium-python'
         uses: actions/download-artifact@v4
         with:
           path: all-blobs
@@ -391,11 +457,11 @@ jobs:
           merge-multiple: true
 
       - name: Merge shard reports into one HTML report
-        if: needs.plan.outputs.runner != 'vitest' && needs.plan.outputs.runner != 'k6' && needs.plan.outputs.runner != 'pytest'
+        if: needs.plan.outputs.runner != 'vitest' && needs.plan.outputs.runner != 'k6' && needs.plan.outputs.runner != 'pytest' && needs.plan.outputs.runner != 'appium' && needs.plan.outputs.runner != 'appium-python'
         run: npx playwright merge-reports --reporter=html ./all-blobs || true
 
       - name: Upload merged HTML report
-        if: needs.plan.outputs.runner != 'vitest' && needs.plan.outputs.runner != 'k6' && needs.plan.outputs.runner != 'pytest'
+        if: needs.plan.outputs.runner != 'vitest' && needs.plan.outputs.runner != 'k6' && needs.plan.outputs.runner != 'pytest' && needs.plan.outputs.runner != 'appium' && needs.plan.outputs.runner != 'appium-python'
         uses: actions/upload-artifact@v4
         with:
           name: remote-test-report-${{ needs.plan.outputs.flow_id }}-${{ github.run_number }}
@@ -408,7 +474,7 @@ jobs:
       # Stable artifact name (no run number): it is unique within a run, and the
       # app looks it up by name.
       - name: Produce machine-readable results
-        if: needs.plan.outputs.runner != 'vitest' && needs.plan.outputs.runner != 'k6' && needs.plan.outputs.runner != 'pytest'
+        if: needs.plan.outputs.runner != 'vitest' && needs.plan.outputs.runner != 'k6' && needs.plan.outputs.runner != 'pytest' && needs.plan.outputs.runner != 'appium' && needs.plan.outputs.runner != 'appium-python'
         shell: bash
         run: |
           mkdir -p .artifacts/test-runner
@@ -421,7 +487,7 @@ jobs:
           fi
 
       - name: Upload machine-readable results
-        if: needs.plan.outputs.runner != 'vitest' && needs.plan.outputs.runner != 'k6' && needs.plan.outputs.runner != 'pytest'
+        if: needs.plan.outputs.runner != 'vitest' && needs.plan.outputs.runner != 'k6' && needs.plan.outputs.runner != 'pytest' && needs.plan.outputs.runner != 'appium' && needs.plan.outputs.runner != 'appium-python'
         uses: actions/upload-artifact@v4
         with:
           name: remote-test-results

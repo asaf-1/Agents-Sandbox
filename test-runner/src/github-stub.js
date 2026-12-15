@@ -383,15 +383,43 @@ function pipelineConfigText() {
   );
 }
 
+// The catalog's flows, parsed once and kept until the file on disk changes
+// (its time and size). A run's log and results name a describe block for
+// every file the run covers, and reading and parsing the ~200 KB catalog once
+// per file blocked the whole runner: under the runner's own tests a start
+// took 9.9 s and a run list 5.2 s, failing two tests at random (found
+// 2026-12-14). Callers only read the list, never change it.
+let catalogCache = { key: null, flows: null };
+
 // The catalog's flows; an unreadable catalog falls back to the built-in flows.
 function catalogFlows() {
+  // Which catalog is on disk now: its path, time and size, or none.
+  const cfg = config();
+  const absolute = path.join(
+    cfg.stubRepoRoot,
+    ...String(cfg.catalogPath).split("/"),
+  );
+  let key = "built-in";
+  try {
+    const stat = fs.statSync(absolute);
+    key = `${absolute}:${stat.mtimeMs}:${stat.size}`;
+  } catch {
+    // No file: the built-in catalog, as catalogText() gives it.
+  }
+
+  // The same file as last time: the flows already parsed.
+  if (catalogCache.key === key && catalogCache.flows) return catalogCache.flows;
+
+  // Read and parse it once.
+  let flows;
   try {
     const parsed = JSON.parse(catalogText());
-
-    return Array.isArray(parsed.flows) ? parsed.flows : [];
+    flows = Array.isArray(parsed.flows) ? parsed.flows : [];
   } catch {
-    return BUILT_IN_CATALOG.flows;
+    flows = BUILT_IN_CATALOG.flows;
   }
+  catalogCache = { key, flows };
+  return flows;
 }
 
 // One flow, by its id.
@@ -1454,11 +1482,13 @@ function artifactRecords(record, now) {
   const p = phases(record, now);
   const artifacts = [];
 
-  // No Playwright report for a unit-test, k6 load-test or Python run.
+  // No Playwright report for a unit-test, k6 load-test, Python or phone run.
   if (
     record.runner === "vitest" ||
     record.runner === "k6" ||
-    record.runner === "pytest"
+    record.runner === "pytest" ||
+    record.runner === "appium" ||
+    record.runner === "appium-python"
   ) {
     return artifacts;
   }

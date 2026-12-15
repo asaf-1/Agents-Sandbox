@@ -19,7 +19,7 @@ import {
 
 // The guard on the test runner's suites (scripts/test-runner/flow-groups.json):
 // one suite per test type, the way a QA team's catalogue reads (Asaf,
-// 2026-11-20), each under one of the runner's four headings. The bank's tests
+// 2026-11-20), each under one of the runner's five headings. The bank's tests
 // split three ways (API, End-to-End, Seeded Defect) by their file names, so a
 // new test file must land in exactly one of them, or the suite that should
 // run it would quietly miss it.
@@ -37,7 +37,13 @@ const GROUPS: Group[] = JSON.parse(
 ).groups;
 
 // The headings the runner shows (test-runner/public/app.js SUITE_CATEGORIES).
-const CATEGORIES = ["functional", "non-functional", "performance", "agents"];
+const CATEGORIES = [
+  "functional",
+  "non-functional",
+  "performance",
+  "agents",
+  "mobile",
+];
 
 // Whether a suite's spec filters pick this file, by the runner's own rule.
 function picks(group: Group, file: string): boolean {
@@ -225,6 +231,85 @@ test.describe("Test runner suites (guard)", () => {
       "started as node scripts/python/test.js",
     ).toMatch(/scripts\/python\/test\.js$/);
     expect(flow.needsApp, "it starts its own bank").toBe(false);
+  });
+
+  // The phone app's tests (tests/mobile) have a heading of their own (Asaf,
+  // 2026-12-14: "it need to be his own category yes"): every phone test file
+  // lands in its suite by itself, and each suite runs the same script as
+  // npm run test:mobile, never a browser or a deployed address.
+  test("each phone test file belongs to exactly one Mobile suite, the counts add up, and each runs npm run test:mobile's script", async () => {
+    expected(
+      "every tests/mobile *.spec.ts is in group-mobile and every test_*.py in group-mobile-python; both under Mobile; their counts are every it( and def test_; each runs scripts/mobile/test.js (--py for Python) with no app served",
+    );
+    const flows = readCatalog().flows as {
+      id: string;
+      category: string;
+      specs: string[];
+      testCount: number;
+      needsApp: boolean;
+      runner: string;
+    }[];
+    const suites = ["group-mobile", "group-mobile-python"].map((id) =>
+      flows.find((flow) => flow.id === id)!,
+    );
+    const files = readdirSync("tests/mobile")
+      .filter((file) => /\.spec\.ts$|^test_\w+\.py$/.test(file))
+      .map((file) => `tests/mobile/${file}`);
+    fact("phone test files", files.length);
+
+    await test.step("each file in exactly one suite, by its kind", () => {
+      for (const file of files) {
+        const owners = suites.filter((suite) => suite.specs.includes(file));
+        expect(
+          owners.map((suite) => suite.id),
+          `${file} belongs to one phone suite`,
+        ).toEqual([
+          file.endsWith(".py") ? "group-mobile-python" : "group-mobile",
+        ]);
+      }
+    });
+
+    await test.step("both under the Mobile heading", () => {
+      for (const suite of suites) {
+        expect(suite.category, `${suite.id} is under Mobile`).toBe("mobile");
+      }
+    });
+
+    await test.step("the counts are every phone test", () => {
+      const count = (pattern: RegExp, wanted: (file: string) => boolean) =>
+        files
+          .filter(wanted)
+          .reduce(
+            (total, file) =>
+              total + (readFileSync(file, "utf8").match(pattern) || []).length,
+            0,
+          );
+      const typescript = count(/^\s*it\(\s*["'`]/gm, (f) => f.endsWith(".ts"));
+      const python = count(/^\s*def test_\w+\s*\(/gm, (f) => f.endsWith(".py"));
+      fact("ts / py", `${typescript} / ${python}`);
+      expect(suites[0].testCount, "every WebdriverIO phone test").toBe(
+        typescript,
+      );
+      expect(suites[1].testCount, "every Python phone test").toBe(python);
+      expect(typescript, "there are phone tests").toBeGreaterThan(0);
+    });
+
+    await test.step("each runs scripts/mobile/test.js, with Node and no shell, and no app served", () => {
+      for (const suite of suites) {
+        const argv = buildArgv(suite, {});
+        const { args } = toSpawn(argv);
+        expect(argv, `${suite.id}'s command`).toEqual(
+          suite.runner === "appium-python"
+            ? ["mobile-test", "--py"]
+            : ["mobile-test"],
+        );
+        expect(
+          args[0].replace(/\\/g, "/"),
+          "started as node scripts/mobile/test.js",
+        ).toMatch(/scripts\/mobile\/test\.js$/);
+        expect(suite.needsApp, "it starts its own bank").toBe(false);
+      }
+    });
   });
 
   // The runner app ships on its own, so its stub keeps a copy of the rule:

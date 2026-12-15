@@ -22,7 +22,7 @@ off.
 flowchart LR
   colleague["Colleague<br/>user + password"] --> runner["Test runner app<br/>one token, server-side"]
   runner --> gha["GitHub Actions<br/>your pipeline"]
-  gha --> tests["302 flows / 797 tests"]
+  gha --> tests["304 flows / 798 tests"]
 ```
 
 <p align="center">
@@ -31,8 +31,9 @@ flowchart LR
 
 - **Pick what to run, in plain words.** Three levels: **suites** for the usual
   runs, one per test type the way a QA team names them (Smoke, Sanity,
-  Regression, API, End-to-End, Seeded Defect…) under four headings:
-  Functional, Non-Functional, Performance (k6) and AI Agents; **pages** for one
+  Regression, API, End-to-End, Seeded Defect…) under five headings:
+  Functional, Non-Functional, Performance (k6), AI Agents and Mobile (the
+  phone app's tests on an Android emulator, about 20 minutes a run); **pages** for one
   screen or API area of the site; and **single checks** for one block of
   tests. All three are lists of rows under headings. Each
   has a sentence on what it checks — read from the comment at the top of its

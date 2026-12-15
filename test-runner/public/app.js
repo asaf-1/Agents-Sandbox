@@ -187,6 +187,8 @@
     "group-perf-soak": { icon: "clock", tone: "info" },
     "group-perf-breakpoint": { icon: "alert", tone: "warn" },
     "group-agents": { icon: "cpu", tone: "warn" },
+    "group-mobile": { icon: "phone", tone: "info" },
+    "group-mobile-python": { icon: "python", tone: "info" },
   };
 
   // The headings the Suites level groups its cards under, in this order: one
@@ -197,6 +199,9 @@
     { key: "non-functional", label: "Non-Functional", icon: "shield" },
     { key: "performance", label: "Performance (k6)", icon: "gauge" },
     { key: "agents", label: "AI Agents", icon: "cpu" },
+    // The phone app's tests, a category of their own (Asaf, 2026-12-14: "it
+    // need to be his own category yes"): a phone, not a browser.
+    { key: "mobile", label: "Mobile", icon: "phone" },
   ];
   var OTHER_CATEGORY = { key: "other", label: "Other", icon: "layers" };
 
@@ -317,6 +322,11 @@
     },
     { key: "k6", label: "Load (k6)", runner: "k6" },
     { key: "unit", label: "Unit", runner: "vitest" },
+    {
+      key: "mobile",
+      label: "Mobile",
+      suites: ["group-mobile", "group-mobile-python"],
+    },
   ];
 
   // The first dropdown's Part of the bank choices, for pages and single checks
@@ -393,6 +403,14 @@
   var SECONDS_PER_TEST = 4;
   // The Report job, which only a sharded run waits on after its shards.
   var REPORT_SECONDS = 45;
+  // A phone run builds the app and starts an Android emulator before its
+  // first test, and each phone test takes longer than a browser one.
+  // Measured on GitHub on 2026-12-14: about 11 minutes before the first test
+  // (set-up 2, the app's build 7 to 8, the emulator's boot under 1), then
+  // about 24 seconds a test (25 tests in 9.8 minutes; 3 Python ones in 1.5).
+  // The last real run wins over it.
+  var MOBILE_SETUP_SECONDS = 660;
+  var MOBILE_SECONDS_PER_TEST = 24;
 
   // The run's verdict in words. Keep in step with classifyOutcome in
   // src/github.js, which is where these outcomes come from.
@@ -2931,6 +2949,11 @@
     return Number.isFinite(number) ? number : 0;
   }
 
+  // Whether a flow runs the phone app's tests (WebdriverIO or Python).
+  function isMobileFlow(flow) {
+    return flow.runner === "appium" || flow.runner === "appium-python";
+  }
+
   // ── what the picker knows about each flow ──
 
   // The newest run of this flow, from whatever run lists are loaded.
@@ -2986,6 +3009,17 @@
     if (flow.runner === "k6") {
       return {
         seconds: SETUP_SECONDS + (numberOf(flow.seconds) || 0),
+        basis: "estimate",
+      };
+    }
+
+    // A phone run: the app's build and the emulator's start, then its tests
+    // one after another on the one emulator.
+    if (isMobileFlow(flow)) {
+      return {
+        seconds:
+          MOBILE_SETUP_SECONDS +
+          (numberOf(flow.testCount) || 0) * MOBILE_SECONDS_PER_TEST,
         basis: "estimate",
       };
     }
@@ -3266,7 +3300,8 @@
   // heading of the list. Both work with the search, and the level buttons
   // count with them.
 
-  // A suite's heading (Functional, Non-Functional, Performance, AI Agents).
+  // A suite's heading (Functional, Non-Functional, Performance, AI Agents,
+  // Mobile).
   function categoryOf(flow) {
     return (
       SUITE_CATEGORIES.filter(function (candidate) {
@@ -3812,8 +3847,17 @@
     );
 
     // Browser: only for a flow that opens one; a k6 load test and the unit
-    // tests use none, and the Python suite always runs its own Chromium.
-    if (flow.runner === "pytest") {
+    // tests use none, the Python suite always runs its own Chromium, and the
+    // phone tests drive an Android emulator instead.
+    if (isMobileFlow(flow)) {
+      confirmFact(
+        list,
+        "Device",
+        "an Android emulator on the runner",
+        null,
+        "run-confirm-device",
+      );
+    } else if (flow.runner === "pytest") {
       confirmFact(
         list,
         "Browser",

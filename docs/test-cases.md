@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**798 tests in 149 files · 54 planted bugs.**
+**799 tests in 149 files · 54 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,7 +15,7 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 798 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 799 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
 - **"What is a planted bug?"** A bug put in on purpose, 54 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
@@ -133,7 +133,7 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 105 tests
+- [infra](#infra): 106 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
   - [`tests/e2e/infra/dependabot-auto-merge.spec.ts`](#file-testse2einfradependabot-auto-mergespects): 7 tests
   - [`tests/e2e/infra/docker-private-files.spec.ts`](#file-testse2einfradocker-private-filesspects): 2 tests
@@ -152,7 +152,7 @@ a test.
   - [`tests/e2e/infra/render-blueprint.spec.ts`](#file-testse2einfrarender-blueprintspects): 3 tests
   - [`tests/e2e/infra/result-block.spec.ts`](#file-testse2einfraresult-blockspects): 6 tests
   - [`tests/e2e/infra/runner-start-code.spec.ts`](#file-testse2einfrarunner-start-codespects): 2 tests
-  - [`tests/e2e/infra/runner-suites.spec.ts`](#file-testse2einfrarunner-suitesspects): 7 tests
+  - [`tests/e2e/infra/runner-suites.spec.ts`](#file-testse2einfrarunner-suitesspects): 8 tests
   - [`tests/e2e/infra/ui-only-specs.spec.ts`](#file-testse2einfraui-only-specsspects): 3 tests
 - [non-functional](#non-functional): 2 tests
   - [`tests/e2e/non-functional/non-functional-quality.spec.ts`](#file-testse2enon-functionalnon-functional-qualityspects): 2 tests
@@ -3399,7 +3399,7 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-105 tests in 20 files.
+106 tests in 20 files.
 
 ### File: `tests/e2e/infra/clear-leftovers.spec.ts`
 
@@ -3903,7 +3903,7 @@ What the file is about: Node's file and path tools, and require for the runner's
 
 ### File: `tests/e2e/infra/runner-suites.spec.ts`
 
-7 tests in this file.
+8 tests in this file.
 
 What the file is about: Reads the bank's test files and the runner's suites.
 
@@ -3927,6 +3927,10 @@ What the file is about: Reads the bank's test files and the runner's suites.
   - File: `tests/e2e/infra/runner-suites.spec.ts`
   - Checks: A Python suite runs exactly what npm run test:py runs, on its own files.
   - Expected: group-python-e2e: scripts/python/test.js with its files, started with Node and no shell; no browser setting or address
+- **each phone test file belongs to exactly one Mobile suite, the counts add up, and each runs npm run test:mobile's script**
+  - File: `tests/e2e/infra/runner-suites.spec.ts`
+  - Checks: The phone app's tests (tests/mobile) have a heading of their own (Asaf, 2026-12-14: "it need to be his own category yes"): every phone test file lands in its suite by itself, and each suite runs the same script as npm run test:mobile, never a browser or a deployed address.
+  - Expected: every tests/mobile \*.spec.ts is in group-mobile and every test_\*.py in group-mobile-python; both under Mobile; their counts are every it( and def test_; each runs scripts/mobile/test.js (--py for Python) with no app served
 - **the runner app's copy of the filter rule matches the catalog's**
   - File: `tests/e2e/infra/runner-suites.spec.ts`
   - Checks: The runner app ships on its own, so its stub keeps a copy of the rule: the two must stay the same.

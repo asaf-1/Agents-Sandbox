@@ -44,18 +44,30 @@ const K6_RUN = path.join(REPO_ROOT, "scripts", "k6", "run.js");
 // The Python suite's run script (npm run test:py): builds the pages, then
 // pytest, which starts its own fresh bank (scripts/python/test.js).
 const PY_TEST = path.join(REPO_ROOT, "scripts", "python", "test.js");
+// The phone tests' run script (npm run test:mobile): builds the app when it
+// changed, starts the emulator, a fresh bank and Appium, then the tests
+// (scripts/mobile/test.js; --py runs the Python ones).
+const MOBILE_TEST = path.join(REPO_ROOT, "scripts", "mobile", "test.js");
 
 // The catalog's format version.
 const SCHEMA_VERSION = 1;
 // The test runners a flow can use. "pytest" is the Python suite
-// (tests/python), added 2026-12-01.
+// (tests/python), added 2026-12-01; "appium" and "appium-python" are the
+// phone app's tests (tests/mobile), added 2026-12-14.
 const RUNNERS = new Set([
   "playwright",
   "playwright-visual",
   "vitest",
   "k6",
   "pytest",
+  "appium",
+  "appium-python",
 ]);
+
+// Whether a flow runs the phone app's tests (WebdriverIO or Python).
+function isMobileRunner(runner) {
+  return runner === "appium" || runner === "appium-python";
+}
 
 // Which suite a Python test file belongs to, by its name (Asaf, 2026-12-01:
 // "each test type goes to his category", and a new file must land there by
@@ -588,7 +600,9 @@ function normalizeOptions(flow, options = {}) {
           ? "it load-tests a fresh bank on the runner's own machine, never a deployed host"
           : flow.runner === "pytest"
             ? "the Python suite starts its own fresh bank on the runner's machine, never a deployed host"
-            : "it never opens a browser";
+            : isMobileRunner(flow.runner)
+              ? "the phone tests start their own fresh bank on the runner's machine, which the emulator's app reaches, never a deployed host"
+              : "it never opens a browser";
 
     // A base URL from ANY source, on a flow that opens no browser, fails the
     // plan. The old behaviour discarded it silently, which is the same
@@ -666,6 +680,15 @@ function buildArgv(flow, options, shardIndex = 1) {
     return ["py-test", ...(flow.specs || [])];
   }
 
+  // A phone flow: the run script, every phone test of its kind, the same as
+  // npm run test:mobile (or test:mobile:py). One emulator, so one shard.
+  if (flow.runner === "appium") {
+    return ["mobile-test"];
+  }
+  if (flow.runner === "appium-python") {
+    return ["mobile-test", "--py"];
+  }
+
   // Playwright's test command.
   const argv = ["playwright", "test"];
 
@@ -711,12 +734,13 @@ function buildEnv(flow, options) {
   const resolved = normalizeOptions(flow, options);
   const env = {};
 
-  // Vitest, k6 and Python need none: k6's and Python's run scripts start
-  // their own bank.
+  // Vitest, k6, Python and the phone tests need none: their run scripts
+  // start their own bank.
   if (
     flow.runner === "vitest" ||
     flow.runner === "k6" ||
-    flow.runner === "pytest"
+    flow.runner === "pytest" ||
+    isMobileRunner(flow.runner)
   ) {
     return env;
   }
@@ -749,7 +773,9 @@ function describeCommand(flow, options, shardIndex = 1) {
       ? `node scripts/k6/run.js ${argv[1]}`
       : argv[0] === "py-test"
         ? `node scripts/python/test.js ${argv.slice(1).join(" ")}`.trim()
-        : `npx ${argv.join(" ")}`;
+        : argv[0] === "mobile-test"
+          ? `node scripts/mobile/test.js ${argv.slice(1).join(" ")}`.trim()
+          : `npx ${argv.join(" ")}`;
 
   // As one line.
   return prefix ? `${prefix} ${command}` : command;
@@ -765,7 +791,9 @@ function toSpawn(argv) {
         ? K6_RUN
         : tool === "py-test"
           ? PY_TEST
-          : PLAYWRIGHT_CLI;
+          : tool === "mobile-test"
+            ? MOBILE_TEST
+            : PLAYWRIGHT_CLI;
 
   // Run with Node, so no shell is needed.
   return { command: process.execPath, args: [cli, ...rest] };
@@ -785,14 +813,16 @@ function specFilterPicks(filter, specPath) {
   return file.startsWith(wanted) && !file.slice(folder.length).includes("/");
 }
 
-// Whether a flow needs the app served: not for Vitest, not for k6 or Python
-// (their run scripts start their own bank), nor when the flow says so.
+// Whether a flow needs the app served: not for Vitest, not for k6, Python or
+// the phone tests (their run scripts start their own bank), nor when the flow
+// says so.
 function needsApp(flow) {
   return (
     flow.needsApp !== false &&
     flow.runner !== "vitest" &&
     flow.runner !== "k6" &&
-    flow.runner !== "pytest"
+    flow.runner !== "pytest" &&
+    !isMobileRunner(flow.runner)
   );
 }
 
@@ -822,6 +852,7 @@ module.exports = {
   escapeRegExp,
   findEnvironment,
   findFlow,
+  isMobileRunner,
   needsApp,
   normalizeBrowser,
   normalizeCount,

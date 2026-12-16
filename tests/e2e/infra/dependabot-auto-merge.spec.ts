@@ -185,7 +185,7 @@ test.describe("Bot Auto-Merge workflow (guard)", () => {
   // happened"). k8s-canary.yml queues a second canary on the same commit.
   test("never starts a cluster canary on top of another, or a duplicate after a merge", () => {
     expected(
-      "a running canary finishes before the bot starts one; the bot watches the run gh started; the post-merge runs start only while main is at the bots' merge (or either commit cannot be read)",
+      "a running canary finishes before the bot starts one, and one GitHub left queued for over 6 hours is skipped; the bot watches the run gh started; the post-merge runs start only while main is at the bots' merge (or either commit cannot be read)",
     );
     const wait = workflow.indexOf('gh run watch "$busy"');
     const start = workflow.indexOf(
@@ -193,6 +193,20 @@ test.describe("Bot Auto-Merge workflow (guard)", () => {
     );
     fact("wait before start", wait > -1 && wait < start);
     expect(workflow).toContain('select(.status != "completed")');
+    // GitHub left run 47900227471 "queued" for good, refusing to cancel or
+    // delete it, and the bot waited its whole hour on it (2026-12-16).
+    expect(
+      workflow,
+      "a run queued for over 6 hours that never started is skipped",
+    ).toContain(
+      'select(.status != "completed" and .status != "in_progress" and (.createdAt | fromdateiso8601) < now - 21600)',
+    );
+    expect(
+      workflow,
+      "a run that has started, or was queued under 6 hours ago, is still waited for",
+    ).toContain(
+      'select(.status == "in_progress" or (.createdAt | fromdateiso8601) >= now - 21600)',
+    );
     expect(wait).toBeGreaterThan(-1);
     expect(wait).toBeLessThan(start);
     expect(workflow).toContain(`grep -oE 'actions/runs/[0-9]+' <<< "$out"`);

@@ -3474,7 +3474,7 @@ What the file is about: Reads the workflow file from disk.
 - **never starts a cluster canary on top of another, or a duplicate after a merge**
   - File: `tests/e2e/infra/dependabot-auto-merge.spec.ts`
   - Checks: Never two cluster canaries at once, and never a duplicate set of post-merge runs (Asaf, 2026-11-16: "make sure this conflict wont happened"). k8s-canary.yml queues a second canary on the same commit.
-  - Expected: a running canary finishes before the bot starts one; the bot watches the run gh started; the post-merge runs start only while main is at the bots' merge (or either commit cannot be read)
+  - Expected: a running canary finishes before the bot starts one, and one GitHub left queued for over 6 hours is skipped; the bot watches the run gh started; the post-merge runs start only while main is at the bots' merge (or either commit cannot be read)
 - **a run by hand is a dry run by default**
   - File: `tests/e2e/infra/dependabot-auto-merge.spec.ts`
   - Checks: A hand run is a dry run unless told otherwise.

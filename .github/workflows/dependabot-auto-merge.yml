@@ -109,11 +109,21 @@ jobs:
           # watched to the end; it fails when the canary fails.
           canary() {
             local ref="$1" before out busy id=""
+            # A run still queued 6 hours after it was made never started: a
+            # real one starts within minutes and ends within 25. GitHub can
+            # leave one "queued" for good, refusing to cancel or delete it
+            # (run 47900227471, 2026-12-07, on a deleted branch, which held
+            # this bot for its whole hour on 2026-12-16), so it is skipped,
+            # never waited for. A run that has started is always waited for.
+            for stuck in $(gh run list --workflow k8s-canary.yml --limit 20 \
+              --json databaseId,status,createdAt --jq '.[] | select(.status != "completed" and .status != "in_progress" and (.createdAt | fromdateiso8601) < now - 21600) | .databaseId'); do
+              say "- a cluster canary queued for over 6 hours never started ($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$stuck): not waited for"
+            done
             # One cluster canary at a time: one already running (a merge's
             # post-merge canary, or one started by hand) finishes first, so
             # this one never waits in k8s-canary.yml's queue or overlaps it.
             for busy in $(gh run list --workflow k8s-canary.yml --limit 20 \
-              --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId'); do
+              --json databaseId,status,createdAt --jq '.[] | select(.status != "completed") | select(.status == "in_progress" or (.createdAt | fromdateiso8601) >= now - 21600) | .databaseId'); do
               say "- a cluster canary is already running ($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$busy): waiting for it first"
               gh run watch "$busy" --interval 30 > /dev/null || true
             done

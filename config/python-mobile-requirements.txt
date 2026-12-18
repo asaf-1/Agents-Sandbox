@@ -8,8 +8,9 @@
 # newest on PyPI that was at least 7 days old on 2026-12-14 (the infra
 # updater's wait), except where the Python suite pins the same package: there
 # it is the suite's version, so installing these never moves one of its pins
-# (idna 3.20, not 3.21). The updater and Dependabot don't edit this file; a
-# bump is done by hand.
+# (idna 3.20, not 3.21, on 2026-12-14; both files moved to 3.22 together on
+# 2026-12-18). The updater and Dependabot don't edit this file; a bump is done
+# by hand.
 
 # Appium's Python client (the Appium project, Apache 2.0), on Selenium (the
 # Software Freedom Conservancy, Apache 2.0).
@@ -54,7 +55,7 @@ pycparser==3.12 ; os_name == "nt" \
 # Shared with the Python suite, at the suite's versions.
 h11==0.16.0 \
     --hash=sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86
-idna==3.20 \
-    --hash=sha256:ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c
+idna==3.22 \
+    --hash=sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8

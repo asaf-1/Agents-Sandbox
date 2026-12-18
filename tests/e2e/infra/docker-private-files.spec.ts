@@ -27,7 +27,7 @@ test.describe("Private files stay out of Docker images (guard)", () => {
   // (Dockerfile.e2e) both build from the root folder.
   test("the root .dockerignore keeps every private file out of the site's image", () => {
     expected(
-      "every .env at any depth, md, obsidian-vault, .claude, .agents and .mcp.json are listed",
+      "every .env at any depth, md, obsidian-vault, .claude, .agents, .mcp.json and QA-CONTRACT.md are listed",
     );
     const ignore = entries(".dockerignore");
     fact("entries", ignore.length);
@@ -39,6 +39,7 @@ test.describe("Private files stay out of Docker images (guard)", () => {
       ".claude",
       ".agents",
       ".mcp.json",
+      "QA-CONTRACT.md",
     ]) {
       expect(ignore, `${entry} stays out of the site's image`).toContain(entry);
     }

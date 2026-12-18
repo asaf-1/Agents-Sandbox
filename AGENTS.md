@@ -40,13 +40,13 @@
 ## Session Continuity Rules
 
 - Before stopping a long session, on token-cap risk, or before any cross-agent handoff, write a session snapshot via the `/snapshot <title>` skill. Snapshots live in `obsidian-vault/Snapshots/` and exist so the next agent can resume cold without the chat thread.
-- `/docs` saves the session: it rewrites `obsidian-vault/STATUS.md` (the single "where we are now" file) and archives a dated copy in `Snapshots/`. `/recall` reads `STATUS.md` at the start of a session, checks it against live git and GitHub state, and reports where to resume. Prefer `/docs` over a bare `/snapshot`, because only `/docs` keeps `STATUS.md` current.
+- `/docs` saves the session: it rewrites `obsidian-vault/STATUS.md` (the single "where we are now" file) and archives a dated copy in `Snapshots/`. Since 2026-12-18 it also keeps `QA-CONTRACT.md` in the repo root: a private, git- and Docker-ignored description of the bank for the separate Vibium-Sandbox repository, whose recall reads it; it names no planted fault and is never committed. `/recall` reads `STATUS.md` at the start of a session, checks it against live git and GitHub state, and reports where to resume. Prefer `/docs` over a bare `/snapshot`, because only `/docs` keeps `STATUS.md` current.
 - A snapshot is not a replacement for `AGENT_MEMORY.md` updates — it is the point-in-time session-state layer on top of long-term project memory. See `obsidian-vault/Snapshots/README.md` for the layering.
 
 ## Automation Rules
 
 - Automation runs must stay inside this repository only.
-- A version check ("check version", "what needs update") covers only the repo's pins (`npm run infra:report`) and the PC's work tools, each by its own winget id (`winget list --id <id> --exact`): `Hashicorp.Terraform`, `Kubernetes.kind`, `GrafanaLabs.k6`, `Python.Python.3.12`, `GitHub.cli`, `Git.Git`, `OpenJS.NodeJS.LTS`, `Derailed.k9s`, and for the phone app (since 2026-12-13) `Microsoft.OpenJDK.17` and `Google.AndroidStudio`. Never a bare `winget upgrade` or `winget list`, and never games, launchers, other apps, Windows, .NET runtimes, drivers or WSL.
+- A version check ("check version", "what needs update") covers only the repo's pins (`npm run infra:report`) and the PC's work tools, each by its own winget id (`winget list --id <id> --exact`): `Hashicorp.Terraform`, `Kubernetes.kind`, `GrafanaLabs.k6`, `Python.Python.3.12`, `GitHub.cli`, `Git.Git`, `OpenJS.NodeJS.LTS`, `Derailed.k9s`, and for the phone app (since 2026-12-13) `Microsoft.OpenJDK.17` and `Google.AndroidStudio`, and (since 2026-12-18) the phone app's own packages in `mobile/package.json` (step 9 of the update-infra skill). Never a bare `winget upgrade` or `winget list`, and never games, launchers, other apps, Windows, .NET runtimes, drivers or WSL.
 - Do not inspect, modify, validate, or report on any other repository or folder unless the user explicitly asks for it.
 - Treat the scheduled daily automation as the daily regression run for this repository.
 - For the daily regression run, default to reading the key Markdown context files, running the full project test suite, and writing a report.

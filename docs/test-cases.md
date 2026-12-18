@@ -3489,7 +3489,7 @@ What the file is about: Reads the ignore files and the Dockerfiles.
 - **the root .dockerignore keeps every private file out of the site's image**
   - File: `tests/e2e/infra/docker-private-files.spec.ts`
   - Checks: The site's image (Dockerfile, COPY . .) and the Playwright image (Dockerfile.e2e) both build from the root folder.
-  - Expected: every .env at any depth, md, obsidian-vault, .claude, .agents and .mcp.json are listed
+  - Expected: every .env at any depth, md, obsidian-vault, .claude, .agents, .mcp.json and QA-CONTRACT.md are listed
 - **the runner's own .dockerignore keeps its token out of the build**
   - File: `tests/e2e/infra/docker-private-files.spec.ts`
   - Checks: The runner's image copies named paths only, but its whole folder is the build context, sent to Docker and kept in its cache.

@@ -60,7 +60,7 @@ locals {
 # on merge). Imported, never created here.
 resource "github_repository" "this" {
   name        = var.repository
-  description = "QA automation platform: a full-stack banking app with a microservice and 54 seeded defects, its Android app tested with Appium, 805 Playwright tests and a pytest suite with a Python SDK, AI agents that diagnose and heal failing tests, a remote test runner, k6 load tests, and GitHub Actions CI with Kubernetes canaries, Terraform and OWASP ZAP."
+  description = "QA automation platform: a banking app with a microservice and 54 seeded defects, its Android app tested with Appium, 805 Playwright tests and a pytest suite, AI agents that diagnose and heal failing tests, a remote test runner, k6 load tests, and GitHub Actions CI with Kubernetes canaries, Terraform and OWASP ZAP. Also tested by Vibium-Sandbox."
   visibility  = "public"
 
   # The website link beside the description: the live bank on Render, so a
@@ -69,7 +69,8 @@ resource "github_repository" "this" {
 
   # Topics are the repository's tags on GitHub, shown under the description
   # and used by GitHub's search. Each names something this repository really
-  # uses (lower case, hyphens only, at most 20).
+  # uses (lower case, hyphens only, at most 20), except `vibium`: the tool
+  # its companion, Vibium-Sandbox, tests this repository's bank with.
   topics = [
     "playwright",
     "test-automation",
@@ -88,6 +89,7 @@ resource "github_repository" "this" {
     "owasp-zap",
     "react",
     "typescript",
+    "vibium",
   ]
 
   has_issues      = true

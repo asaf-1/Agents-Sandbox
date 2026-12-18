@@ -60,11 +60,11 @@ The AI agents' demos and the sanity, functional, non-functional and contract tes
 - **App server:** Node.js (zero-framework `http` server in `server.js`) serving the JSON APIs + the built SPA.
 - **React surface (`/app`):** Vite 8, React 19, TypeScript, React Router 7, TanStack Query 5 (server state), React Hook Form 7 + Zod 4 (forms/validation), Radix UI (dialog, dropdown).
 - **API contract:** OpenAPI 3.1 (`bank/openapi.json`) served at `/api/openapi.json`, with Swagger UI at `/api/docs` (`swagger-ui-dist`).
-- **E2E tests:** Playwright 1.65 (Chromium); `@axe-core/playwright` (accessibility); `ajv` + `ajv-formats` (OpenAPI schema contract validation).
+- **E2E tests:** Playwright 1.66 (Chromium); `@axe-core/playwright` (accessibility); `ajv` + `ajv-formats` (OpenAPI schema contract validation).
 - **Component/unit tests:** Vitest 4 + Testing Library (React) + jsdom; MSW 2 (network mocking).
 - **Phone app (`mobile/`):** Expo SDK 58, React Native 0.88, React Navigation 7; tested with Appium 4 (UiAutomator2 driver), WebdriverIO 10 and Mocha, on an Android emulator (Android Studio, Java 17).
 - **Formatting:** Prettier 3.
-- **CI/runtime:** GitHub Actions (PR validation, AI review gate, post-merge canary, main + daily regression, GHCR runner publish); Node 26 hosts, PR validation included; Docker runner image `Dockerfile.e2e` (Playwright 1.65.2) for containerized regression.
+- **CI/runtime:** GitHub Actions (PR validation, AI review gate, post-merge canary, main + daily regression, GHCR runner publish); Node 26 hosts, PR validation included; Docker runner image `Dockerfile.e2e` (Playwright 1.66.0) for containerized regression.
 
 ## Containerized with Docker
 

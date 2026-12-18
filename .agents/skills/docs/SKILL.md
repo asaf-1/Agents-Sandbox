@@ -1,6 +1,6 @@
 ---
 name: docs
-description: Save where this session got to, so the next session can pick it up cold. Rewrites obsidian-vault/STATUS.md (the single "latest status" file that /recall reads) and archives a dated copy in obsidian-vault/Snapshots/. Use when the user says "docs", "save status", "write it down", "we're stopping", or before a long pause, a risky operation, or a Claude/Codex handoff.
+description: Save where this session got to, so the next session can pick it up cold. Rewrites obsidian-vault/STATUS.md (the single "latest status" file that /recall reads), archives a dated copy in obsidian-vault/Snapshots/, and keeps the private QA-CONTRACT.md that the separate Vibium-Sandbox repository reads. Use when the user says "docs", "save status", "write it down", "we're stopping", or before a long pause, a risky operation, or a Claude/Codex handoff.
 allowed-tools: Read Write Edit Bash Glob Grep
 ---
 
@@ -26,7 +26,8 @@ old name, so the push had to be stopped and a second round of edits made.
 - **Every doc, every run:** the README, `docs/`, every Obsidian note (`00
 Home.md`, the project notes, `AGENT_MEMORY.md`), `CLAUDE.md`, `AGENTS.md`,
   the skills, `package.json`'s description, GitHub's About box
-  (`terraform-github/main.tf`), the private plans and glossary. A
+  (`terraform-github/main.tf`), the private plans and glossary, and the
+  private `QA-CONTRACT.md` for Vibium-Sandbox (step 8). A
   runbook in `md/runbooks/` is the one exception (written once, never edited):
   name what it still says, so he can decide.
 - **No part is left for later.** Never "after the push", "step 6", "next
@@ -247,9 +248,243 @@ pointers to the old place go stale without anyone noticing. Before reporting:
 - In moved files, check relative Markdown links (`](../…)`) still resolve.
 - Run Prettier on what changed.
 
-## 8. Report
+## 8. Keep `QA-CONTRACT.md` for Vibium-Sandbox
+
+Asaf, 2026-12-18 (Part 5 of the private `md/plans/vibium-sync-plan.md`): "its
+a simple doc skil edit to align the 2 repo when we docs and
+recall". Every `/docs` keeps one private file, `QA-CONTRACT.md` in the
+repository root, that describes the bank and how it is meant to behave, for an
+independent AI QA agent in the separate Vibium-Sandbox repository. That agent
+has no conversation history and never sees this repository's code: it must
+understand the features, business rules and testing needs from this file
+alone, in plain English. Vibium's own recall reads it from this folder; nothing
+here reads, copies into or changes Vibium. The contract describes; it is never
+a list of instructions for the reading agent.
+
+**When, every run:**
+
+1. Review the application's current functionality.
+2. Review what changed since the contract's last update (this session, and
+   anything merged since).
+3. Find new, modified and removed features.
+4. Find changes that could affect existing automated tests.
+5. No file yet: create it, documenting the **whole** application, not only the
+   latest changes. This first run is long: say so first, with a time guess.
+6. Update the sections that changed, keeping what is still accurate.
+7. Nothing relevant changed: leave the file as it is, with no new version.
+
+**Where, and kept private:**
+
+- `QA-CONTRACT.md` in the repository root. `.gitignore` (`/QA-CONTRACT.md`)
+  keeps it out of git and `.dockerignore` out of every image built here;
+  `tests/e2e/infra/docker-private-files.spec.ts` guards the second.
+- Never stage, commit or push it, and never copy it into another repository.
+  Never read, open or change the Vibium-Sandbox repository.
+- No credentials, tokens, passwords, demo-account sign-ins or personal data,
+  and no real customer information: synthetic data and placeholders only.
+  Name a configuration variable where needed, never its value.
+
+**Which bank, first:** Vibium tests the live bank on Render
+(https://agents-playground-app.onrender.com/app), so the contract describes it
+first, then the local bank (how to start it, its address).
+
+**Planted bugs stay hidden.** The bank carries deliberate faults for practice.
+The contract says so, says they are off by default and off for visitors on the
+live site, and names none of them: not where they are, not what switches them
+on, not their answers. A planted or observed fault is never written as
+expected behaviour. Defect information stays in its own section ("Known issues
+and unresolved requirements"), apart from the requirements, so the QA agent
+can leave it out of blind testing.
+
+**Feature IDs are stable.** Every feature gets an ID of 2 to 8 capital
+letters, a dash and 3 to 6 digits (`AUTH-001`). Three are fixed, because Vibium
+already uses them: `TRF-001` transfers, `PAY-001` scheduled payments, `CUR-001`
+money formatting. An ID changes only when its feature is replaced, and a
+removed feature's ID is never reused.
+
+**The structure, in this order.** The `Version:` and `Date:` lines and the
+table's head are read by Vibium's code, so their form is exact: each line alone,
+the date only (`YYYY-MM-DD`); the table's first two columns `Feature ID` and
+`Revision`, its separator row right under the head, one row per feature, and
+the table ends at the first line that does not start with `|`. There is no
+size limit: every feature gets the write-up it needs.
+
+```markdown
+# QA Contract
+
+Version: 1.0.0
+Date: 2026-12-18
+
+## Document information
+
+## Application overview
+
+## Environment and prerequisites
+
+## Feature inventory
+
+| Feature ID | Revision | Module | Feature | Status | Last changed |
+| ---------- | -------- | ------ | ------- | ------ | ------------ |
+| TRF-001    | 1        | Money  | ...     | Active | 2026-12-18   |
+
+## Feature specifications
+
+### TRF-001 — <feature name>
+
+#### Purpose
+
+(… the 15 headings below, for every feature …)
+
+## Application-wide business invariants
+
+## Testing and simulation capabilities
+
+## Known issues and unresolved requirements
+
+## Change history
+
+## QA synchronization summary
+```
+
+What each part holds:
+
+- **Document information:** the application's name, its version if it has
+  one, the last update's date and time, the branch, the commit, the contract
+  version, and a summary of the latest changes.
+- **Application overview:** purpose, main functionality, user roles, modules,
+  navigation, environments (the live bank first), sign-in, session behaviour,
+  and the business rules that hold everywhere.
+- **Environment and prerequisites:** how the local bank starts, the services
+  it needs, the live and local addresses, what a test environment needs, the
+  test data there is, how to make a synthetic customer (sign up a new one),
+  how test data is reset or cleaned up, and the known limits (test-only
+  helpers are off on the live site). The bank's own rule for tests: each test
+  makes the data it changes, and the starter data is read only.
+- **Feature inventory:** the table above. `Revision` is a whole number, 1 when
+  the feature is first written, up by 1 each time its expected behaviour
+  changes. `Status` is `Active` or `Removed`; a removed feature stays in the
+  table, marked `Removed`.
+- **Feature specifications,** one section per feature, `### <ID> — <name>`,
+  with these headings:
+  - **Purpose:** what it does and why it exists.
+  - **User roles and permissions:** who reaches it, and what each may do.
+  - **Preconditions:** the state, dependencies, account conditions and data
+    it needs.
+  - **Navigation:** how a user gets there: pages, routes, visible labels and
+    controls.
+  - **User workflows:** each workflow step by step, the main one and the
+    alternatives.
+  - **Business rules:** every confirmed rule, calculation, restriction and
+    relationship between fields or records.
+  - **Expected behavior:** what happens after every significant action,
+    including changes to other modules.
+  - **Input validation:** required and optional fields, types, minimum and
+    maximum, allowed characters, formats, boundaries, and what invalid input
+    gets.
+  - **Error handling:** the messages, the failure conditions, recovery, what
+    must be prevented, and whether a failure keeps existing data.
+  - **Data persistence:** after a refresh, moving between pages, signing out
+    and in, a session expiring, and a repeated submission; only what applies
+    and is confirmed.
+  - **Cross-feature dependencies:** what it changes elsewhere (balances,
+    transactions, notifications, reports).
+  - **Test data:** synthetic valid and invalid examples; for a calculation or
+    a state change, the starting state, the action and the expected end state.
+  - **Acceptance criteria:** clear, independently checkable, in Given / When /
+    Then where it fits. For example: Given Checking holds $500 and Savings
+    $100, When the customer moves $25 from Checking to Savings, Then Checking
+    holds $475, And Savings holds $125, And together they still hold $600.
+    Only the bank's real requirements.
+  - **Known limitations:** deliberate limits, what is not supported, what is
+    unfinished, what needs clarification.
+  - **Suggested QA coverage:** positive, negative, boundary, data integrity,
+    state changes, persistence, permissions, double submission, regression
+    risks, visual behaviour and exploratory ideas, marked as suggestions,
+    never as requirements.
+- **Application-wide business invariants:** rules that hold across
+  workflows, only where they are the bank's real requirements (for example:
+  a fee-free transfer neither creates nor loses money; a failed operation
+  leaves balances as they were; transactions agree with balances; a user
+  without the right never reaches a restricted function).
+- **Testing and simulation capabilities:** what the bank offers for testing
+  (practice pages, sandbox functions, synthetic data, resets, supported test
+  settings, tools, deliberate limits), never a planted fault's place, switch
+  or answer.
+- **Known issues and unresolved requirements,** in separate lists: confirmed
+  defects, intentional behaviour, features in development, unclear
+  requirements, requirements awaiting confirmation. An observed defect is
+  never listed as intentional.
+- **Change history:** dated, added to on every update and never rewritten.
+  Each entry: date, contract version, commit (or "working tree, not
+  committed"), the feature IDs touched, what was added, changed and removed,
+  the behaviour before and after where it changed, regression risks, the tests
+  that may need updating, and new testing ideas.
+- **QA synchronization summary,** always last, short, for Vibium-Sandbox: the
+  latest version; features added, changed and removed since the version
+  before; changed business rules, workflows, validation and test-data needs;
+  the automation likely affected; recommended new coverage; open questions.
+  Feature IDs throughout.
+
+**Versioning:** 1.0.0 first. Major: an incompatible change to the contract's
+structure. Minor: the application's functionality or behaviour changed. Patch:
+a correction to the document only. No new version when nothing relevant
+changed. A change not yet committed is written as such, and never as live: the
+live bank has what `main` has after its deploy.
+
+**Sources, in this order:** his approved requirements (his words, the plans),
+confirmed acceptance criteria, the product's docs (`README.md`, `docs/`,
+`bank/openapi.json`), then as supporting evidence the tests, the code, and the
+behaviour seen. Where they disagree, write the disagreement down and mark it
+"needs clarification". The code is not right just because it exists: never
+invent a rule, a workflow, a validation or an outcome, and keep confirmed
+requirements apart from observations, assumptions and suggestions.
+
+**Boundaries:** this repository only; never touch Vibium-Sandbox or other
+testing setups; never start an outside QA agent; never change the application
+in this step; never publish or upload the contract; never write commands for
+the reading agent to run, or changes for it to make to either repository.
+
+**Before finishing, check:**
+
+1. `QA-CONTRACT.md` exists.
+2. The inventory matches the application as it is now.
+3. Every changed feature has an updated specification.
+4. Removed features are marked `Removed`.
+5. Feature IDs are kept, the three fixed ones included.
+6. The change history is right.
+7. The synchronization summary is current.
+8. Nothing sensitive: no secret, password, token, personal or real customer
+   data, and no planted fault's place, switch or answer.
+9. `git check-ignore -v QA-CONTRACT.md` names the `.gitignore` line.
+10. `git ls-files --error-unmatch QA-CONTRACT.md` fails (not tracked) and
+    `git diff --cached --name-only` does not list it.
+11. No other repository was read or changed.
+12. The `Version:` and `Date:` lines and the `| Feature ID | Revision |` table
+    are in the exact form above.
+
+If the file is already tracked, say so plainly and keep the local file:
+adding it to `.gitignore` does not take it out of git.
+
+## 9. Report
 
 Tell the user, in two or three lines: the path written, the **Next step** line,
 the README and feature pages updated (or "README: no change needed"), the
 feedback memories saved, the stale paths fixed, and anything waiting on them.
+Then this block, filled in:
+
+```text
+QA Contract
+- File: QA-CONTRACT.md
+- Status: Created / Updated / Unchanged
+- Contract version:
+- Features documented:
+- Features added:
+- Features modified:
+- Features removed:
+- Requirements needing clarification:
+- Git ignored: Yes / No
+- Git tracked: Yes / No
+- Ready for Vibium synchronization: Yes / No
+```
+
 Do not commit or push; that is the user's call.

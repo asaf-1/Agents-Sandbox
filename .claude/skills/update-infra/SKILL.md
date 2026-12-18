@@ -1,6 +1,6 @@
 ---
 name: update-infra
-description: Check every pinned infra tool (Playwright, Node, npm packages, Terraform, kind, TFLint, Trivy, ZAP, k6, plus Jaeger and the Python packages, which are moved by hand) against its own official source, update what is out of date together with its checksum and its partners, and prove it with the gates. Use when the user says "update infra", "update the tools", "/update-infra", "what is out of date", or asks to keep the tool versions in line.
+description: Check every pinned infra tool (Playwright, Node, npm packages, Terraform, kind, TFLint, Trivy, ZAP, k6, plus Jaeger, the Python packages and the phone app's packages, which are moved by hand) against its own official source, update what is out of date together with its checksum and its partners, and prove it with the gates. Use when the user says "update infra", "update the tools", "/update-infra", "what is out of date", or asks to keep the tool versions in line.
 ---
 
 Update the infra tools on this machine with `scripts/infra-versions.js`. The
@@ -12,8 +12,9 @@ All paths are relative to the repository root.
 
 - **Our tools only** (Asaf, 2026-11-19: "when i say check version i speak
   infra scope only and tools we use not games not anything else"). A version
-  check covers the repo's pins (what `npm run infra:report` checks) and the
-  PC's work tools in step 7, each by its own winget id. Never run a bare
+  check covers the repo's pins (what `npm run infra:report` checks), the
+  PC's work tools in step 7, each by its own winget id, and the phone app's
+  packages in step 9. Never run a bare
   `winget upgrade` or `winget list` (they print every program on the PC), and
   never check, list or mention games, launchers, other apps, Windows, .NET
   runtimes, drivers or WSL.
@@ -25,7 +26,9 @@ All paths are relative to the repository root.
   `@axe-core/playwright`, and never apply an npm major, a GitHub Actions
   version or the vendored ingress-nginx manifest. The report lists them for the
   user; pass them on, plainly. Jaeger and the Python packages are report-only
-  for the script too: step 8 moves them by hand, with the user's word.
+  for the script too: step 8 moves them by hand, with the user's word. The
+  phone app's packages are not in the script at all: step 9 checks and moves
+  them by hand.
 - A version and its checksum or digest always move together, and partners
   together. If the script ever leaves them apart, stop and report it.
 - Narrate each step in one line, and say the result.
@@ -182,10 +185,45 @@ All paths are relative to the repository root.
      follow the same rules, and a package both files pin (h11, idna, certifi,
      typing-extensions) moves in both at once, to the same version; prove it
      with `npm run test:mobile:py`.
-9. **Report back**, done first: what moved, what passed, what the user still
-   has to do (the "for a person" list, the PC programs from step 7 and
-   Jaeger or the Python packages from step 8 still behind), then the one step
-   left: a push, when they say so.
+9. **The phone app's packages (by hand).** Since 2026-12-18 (Asaf: "add the
+   new mobile updates", then "add it to the skill"). `mobile/package.json` is
+   the phone app's own (Expo, React Native, Appium, WebdriverIO, pinned
+   exactly). The script, the weekly bot and Dependabot never read it, so this
+   step does, every time.
+   - **What is behind:** `npm outdated` inside `mobile/`. For each one,
+     `npm view <name> time --json`: take the newest version at least 7 days
+     old, in the same major. On a `0.x` package (React Native) the minor
+     counts as the major: 0.88 → 0.89 is for a person.
+   - **Expo decides its partners.** Move `expo` first
+     (`npm install expo@<version> --save-exact` in `mobile/`), then run
+     `npx expo install --check` there: `react`, `react-native`,
+     `react-native-screens`, `react-native-svg`,
+     `react-native-safe-area-context` and the `expo-*` packages take the
+     versions it names (`npx expo install --fix`), never simply the newest. A
+     new Expo SDK (58 → 59) is a major: for a person. Two exceptions: Expo's
+     check always asks for its newest `expo` patch, which may be under 7 days
+     old (the 7-day rule wins; take the newest old enough), and a step down
+     (Expo names an older version than the app has, as React 19.3.0 against
+     the app's 19.3.1 on 2026-12-18, which React Native's own range accepts)
+     is for a person: what works stays.
+   - **Everything else** (Appium, the `@wdio/*` packages, the navigation
+     packages, `lucide-react-native`, the fonts, `@types/react`): the newest
+     at least 7 days old, same major, with `--save-exact` as the file already
+     pins. The `@wdio/*` packages move together, to one version.
+   - **For a person, passed on plainly:** every major (TypeScript, a new Expo
+     SDK, React Native's next minor, Appium's or WebdriverIO's next major).
+   - **Never** add a phone package to the root `package.json` (CLAUDE.md),
+     and never edit `mobile/android/` by hand: `scripts/mobile/test.js` makes
+     it again (`expo prebuild --clean`) and rebuilds the app when
+     `mobile/package.json` or its lock changes.
+   - **Prove it:** `npm.cmd run test:mobile` (expect 26 passing; the first
+     run after a move rebuilds the app, several minutes more),
+     `npm.cmd run test:mobile:py` (expect `3 passed`), and
+     `npx playwright test tests/e2e/infra/mobile-app.spec.ts`.
+10. **Report back**, done first: what moved, what passed, what the user still
+    has to do (the "for a person" list, the PC programs from step 7,
+    Jaeger or the Python packages from step 8 and the phone app's majors from
+    step 9 still behind), then the one step left: a push, when they say so.
 
 ## When something fails
 

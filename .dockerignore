@@ -26,6 +26,8 @@ obsidian-vault
 .claude
 .agents
 .mcp.json
+# The private QA contract /docs keeps for Vibium-Sandbox (2026-12-18).
+QA-CONTRACT.md
 
 # Infrastructure code, not app code. terraform/.terraform/ alone holds tens of MB
 # of provider binaries, and any change here would otherwise alter the image ID

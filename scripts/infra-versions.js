@@ -436,8 +436,8 @@ function pypiReleasesFrom(data) {
 
 // The line for a person when Playwright for Python is not on the same line
 // (major.minor) as the Node package, after this run's changes; else null.
-// config/python-requirements.txt keeps it on "the same 1.65 line as the Node
-// package", and nothing moves it automatically.
+// config/python-requirements.txt keeps it on the same major.minor line as the
+// Node package, and nothing moves it automatically.
 function pythonPlaywrightLine(pins, changes) {
   // The two versions: Python's pin, and Node's after this run.
   const py = pins.python.find((p) => p.name === "playwright")?.version;

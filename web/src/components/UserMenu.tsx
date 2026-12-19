@@ -38,6 +38,12 @@ export function UserMenu() {
   // Support and admin users get the Bank users link.
   const staff = user?.role === "support" || user?.role === "admin";
 
+  // What the chip shows. Its name for screen readers and voice control starts
+  // with the same words, so "click Guest" finds it; phones hide these words
+  // (app.css), so the name stays on the button itself.
+  const firstName = user ? user.fullName.split(" ")[0] : "Guest";
+  const shown = user ? `${firstName} ${ROLE_LABELS[user.role]}` : firstName;
+
   return (
     <DropdownMenu.Root>
       {/* The chip: avatar, first name and role badge. */}
@@ -45,12 +51,10 @@ export function UserMenu() {
         <button
           className="user-chip"
           data-testid="account-menu-trigger"
-          aria-label={
-            user ? `Account menu for ${user.fullName}` : "Account menu"
-          }
+          aria-label={`${shown}, account menu`}
         >
           <Avatar name={user?.fullName ?? "Guest"} seed={user?.id ?? "guest"} />
-          <span>{user ? user.fullName.split(" ")[0] : "Guest"}</span>
+          <span>{firstName}</span>{" "}
           {user && <Badge value={ROLE_LABELS[user.role]} />}
           <ChevronDown aria-hidden="true" />
         </button>

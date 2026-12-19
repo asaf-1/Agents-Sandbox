@@ -11,8 +11,8 @@
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Playwright-1.66-2EAD33?logo=playwright&logoColor=white" alt="Playwright 1.66" />
   <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white" alt="OpenAPI 3.1" />
-  <img src="https://img.shields.io/badge/Vitest-4-6E9F18?logo=vitest&logoColor=white" alt="Vitest 4" />
-  <img src="https://img.shields.io/badge/tests-805%20passing-brightgreen" alt="805 tests passing" />
+  <img src="https://img.shields.io/badge/Vitest-5-6E9F18?logo=vitest&logoColor=white" alt="Vitest 5" />
+  <img src="https://img.shields.io/badge/tests-806%20passing-brightgreen" alt="806 tests passing" />
   <img src="https://img.shields.io/badge/Python-pytest%20%2B%20Playwright-3776AB?logo=python&logoColor=white" alt="Python: pytest and Playwright" />
   <img src="https://img.shields.io/badge/Appium-Android%20app-662D91?logo=appium&logoColor=white" alt="Appium: the Android app" />
   <img src="https://img.shields.io/badge/CI-4x4%20sharded-1f6feb" alt="CI 4x4 sharded" />
@@ -69,7 +69,7 @@ npm start
 | `npm run dev:all`                                                          | Serve the app with its Insights service beside it        |
 | `npm run build`                                                            | Build the React surface to `public/app`                  |
 | `npm run dev:web`                                                          | Vite dev server for the React surface                    |
-| `npm test`                                                                 | Full Playwright suite — 805 tests                        |
+| `npm test`                                                                 | Full Playwright suite — 806 tests                        |
 | `npm run test:ui-only` (or `test:ui-only:headed`)                          | The 40 UI-only tests, hidden or in a visible Chrome      |
 | `npm run py:setup`, then `npm run test:py` (or `test:py:headed`)           | The Python suite: pytest and Playwright for Python       |
 | `npm run test:mobile` (or `test:mobile:headed`)                            | The phone app's Appium tests, on an Android emulator     |

@@ -47,13 +47,13 @@ jobs:
     steps:
       # The code, with no token kept on disk.
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       # Node runs the bank (server.js) and builds its pages.
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
@@ -87,7 +87,7 @@ jobs:
       # The JUnit report and the bank's log, kept for a week.
       - name: Upload the report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: python-tests-${{ github.run_id }}
           path: .artifacts/

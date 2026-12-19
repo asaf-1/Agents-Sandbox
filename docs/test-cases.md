@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**805 tests in 150 files · 54 planted bugs.**
+**806 tests in 150 files · 54 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,14 +15,14 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 805 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 806 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
 - **"What is a planted bug?"** A bug put in on purpose, 54 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
 
 ## Contents
 
-- [app](#app): 632 tests
+- [app](#app): 633 tests
   - [`tests/e2e/app/api-bank-app-version.spec.ts`](#file-testse2eappapi-bank-app-versionspects): 5 tests
   - [`tests/e2e/app/api-bank-backoffice.spec.ts`](#file-testse2eappapi-bank-backofficespects): 7 tests
   - [`tests/e2e/app/api-bank-bills-loans.spec.ts`](#file-testse2eappapi-bank-bills-loansspects): 13 tests
@@ -30,7 +30,7 @@ a test.
   - [`tests/e2e/app/api-bank-client-limits.spec.ts`](#file-testse2eappapi-bank-client-limitsspects): 4 tests
   - [`tests/e2e/app/api-bank-connected.spec.ts`](#file-testse2eappapi-bank-connectedspects): 9 tests
   - [`tests/e2e/app/api-bank-graphql-more.spec.ts`](#file-testse2eappapi-bank-graphql-morespects): 9 tests
-  - [`tests/e2e/app/api-bank-graphql.spec.ts`](#file-testse2eappapi-bank-graphqlspects): 21 tests
+  - [`tests/e2e/app/api-bank-graphql.spec.ts`](#file-testse2eappapi-bank-graphqlspects): 22 tests
   - [`tests/e2e/app/api-bank-health.spec.ts`](#file-testse2eappapi-bank-healthspects): 4 tests
   - [`tests/e2e/app/api-bank-insights.spec.ts`](#file-testse2eappapi-bank-insightsspects): 7 tests
   - [`tests/e2e/app/api-bank-keys.spec.ts`](#file-testse2eappapi-bank-keysspects): 6 tests
@@ -186,7 +186,7 @@ a test.
 
 ## app
 
-632 tests in 102 files.
+633 tests in 102 files.
 
 ### File: `tests/e2e/app/api-bank-app-version.spec.ts`
 
@@ -451,7 +451,7 @@ What the file is about: The type of a request context.
 
 ### File: `tests/e2e/app/api-bank-graphql.spec.ts`
 
-21 tests in this file.
+22 tests in this file.
 
 What the file is about: Playwright's test tools, with the [RESULT] block printed after every test.
 
@@ -523,6 +523,10 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
   - File: `tests/e2e/app/api-bank-graphql.spec.ts`
   - Checks: An unknown field, broken syntax, an empty query and a fractional Cents are each refused with a clear code.
   - Expected: GRAPHQL_VALIDATION_FAILED naming 'nope'; GRAPHQL_VALIDATION_FAILED; VALIDATION_FAILED; GRAPHQL_VALIDATION_FAILED for 1.5
+- **an amount sent as a variable must be a whole number**
+  - File: `tests/e2e/app/api-bank-graphql.spec.ts`
+  - Checks: Amounts sent as variables get the same whole-number check as amounts written in the query: the three number types, a history filter, and an amount left out or empty. Each says what is wrong, and no money moves.
+  - Expected: GRAPHQL_VALIDATION_FAILED with a readable message x8; '5000' as text works; balance +5,000 cents only
 - **a query deeper than the limit is refused**
   - File: `tests/e2e/app/api-bank-graphql.spec.ts`
   - Checks: A query nested too deep is refused, and the message names the limit.

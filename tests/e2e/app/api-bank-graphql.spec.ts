@@ -954,6 +954,65 @@ test.describe("Sandbox Bank GraphQL API", () => {
     expect(errorCode(fraction)).toBe("GRAPHQL_VALIDATION_FAILED");
   });
 
+  // Amounts sent as variables get the same whole-number check as amounts
+  // written in the query: the three number types, a history filter, and an
+  // amount left out or empty. Each says what is wrong, and no money moves.
+  test("an amount sent as a variable must be a whole number", async ({
+    request,
+  }) => {
+    expected(
+      "GRAPHQL_VALIDATION_FAILED with a readable message x8; '5000' as text works; balance +5,000 cents only",
+    );
+    await signUpCustomer(request, "Fraction Customer");
+    const [checking] = (await moneyAccounts(request)).accounts;
+    fact("balance", checking.balanceCents);
+
+    // The calls that take Cents, Cents as a filter, Micros and Atoms.
+    const add = `mutation Add($id: ID!, $cents: Cents!) {
+        addFunds(accountId: $id, amountCents: $cents) { balanceCents }
+      }`;
+    const filter = `query Filter($cents: Cents) {
+        accounts { history(minCents: $cents) { nodes { id } } }
+      }`;
+    const alert = `mutation Alert($micros: Micros!) {
+        createPriceAlert(symbol: "BTC", direction: ABOVE, limitMicros: $micros) { id }
+      }`;
+    const quote = `mutation Quote($atoms: Atoms) {
+        quoteTrade(symbol: "BTC", side: SELL, quantityAtoms: $atoms) { id }
+      }`;
+
+    // Each bad amount, with the words its message must have.
+    const id = checking.id;
+    const cases: [string, string, Record<string, unknown>, string][] = [
+      ["Cents 1.5", add, { id, cents: 1.5 }, "whole number of cents"],
+      ["Cents 'abc'", add, { id, cents: "abc" }, "whole number of cents"],
+      ["Cents true", add, { id, cents: true }, "whole number of cents"],
+      ["Cents null", add, { id, cents: null }, "$cents"],
+      ["Cents missing", add, { id }, "$cents"],
+      ["filter 1.5", filter, { cents: 1.5 }, "whole number of cents"],
+      ["Micros 1.5", alert, { micros: 1.5 }, "whole number of micro-dollars"],
+      ["Atoms 1.5", quote, { atoms: 1.5 }, "whole number of 1e-8 units"],
+    ];
+    for (const [label, query, variables, words] of cases) {
+      const answer = await graphql(request, query, variables);
+      expect(errorCode(answer), label).toBe("GRAPHQL_VALIDATION_FAILED");
+      expect(answer.errors?.[0].message, label).toContain(words);
+    }
+
+    // A whole number sent as text is still read as a number.
+    const text = await graphql<{ addFunds: { balanceCents: number } }>(
+      request,
+      add,
+      { id, cents: "5000" },
+    );
+    expect(text.errors).toBeUndefined();
+    expect(text.data?.addFunds.balanceCents).toBe(
+      checking.balanceCents + 5_000,
+    );
+    // Only that one moved money.
+    expect(await balanceOf(request, id)).toBe(checking.balanceCents + 5_000);
+  });
+
   // A query nested too deep is refused, and the message names the limit.
   test("a query deeper than the limit is refused", async ({ request }) => {
     expected("QUERY_TOO_DEEP, message mentions 8");

@@ -11,6 +11,12 @@
 //   npm run test:mobile:py       the Python phone tests (Part 6): Appium
 //                                started here, then pytest with
 //                                config/pytest-mobile.ini (and :headed)
+//   npm run mobile:runner:build  only builds the second app, Test Runner
+//                                (mobile-runner/, md/plans/runner-app-plan.md)
+//
+// There are two apps: the bank's, in mobile/, and the test runner's, in
+// mobile-runner/ (--runner). The test tools (Appium, WebdriverIO) are in
+// mobile/ only and serve both. --build stops after the app is built.
 //
 // 1. Finds the Android tools and Java (Part 1 put them on this PC).
 // 2. Installs the app's packages in mobile/ when they are missing.
@@ -32,10 +38,14 @@ const { spawn, spawnSync } = require("node:child_process");
 // Waits for a program's ready line (Appium, for the Python tests).
 const { waitForReadyLine } = require("../ready-line");
 
-// The repository, the app's folder, the built app, and this run's logs.
+// The repository, the folder of the test tools (the bank app's), the app this
+// run is about, the built app, and this run's logs.
 const ROOT = path.resolve(__dirname, "..", "..");
 const MOBILE = path.join(ROOT, "mobile");
-const ANDROID_DIR = path.join(MOBILE, "android");
+const runnerApp = process.argv.includes("--runner");
+const buildOnly = process.argv.includes("--build");
+const APP = runnerApp ? path.join(ROOT, "mobile-runner") : MOBILE;
+const ANDROID_DIR = path.join(APP, "android");
 const APK = path.join(
   ANDROID_DIR,
   "app",
@@ -52,7 +62,7 @@ const EMULATOR_LOG = path.join(ROOT, ".artifacts", "mobile-emulator.log");
 
 // What the last build was made from (gitignored), and where Appium keeps its
 // driver: in the project, not the user's own folder.
-const HASH_FILE = path.join(MOBILE, ".build-hash");
+const HASH_FILE = path.join(APP, ".build-hash");
 const APPIUM_HOME = path.join(MOBILE, ".appium");
 
 // Appium's Android driver, pinned (7 days old when picked, 2026-12-13).
@@ -187,10 +197,12 @@ if (!SDK || !fs.existsSync(ADB) || !fs.existsSync(EMULATOR)) {
 }
 if (!JAVA) fail("Java 17 is missing. Install it first (Part 1 of the plan).");
 
-// 2. The app's packages, in mobile/ only (the root's are never touched).
-if (!fs.existsSync(path.join(MOBILE, "node_modules"))) {
-  say("npm ci in mobile/ (the app's packages, once)");
-  const code = run(isWindows ? "npm.cmd" : "npm", ["ci"], { cwd: MOBILE });
+// 2. The packages, in mobile/ (the test tools are there) and in the app's own
+// folder. The root's are never touched.
+for (const dir of new Set([MOBILE, APP])) {
+  if (fs.existsSync(path.join(dir, "node_modules"))) continue;
+  say(`npm ci in ${path.basename(dir)}/ (its packages, once)`);
+  const code = run(isWindows ? "npm.cmd" : "npm", ["ci"], { cwd: dir });
   if (code !== 0) process.exit(code);
 }
 
@@ -221,7 +233,7 @@ const driverDir = path.join(
   "node_modules",
   "appium-uiautomator2-driver",
 );
-if (!fs.existsSync(driverDir)) {
+if (!buildOnly && !fs.existsSync(driverDir)) {
   say(`installing Appium's Android driver (${DRIVER}) into mobile/.appium/`);
   const appium = path.join(MOBILE, "node_modules", "appium", "index.js");
   const code = run(
@@ -247,18 +259,18 @@ function filesUnder(dir) {
 function hashOf(files) {
   const hash = crypto.createHash("sha256");
   for (const file of files.sort()) {
-    hash.update(path.relative(MOBILE, file));
+    hash.update(path.relative(APP, file));
     hash.update(fs.readFileSync(file));
   }
   return hash.digest("hex");
 }
 const nativeFiles = ["app.json", "package.json", "package-lock.json"]
-  .map((name) => path.join(MOBILE, name))
-  .concat(filesUnder(path.join(MOBILE, "assets")))
-  .concat(filesUnder(path.join(MOBILE, "plugins")));
+  .map((name) => path.join(APP, name))
+  .concat(filesUnder(path.join(APP, "assets")))
+  .concat(filesUnder(path.join(APP, "plugins")));
 const codeFiles = ["App.tsx", "index.ts"]
-  .map((name) => path.join(MOBILE, name))
-  .concat(filesUnder(path.join(MOBILE, "src")));
+  .map((name) => path.join(APP, name))
+  .concat(filesUnder(path.join(APP, "src")));
 const now = {
   native: hashOf(nativeFiles),
   all: hashOf([...nativeFiles, ...codeFiles]),
@@ -273,11 +285,11 @@ if (!fs.existsSync(APK) || last.all !== now.all) {
   // The android/ folder: made fresh when the native files changed.
   if (!fs.existsSync(ANDROID_DIR) || last.native !== now.native) {
     say("expo prebuild (the Android project, from app.json)");
-    const expo = path.join(MOBILE, "node_modules", "expo", "bin", "cli");
+    const expo = path.join(APP, "node_modules", "expo", "bin", "cli");
     const code = run(
       process.execPath,
       [expo, "prebuild", "--platform", "android", "--no-install", "--clean"],
-      { cwd: MOBILE, env: { ...ENV, CI: "1" } },
+      { cwd: APP, env: { ...ENV, CI: "1" } },
     );
     if (code !== 0) process.exit(code);
   }
@@ -302,6 +314,12 @@ if (!fs.existsSync(APK) || last.all !== now.all) {
   if (code !== 0) process.exit(code);
   fs.writeFileSync(HASH_FILE, JSON.stringify(now));
   buildMinutes = minutesSince(buildStart);
+}
+
+// --build: the app is ready, and nothing else was asked for.
+if (buildOnly) {
+  say(`${path.relative(ROOT, APK)} is ready, build ${buildMinutes} min`);
+  process.exit(0);
 }
 
 // 5. The emulator: one already running is used and left running; otherwise

@@ -19,6 +19,8 @@
   - the bank's pages; Orders, Users, ProductDetail and Account carry the AI agents' demo surfaces (the HEAL fault `ordersRefreshLabel`, Delete for an Admin, the test flag `productRenderBroken`, the back-office sign-in)
 - `web/src/app.css`
   - the bank's styles; `.detail-overlap` is **load-bearing**: it draws the broken product state's price over the buy area, which the page checker must catch (see [[02 Test Map]])
+- `mobile-runner/`
+  - the test runner's phone app (since 2026-12-20): "Test Runner" on Android, the same Expo and React Native as the bank app, its own `package.json`; six tabs (Dashboard, Run, History, Reports, Triage, Settings); calls the runner's own `/api/*` at `http://127.0.0.1:4300`; built with `npm run mobile:runner:build` (`scripts/mobile/test.js --runner --build`). Its Appium tests come next (the private plan's Part 3)
 - `mobile/`
   - the phone app (since 2026-12-13): Sandbox Bank on Android, Expo SDK 58 / React Native 0.88, with its own `package.json`; five tabs, 29 of the website's 43 pages (`mobile/src/webPages.ts`); calls the same API at `http://127.0.0.1:4173`. Its 26 Appium tests are in `tests/mobile/`, their helpers in `framework/mobile/`, the run script in `scripts/mobile/test.js` (`npm run test:mobile`); 3 more in Python (`tests/mobile/test_phone.py`, `framework/python/mobile_fixtures.py`, `npm run test:mobile:py`); the gate's quick checks in `tests/e2e/infra/mobile-app.spec.ts`; on GitHub from the test runner's Mobile heading (`group-mobile`, `group-mobile-python`; the emulator steps in `remote-test-runner.yml`, about 20 minutes a run, since 2026-12-15); see `docs/features/mobile-app.md`
 - `framework/helpers/testData.ts`

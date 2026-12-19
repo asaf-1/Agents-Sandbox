@@ -190,6 +190,11 @@ All paths are relative to the repository root.
    the phone app's own (Expo, React Native, Appium, WebdriverIO, pinned
    exactly). The script, the weekly bot and Dependabot never read it, so this
    step does, every time.
+   - **Two apps since 2026-12-20:** the test runner's app, `mobile-runner/`,
+     has its own `package.json` with the same Expo, React Native, navigation
+     and font packages. A package both apps have moves in both at once, to the
+     same version, by the same rules; prove that one with
+     `npm.cmd run mobile:runner:build` and a look at the app.
    - **What is behind:** `npm outdated` inside `mobile/`. For each one,
      `npm view <name> time --json`: take the newest version at least 7 days
      old, in the same major. On a `0.x` package (React Native) the minor

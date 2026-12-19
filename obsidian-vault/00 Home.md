@@ -68,6 +68,7 @@ This vault is the shared **second brain** for every agent and human on this proj
 - `npm run dev:all` (the app with its Insights service on 4175)
 - `npm run test:sanity`
 - `npm run test:mobile` (the phone app's 26 Appium tests on an Android emulator, on this PC only; `test:mobile:headed` shows the emulator) and `npm run test:mobile:py` (its 3 Python tests)
+- `npm run mobile:runner:build` (builds the test runner's phone app, `mobile-runner/`, for the emulator)
 - `npm run test:canary` (the bank canary, run after a merge)
 - `npm run k6:baseline` (k6 load test on a fresh bank on this PC; also `load`, `stress`, `spike`, `soak`, `breakpoint`; the test runner's Performance (k6) suites run them on GitHub)
 - `npm run test:functional:positive`

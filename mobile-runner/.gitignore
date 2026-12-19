@@ -1,0 +1,24 @@
+# The app's packages, Expo's cache and its generated files.
+node_modules/
+.expo/
+dist/
+expo-env.d.ts
+.metro-health-check*
+*.tsbuildinfo
+
+# The Android project `expo prebuild` makes from app.json, the built app, and
+# the note of what it was built from.
+/android
+/ios
+.kotlin/
+*.apk
+/.build-hash
+
+# Signing keys and this PC's settings.
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+.env*.local

@@ -38,6 +38,9 @@ const PLAYWRIGHT_CLI = path.join(
 );
 // The Vitest program, run the same way.
 const VITEST_CLI = path.join(REPO_ROOT, "node_modules", "vitest", "vitest.mjs");
+// Its settings file, as npm run test:unit names it. Without it Vitest takes
+// every test file in the repository, Playwright's and the phone's included.
+const VITEST_CONFIG = "web/vitest.config.ts";
 // The k6 load tests' run script: it refuses any address but 127.0.0.1,
 // starts its own fresh bank and runs one stage (scripts/k6/run.js).
 const K6_RUN = path.join(REPO_ROOT, "scripts", "k6", "run.js");
@@ -658,9 +661,9 @@ function buildArgv(flow, options, shardIndex = 1) {
   // The checked options.
   const resolved = normalizeOptions(flow, options);
 
-  // A Vitest flow: no options on its command line.
+  // A Vitest flow: its settings file, and no other option.
   if (flow.runner === "vitest") {
-    return ["vitest", "run"];
+    return ["vitest", "run", "--config", VITEST_CONFIG];
   }
 
   // A k6 flow: its stage, which must be one the run script knows.

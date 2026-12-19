@@ -40,6 +40,10 @@ TypeScript 7 and the phone app's next Expo are not part of this.
 - MSW 3 renamed the setting that fails a unit test on an API call nobody
   planned for, and ignores the old name. `web/test/setup.ts` uses the new one.
 
+- The test runner's Unit suite works again. Its settings file moved in November
+  and the runner did not name it, so it tried to run every test in the
+  repository (`scripts/test-runner/catalog.js`).
+
 **Added**
 
 - A test in `tests/e2e/app/api-bank-graphql.spec.ts`: wrong amounts sent as
@@ -50,7 +54,11 @@ not this list._
 
 ### 2026-12-19
 
-_1 change_
+_2 changes_
+
+#### Fixed
+
+- **test-runner:** the Unit suite runs the unit tests again, not every test in the repository
 
 #### Internal
 

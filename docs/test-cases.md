@@ -3959,10 +3959,10 @@ What the file is about: Reads the bank's test files and the runner's suites.
   - File: `tests/e2e/infra/runner-suites.spec.ts`
   - Checks: The Python tests sit in the same categories, each file in its own type's suite by its name (Asaf, 2026-12-01: "each test type goes to his category", and a new file must land there by itself).
   - Expected: every tests/python/test_\*.py is in exactly one of group-python-api (names ending _api.py) and group-python-e2e (the rest); both under Functional; their counts > 0 and together every Python test
-- **a Python suite runs the same script as npm run test:py, with its own files**
+- **the Unit and Python suites run the same commands as npm run test:unit and test:py**
   - File: `tests/e2e/infra/runner-suites.spec.ts`
-  - Checks: A Python suite runs exactly what npm run test:py runs, on its own files.
-  - Expected: group-python-e2e: scripts/python/test.js with its files, started with Node and no shell; no browser setting or address
+  - Checks: The Unit suite runs exactly what npm run test:unit runs, and a Python suite what npm run test:py runs, on its own files. The Unit suite failed from 2026-11-19 to 2026-12-19: its settings file had moved and its command did not name it.
+  - Expected: group-unit: npm run test:unit's command, with a settings file that exists; group-python-e2e: scripts/python/test.js with its files, started with Node and no shell; no browser setting or address
 - **each phone test file belongs to exactly one Mobile suite, the counts add up, and each runs npm run test:mobile's script**
   - File: `tests/e2e/infra/runner-suites.spec.ts`
   - Checks: The phone app's tests (tests/mobile) have a heading of their own (Asaf, 2026-12-14: "it need to be his own category yes"): every phone test file lands in its suite by itself, and each suite runs the same script as npm run test:mobile, never a browser or a deployed address.

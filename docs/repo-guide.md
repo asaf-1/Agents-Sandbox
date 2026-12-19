@@ -161,14 +161,14 @@ checks its rules on a made-up process list.
 
 ### By test category
 
-| Command                            | Covers                                               |
-| ---------------------------------- | ---------------------------------------------------- |
-| `npm run test:functional:positive` | Healthy user journeys                                |
-| `npm run test:functional:negative` | Error paths and bad input                            |
-| `npm run test:nonfunctional`       | Latency budgets, mobile layout, broken-page detector |
-| `npm run test:contract`            | The bank's core API replies and their fields         |
-| `npm run test:visual`              | Screenshot comparison (opt-in; Windows baselines)    |
-| `npm run test:generated`           | Specs written by the generator agent                 |
+| Command                            | Covers                                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------------- |
+| `npm run test:functional:positive` | Healthy user journeys                                                         |
+| `npm run test:functional:negative` | Error paths and bad input                                                     |
+| `npm run test:nonfunctional`       | Latency budgets, mobile layout, broken-page detector                          |
+| `npm run test:contract`            | The bank's core API replies and their fields                                  |
+| `npm run test:visual`              | Screenshot comparison (opt-in; a saved picture for Windows and one for Linux) |
+| `npm run test:generated`           | Specs written by the generator agent                                          |
 
 ### One agent scenario at a time
 

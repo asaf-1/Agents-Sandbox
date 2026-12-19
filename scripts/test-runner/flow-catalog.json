@@ -4,7 +4,7 @@
   "totals": {
     "flows": 306,
     "specFiles": 150,
-    "e2eTests": 804,
+    "e2eTests": 805,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15,
@@ -67,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 804,
+      "testCount": 805,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -113,7 +113,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 269,
+      "testCount": 270,
       "maxShards": 4,
       "needsApp": true,
       "tags": [
@@ -664,7 +664,7 @@
       "id": "spec-app-api-bank-graphql",
       "kind": "spec",
       "name": "app:api-bank-graphql",
-      "description": "21 checks in tests/e2e/app/api-bank-graphql.spec.ts; 1-2 minutes",
+      "description": "22 checks in tests/e2e/app/api-bank-graphql.spec.ts; 1-2 minutes",
       "summary": "Sandbox Bank's GraphQL API at POST /api/bank/graphql.",
       "area": "app",
       "runner": "playwright",
@@ -673,7 +673,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/app/api-bank-graphql.spec.ts",
-      "testCount": 21,
+      "testCount": 22,
       "maxShards": 2,
       "needsApp": true,
       "tags": [
@@ -3721,7 +3721,7 @@
       "id": "suite-app-api-bank-graphql-sandbox-bank-graphql-api",
       "kind": "suite",
       "name": "app:api-bank-graphql > sandbox-graph",
-      "description": "21 checks in \"Sandbox Bank GraphQL API\"; 1-2 minutes",
+      "description": "22 checks in \"Sandbox Bank GraphQL API\"; 1-2 minutes",
       "title": "Sandbox Bank GraphQL API",
       "area": "app",
       "runner": "playwright",
@@ -3730,7 +3730,7 @@
       ],
       "grep": "Sandbox Bank GraphQL API",
       "path": "tests/e2e/app/api-bank-graphql.spec.ts",
-      "testCount": 21,
+      "testCount": 22,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

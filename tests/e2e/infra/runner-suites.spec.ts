@@ -1,5 +1,5 @@
 // Reads the bank's test files and the runner's suites.
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 // Playwright's test tools, with the [RESULT] block printed after every test.
 import {
   expect,
@@ -213,11 +213,25 @@ test.describe("Test runner suites (guard)", () => {
     });
   });
 
-  // A Python suite runs exactly what npm run test:py runs, on its own files.
-  test("a Python suite runs the same script as npm run test:py, with its own files", () => {
+  // The Unit suite runs exactly what npm run test:unit runs, and a Python suite
+  // what npm run test:py runs, on its own files. The Unit suite failed from
+  // 2026-11-19 to 2026-12-19: its settings file had moved and its command did
+  // not name it.
+  test("the Unit and Python suites run the same commands as npm run test:unit and test:py", () => {
     expected(
-      "group-python-e2e: scripts/python/test.js with its files, started with Node and no shell; no browser setting or address",
+      "group-unit: npm run test:unit's command, with a settings file that exists; group-python-e2e: scripts/python/test.js with its files, started with Node and no shell; no browser setting or address",
     );
+    const unit = buildArgv(findFlow(readCatalog(), "group-unit"), {});
+    const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
+    fact("unit command", unit.join(" "));
+    expect(unit.join(" "), "the same command as npm run test:unit").toBe(
+      scripts["test:unit"],
+    );
+    expect(
+      existsSync(unit[unit.indexOf("--config") + 1]),
+      "the settings file it names is there",
+    ).toBe(true);
+
     const flow = findFlow(readCatalog(), "group-python-e2e");
     const argv = buildArgv(flow, {});
     const { args } = toSpawn(argv);

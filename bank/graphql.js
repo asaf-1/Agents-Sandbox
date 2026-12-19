@@ -1237,7 +1237,8 @@ const schemaSource = `
 
 // Builds the schema from the SDL and teaches its three number types (Cents,
 // Micros, Atoms) to accept and return whole numbers beyond GraphQL's 32-bit
-// Int.
+// Int. These are graphql 17's names. It ignores the old ones (serialize,
+// parseValue) when they are set after the schema is built, without an error.
 function buildBankSchema() {
   const schema = buildSchema(schemaSource);
   const cents = schema.getType("Cents");
@@ -1248,9 +1249,9 @@ function buildBankSchema() {
     }
     return number;
   };
-  cents.serialize = (value) => Number(value);
-  cents.parseValue = asInt;
-  cents.parseLiteral = (node) => {
+  cents.coerceOutputValue = (value) => Number(value);
+  cents.coerceInputValue = asInt;
+  cents.coerceInputLiteral = (node) => {
     if (node.kind !== Kind.INT) {
       throw new GraphQLError("Cents must be a whole number of cents.");
     }
@@ -1278,18 +1279,18 @@ function buildBankSchema() {
     }
     return number;
   };
-  atoms.serialize = (value) => Number(value);
-  atoms.parseValue = asAtoms;
-  atoms.parseLiteral = (node) => {
+  atoms.coerceOutputValue = (value) => Number(value);
+  atoms.coerceInputValue = asAtoms;
+  atoms.coerceInputLiteral = (node) => {
     if (node.kind !== Kind.INT) {
       throw new GraphQLError("Atoms must be a whole number of 1e-8 units.");
     }
     return asAtoms(node.value);
   };
 
-  micros.serialize = (value) => Number(value);
-  micros.parseValue = asMicros;
-  micros.parseLiteral = (node) => {
+  micros.coerceOutputValue = (value) => Number(value);
+  micros.coerceInputValue = asMicros;
+  micros.coerceInputLiteral = (node) => {
     if (node.kind !== Kind.INT) {
       throw new GraphQLError("Micros must be a whole number of micro-dollars.");
     }
@@ -3146,9 +3147,10 @@ function shapeError(error, flags) {
       extensions: { code: original.code },
     };
   }
-  // Validation and syntax errors carry no originalError; their message is safe
-  // and the explorer needs it.
-  if (!original) {
+  // Validation and syntax errors carry no originalError. A bad variable does:
+  // the library's own error, with no path, because no field ran yet. Both are
+  // about what the caller sent, so the message is safe and the explorer needs it.
+  if (!original || (original instanceof GraphQLError && !error.path)) {
     return {
       message: error.message,
       locations: error.locations,

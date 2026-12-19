@@ -19,7 +19,7 @@ server.events.on("response:mocked", ({ request, response }) => {
 });
 
 // Start the server before the first test; any call with no handler is an error.
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 // Each test starts with an empty [RESULT] record.
 beforeEach(() => startResultBlock());
 // After each test: back to the default handlers, then print the block.

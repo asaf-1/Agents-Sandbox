@@ -98,44 +98,65 @@ agent: Claude | Codex
 
 **Updated:** <date time> · **Branch:** `<branch>` · **Last commit:** `<sha> <subject>`
 
-## Where we are
+## LAST SESSION
 
-Two or three sentences: the goal being worked on and how far it got.
+- <what was done, one line each>
+- <exactly where it stopped: the screen, the file, the step>
 
-## Done this session
+## NOW
 
-- <what was finished, with file paths>
+The plan in progress, how many of its parts are done, what is built in the
+current part, what to continue with first and what comes after it. Or "Nothing
+in progress", and what it waits for. Never the push.
 
-## In flight
+## NEXT
 
-- Uncommitted or unpushed work, and what state it is in. "Nothing" is a valid answer.
+1. <plan> — `md/plans/<file>.md`
 
-## Decisions (and why)
+## LEFT
+
+- <each skipped or postponed item, with its date or what it waits for>
+
+## Details
+
+### Decisions (and why)
 
 - <decision> — <why>. Only ones not already recorded in code or AGENT_MEMORY.md.
 
-## Next step
-
-> The single concrete action to resume with: file, command, or question.
-
-## Waiting on the user
-
-- Approvals or choices still open (push, merge, design calls). Empty if none.
-
-## Watch out
+### Watch out
 
 - Traps the next session could fall into: things that look wrong but are
   deliberate, gotchas found, rules the user set this session.
+
+### Parked
+
+- Plans the user put aside. Kept here, not read out by `/recall`.
 ```
 
-Quality bar:
+`/recall` reads out the first four; it adds BOT and GITHUB itself, live, so they
+are not saved here.
 
-- **Next step** is one action someone can start without reading the chat. Vague
-  entries ("continue the work") defeat the purpose.
-- **When a plan is open, the Next step names its next part**, after any push
-  or approval still pending: "push, then Part 1 of `md/plans/<plan>.md`", so
-  `/recall` knows what follows (Asaf, 2026-11-19: "every docs if u know what
-  the plan u add it"; that day the Next step said only "push").
+Quality bar (Asaf, 2026-12-19: "the only thing that need change is content every
+time is the last session and now, next always stay unless we starting it", "the
+also is dynamic based on item we skipps or other minor things left out for
+later"; he renamed that one LEFT):
+
+- **LAST SESSION and NOW are written new every time.** NOW is something a person
+  can start without reading the chat: "the Start button on the Run screen",
+  never "continue the work". In the middle of a plan it names the part, what is
+  built and what is missing.
+- **The push is never written in the file** (Asaf, 2026-12-19: "i hate this
+  delay"). A `/docs` runs right before a push, so "waiting for the push" is
+  wrong minutes later. Write the file as it is true after the push, with no
+  "not pushed yet" and no push steps. What is not pushed, `/recall` sees live
+  and says under GITHUB.
+- **NEXT is copied as it was,** in the same order, each plan with its md file. A
+  plan leaves it only when it starts (it moves to NOW) or on the user's word.
+- **LEFT grows and shrinks by itself.** A skipped update or a small thing left
+  for later goes in; it comes out only when it is done and checked, or on the
+  user's word, even when this `/docs` runs in the middle of another plan.
+- **After writing, compare with the old file:** every open item of NEXT, LEFT and
+  Parked is still there.
 - Write in plain English, briefly. Link files as repo-relative paths.
 - Never record secrets, tokens, or passwords.
 - Never describe the app's deliberate bugs as things to fix.
@@ -467,7 +488,7 @@ adding it to `.gitignore` does not take it out of git.
 
 ## 9. Report
 
-Tell the user, in two or three lines: the path written, the **Next step** line,
+Tell the user, in two or three lines: the path written, the **NOW** lines,
 the README and feature pages updated (or "README: no change needed"), the
 feedback memories saved, the stale paths fixed, and anything waiting on them.
 Then this block, filled in:

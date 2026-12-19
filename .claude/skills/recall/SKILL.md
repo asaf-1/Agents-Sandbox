@@ -73,42 +73,74 @@ The status was true when written. Confirm it still is:
 - `node scripts/local-sync.js`: fetches GitHub, pulls when that is safe,
   installs what changed, and prints one line (pulled or why not; anything it
   skipped; PC programs behind the repo's pins). Put that line in the report
-  as **Synced:**. A skipped `npm ci` names the running server to stop first.
+  under **GITHUB**. A skipped `npm ci` names the running server to stop first.
 - `git log --oneline -5 origin/main`
 - `git log --oneline origin/main..HEAD` (unpushed local commits)
 - `gh pr list --state all --limit 5 --json number,title,state,headRefName,mergedAt`
   (skip quietly if `gh` fails)
-- **Open bot PRs** (since 2026-11-16, after PR #100 sat open for a day):
-  `gh pr list --state open --author app/dependabot --json number,title,url,createdAt`
-  and `gh run list --workflow dependabot-auto-merge.yml --limit 1`. They
-  merge themselves (`dependabot-auto-merge.yml`), so report one only when it
-  is stuck: open for more than a day, or that workflow's last run failed. For
-  a stuck one, name what blocks it (a red gate, a failed cluster canary,
-  files outside `terraform/`), and if finishing it by hand needs Docker, run
-  `docker info`; when Docker Desktop is off, the report says "Start Docker
-  Desktop" first, never later.
+- **The bots** (since 2026-11-16, after PR #100 sat open for a day). Find them
+  in the repository, so a new one shows up by itself: Dependabot when
+  `.github/dependabot.yml` exists, and every workflow that
+  `grep -lE "^name:.*Bot|bot/" .github/workflows/*.yml` lists, by its `name:`.
+  For each: its last run (`gh run list --workflow <file> --limit 1`) and its
+  open PRs (`gh pr list --state open --json number,title,url,createdAt,author,headRefName`).
+  `npm run infra:report` says which tool updates are waiting (it changes
+  nothing). They merge themselves, so a bot is **stuck** only when its PR is
+  open for more than a day or its last run failed. For a stuck one, name what
+  blocks it (a red gate, a failed cluster canary, files outside `terraform/`),
+  and if finishing it by hand needs Docker, run `docker info`; when Docker
+  Desktop is off, the report says "Start Docker Desktop" first, never later.
 
 Look for drift: a PR the status calls open that has since merged, a branch that
 no longer exists, commits on main the status does not mention, uncommitted files
 it does not explain. When the status and live state disagree, trust live state
 and say what changed.
 
-## 3. Report briefly
+## 3. Report in this format
+
+The user's format (Asaf, 2026-12-19). Six titles, in this order, every time, in
+short plain lines. Only the titles are fixed: everything under them comes from
+`STATUS.md` and the live checks of step 2, never from this file.
 
 ```
-Last saved: <date> by <agent>
-Where we are: <one or two sentences>
-Changed since: <drift found, or "nothing">
-Synced: <the sync's one line>
-Next step: <the Next step line, adjusted for any drift>
-Waiting on you: <open approvals/choices, or "nothing">
-Bot PRs: <each open one, what finishes it, and "Start Docker Desktop" if it needs Docker and it is off; or "none">
-Rule: STATUS.md and memory change only when you run /docs; nothing is edited before you say so.
+LAST SESSION (<date>):
+<what was done, one line each, and exactly where it stopped>
+
+NOW:
+<the plan in progress, how many parts are done, what to continue with>
+
+NEXT:
+1. <plan>   <its md file>
+2. <plan>   <its md file>
+
+LEFT:
+<each skipped or postponed item, with its date or what it waits for>
+
+BOT:
+<the bot's name> (<what it updates>): <what is waiting, updated or stuck>
+
+GITHUB:
+<the sync's line; what is not committed or not pushed; what changed since the
+last session>
 ```
 
-Always end the report with that **Rule** line, word for word.
+Each title stands on its own line, its content starts on the line below it, and
+an empty line comes before the next title.
 
-Mention any **Watch out** items that bear on the next step.
+- **LAST SESSION:** from STATUS.md. Where it stopped is the exact place (the
+  screen, the file, the step), never only "in the middle".
+- **NOW:** from STATUS.md, corrected by the live checks, with no file location.
+  With nothing in progress, say so and what it waits for. A **Watch out** item
+  or a thing needed first (Docker, an emulator) that bears on it goes here.
+- **NEXT:** every plan in STATUS.md's order, each with its md file.
+- **LEFT:** every item in STATUS.md. One whose date has come goes first, marked
+  as due today or overdue.
+- **BOT:** one line per bot, by name, also when nothing is waiting. What a bot
+  leaves to a person is named too, unless LEFT already has it.
+- **GITHUB:** what differs from GitHub or from the saved status. Nothing
+  differs: say "up to date".
 
-Then stop and let the user confirm before starting the next step. Recall
-restores context; it does not authorize the work.
+The standing rules above are followed, never printed in the report.
+
+Then stop and let the user confirm before starting. Recall restores context; it
+does not authorize the work.

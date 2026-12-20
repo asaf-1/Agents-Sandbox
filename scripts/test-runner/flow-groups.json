@@ -117,7 +117,8 @@
         "tests/e2e/app/bank-rules-bugs.spec.ts",
         "tests/e2e/app/bank-schedule-bugs.spec.ts",
         "tests/e2e/app/bank-security-bugs.spec.ts",
-        "tests/e2e/app/bank-shop-bugs.spec.ts"
+        "tests/e2e/app/bank-shop-bugs.spec.ts",
+        "tests/e2e/app/bank-signup-bugs.spec.ts"
       ],
       "maxShards": 2,
       "tags": ["defects"]

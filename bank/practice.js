@@ -670,6 +670,66 @@ const BUGS = [
     reveal:
       "Only the bank may undo a bank freeze, so the customer's unfreeze should be refused with CARD_FROZEN_BY_BANK. The check is skipped, so the card works again. The page disables the button, which hides it from anyone who only clicks; both doors, the cards route and GraphQL's updateCard, skip the same check.",
   },
+
+  // --- Signing up, and people who already have an account --------------------
+  {
+    flag: "bankSignupPasswordCut",
+    value: true,
+    title: "You can sign up, but you can't come back",
+    where:
+      "/app/signup with a password longer than 8 characters, then log out and /app/login",
+    kind: "Data integrity",
+    verdict: "REPORT",
+    hint: "Create an account with a long password, log out, and log in again with exactly what you typed.",
+    reveal:
+      "Sign-up stores only the first 8 characters of the password, and signs you in at once, so everything looks fine until the next log-in, which checks the whole password and refuses it. The first 8 characters open the account. A sign-up test that stops at 'signed in' never sees it: log out and come back.",
+  },
+  {
+    flag: "bankSignupTermsIgnored",
+    value: true,
+    title: "An account is opened without the terms being accepted",
+    where:
+      "POST /api/bank/register with acceptTerms false, or the phone app's Create an account with the terms switched off",
+    kind: "Validation",
+    verdict: "REPORT",
+    hint: "The website won't send the form without the terms. Send the same sign-up yourself, without them.",
+    reveal:
+      "The server no longer checks acceptTerms, so it answers 201 and opens the account. The website's form still asks, which hides it from anyone who only uses the page; the phone app leaves the check to the server, so there it shows. A rule that only the page enforces is not enforced.",
+  },
+  {
+    flag: "bankLoginLockEarly",
+    value: true,
+    title: "One wrong password and you are locked out",
+    where: "/app/login with your own email and one wrong password",
+    kind: "Off-by-one",
+    verdict: "REPORT",
+    hint: "Mistype your password once, then type it right.",
+    reveal:
+      "The bank should hold an email only after 5 wrong passwords in a row. The limit is 1, so the first slip already starts the hold, and the right password straight after it is refused too, for a minute. Tests that only try one wrong password, or only count up to the hold, both miss it: try wrong, then right.",
+  },
+  {
+    flag: "bankLogoutKeepsSession",
+    value: true,
+    title: "Logging out leaves you logged in",
+    where: "Log out from the account menu, log in again, then /app/devices",
+    kind: "Security / session",
+    verdict: "REPORT",
+    hint: "Log out, log in again, and count your devices.",
+    reveal:
+      "Log out only removes the cookie from your browser. The session itself stays good on the server, so anyone who copied the cookie is still in, and Devices lists the session you ended. The page looks signed out either way; only the devices list, or replaying the old cookie, shows it.",
+  },
+  {
+    flag: "bankProfilePhoneLost",
+    value: true,
+    title: "The profile says it saved your phone number, and forgets it",
+    where:
+      "/app/profile/edit (change the phone and something else), then reload",
+    kind: "Data integrity",
+    verdict: "REPORT",
+    hint: "Save a phone number on your profile, then reload the page.",
+    reveal:
+      "The phone is left out of what is stored, but the server's answer repeats what you sent, so the page shows it as saved. Every other field is kept. Only a reload, or reading the profile again, shows the old number: trust what is read back, not what the save answered.",
+  },
 ];
 
 // How hard each bug is to find, by how you find it (not by how bad it is):
@@ -690,6 +750,9 @@ const LEVELS = {
     "bankCryptoFloat",
     "insightsOpeningCounted",
     "insightsShareOfIncome",
+    "bankSignupPasswordCut",
+    "bankLoginLockEarly",
+    "bankProfilePhoneLost",
   ],
   medium: [
     "usersSearchStale",
@@ -713,6 +776,7 @@ const LEVELS = {
     "bankSignupEmailCase",
     "bankLoanRejectPays",
     "bankAlertRepeats",
+    "bankLogoutKeepsSession",
   ],
   hard: [
     "rbacBug",
@@ -738,6 +802,7 @@ const LEVELS = {
     "insightsAccountIdor",
     "bankLoyaltyCountsRefunds",
     "bankCardUnfreezeOwn",
+    "bankSignupTermsIgnored",
   ],
 };
 

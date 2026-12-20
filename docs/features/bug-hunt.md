@@ -117,7 +117,7 @@ isn't in `honesty.json`, or high confidence without being seen again).
   `/bug-hunt markets` spends it on one area.
 - **Its browser:** the Chrome DevTools tools, in a page of its own. Never the
   Playwright test tools' set-up, which writes a file into the repository.
-- **It never reaches all 54:** one planted bug needs a back-office Editor to
+- **It never reaches all 59:** one planted bug needs a back-office Editor to
   delete a user (`/app/users`), which the hunt never presses, and up to ten
   need staff to act first (refund or change an order, decide a loan, freeze a
   card), while its staff only look. About 43 are within reach.

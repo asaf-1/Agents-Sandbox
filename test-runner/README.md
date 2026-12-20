@@ -128,6 +128,25 @@ hashes. Sessions are httpOnly, `SameSite=Strict` cookies.
 Accounts live in `TR_USERS_FILE` (`./data/users.json` by default). In Docker,
 mount a volume at `/app/data` or every redeploy wipes the accounts.
 
+### Accounts in a database (`TR_DATABASE_URL`)
+
+On a host with no disk, set `TR_DATABASE_URL` to a Postgres address (a free Neon
+database is enough). Accounts and sessions are then kept there, in two tables the
+runner makes itself (`runner_users`, `runner_sessions`), and the file is not used:
+
+- an account, and the person's session, are still there after a restart or a
+  redeploy;
+- only hashes are stored, of the password and of the session's id;
+- everything is also held in memory, so a page that refreshes every few seconds
+  does not keep the database awake;
+- while the database is away, people who are signed in carry on, accounts from
+  `TR_USERS` sign in, and sign-up says it can't work right now;
+- an address that is not Postgres is reported by name, never by value.
+
+Give the runner a database and a login of its own. Keep at least one
+administrator in `TR_USERS`: it needs no database, and with it nobody who signs up
+first becomes the administrator.
+
 ### Accounts with no disk (`TR_USERS`)
 
 Some hosts have no persistent disk at all — Render's free tier replaces the
@@ -176,8 +195,8 @@ For local development, point `TR_LOCAL_CATALOG` at the file on disk instead.
 
 ## Deploy it
 
-It has no dependencies and no build step, so anywhere that runs a container
-works:
+It has one npm package (`pg`, used only with `TR_DATABASE_URL`; the image installs
+it) and no build step, so anywhere that runs a container works:
 
 ```bash
 docker build -t test-runner ./test-runner
@@ -256,11 +275,13 @@ Release the new app first, then raise the oldest version here.
 
 ## Known limits
 
-- Sessions are in memory: restarting signs everyone out, and running more than
-  one instance needs a shared session store.
+- Without `TR_DATABASE_URL` sessions are in memory only: restarting signs everyone
+  out. With it they are kept, but it is still one process: two at once for longer
+  than a deploy would each hold their own copy of who is signed in.
 - `workflow_dispatch` returns no run id, so the runner polls for the newest run
   created after dispatch. Under simultaneous dispatches of the same flow the
   reported run could be someone else's; the run page is authoritative.
-- The account store is a JSON file. Fine for a team; not for thousands of users.
+- The account store is a JSON file or two small tables, read into memory. Fine for
+  a team; not for thousands of users.
 - `TR_USERS` is parsed on every request, so it is capped at 100 accounts. Past a
   handful of colleagues, use the file store on a real disk.

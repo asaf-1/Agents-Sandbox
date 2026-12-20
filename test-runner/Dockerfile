@@ -1,8 +1,9 @@
 # Standalone test runner image.
 #
 # Separate from the repository's app image on purpose: this deploys on its own,
-# to its own host, on its own schedule. It has no npm dependencies, so there is
-# no install step and nothing to cache.
+# to its own host, on its own schedule. It has one npm package, `pg`, the
+# Postgres client, for a runner that keeps its accounts in a database
+# (src/database.js).
 
 # The Node.js base image, the small Alpine one.
 FROM node:26-alpine
@@ -12,14 +13,16 @@ WORKDIR /app
 
 # Only this app's files. Nothing from the parent repository is needed at runtime:
 # the flow catalog is fetched from GitHub.
-COPY package.json ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY server.js ./
 COPY src ./src
 COPY bin ./bin
 COPY public ./public
 
-# Accounts persist here. Mount a volume at /app/data, or the store resets on
-# every redeploy and everyone has to sign up again.
+# Accounts are kept here, in a file, unless TR_DATABASE_URL names a database.
+# Mount a volume at /app/data, or the file is gone on every redeploy and everyone
+# has to sign up again.
 RUN mkdir -p /app/data && chown -R node:node /app/data
 
 # Production mode, listening on every interface at port 4300, with accounts kept

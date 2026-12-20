@@ -49,6 +49,8 @@
     "test:mobile:runner": "node scripts/mobile/test.js --runner",
     "test:mobile:runner:headed": "node scripts/mobile/test.js --runner --headed",
     "mobile:runner:build": "node scripts/mobile/test.js --runner --build",
+    "mobile:live": "node scripts/mobile/test.js --live",
+    "mobile:runner:live": "node scripts/mobile/test.js --runner --live",
     "test:traced": "node scripts/tracing/test-traced.js",
     "bug-hunt": "playwright test -c config/playwright.bughunt.config.ts",
     "bug-hunt:score": "node scripts/bug-hunt/score.js",

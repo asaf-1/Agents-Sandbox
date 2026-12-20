@@ -18,9 +18,9 @@
 # the duration of each run, which is the "pipeline" environment in
 # pipeline.config.json.
 #
-# Free tier has no persistent disk, so accounts come from TR_USERS (see below)
-# rather than a file. Set the secret values in the Render dashboard, never here:
-# this file is committed.
+# Free tier has no persistent disk, so the runner keeps its accounts in a
+# database (TR_DATABASE_URL below) rather than a file. Set the secret values in the
+# Render dashboard, never here: this file is committed.
 #
 # Deploy: Render dashboard -> New -> Blueprint -> pick this repo.
 
@@ -73,22 +73,29 @@ services:
       - key: TR_GITHUB_TOKEN
         sync: false
 
-      # Accounts, as newline or comma separated `username:role:hash` entries.
-      # The free tier has NO DISK: a file-backed store is wiped on every
-      # restart and redeploy, so accounts have to live here to survive.
+      # Where accounts and sessions are kept: the Postgres address of the runner's
+      # own database in Neon, never the bank's (DATABASE_URL further down). The
+      # free tier has NO DISK: without this, an account made here is gone after
+      # the next restart or redeploy. Set it before the invite code.
+      - key: TR_DATABASE_URL
+        sync: false
+
+      # The operator's own accounts, as newline or comma separated
+      # `username:role:hash` entries. They need no database, so there is always
+      # a way in, and with an administrator here nobody who signs up becomes one.
       # Generate an entry with (from the test-runner/ directory):
       #   npm run password -- --username you --generate
       # Repeat per person, separating the lines with commas or newlines.
       - key: TR_USERS
         sync: false
 
-      # Sign-up needs a writable store, which the free tier cannot provide, so
-      # accounts are issued through TR_USERS above. Switch this to "invite" and
-      # attach a disk on a paid instance if you want self-service sign-up.
+      # Only people with the invite code can make an account (Asaf, 2026-12-20).
+      # Until the code below is set nobody can, and the page says so.
       - key: TR_SIGNUP_MODE
-        value: "off"
+        value: invite
 
-      # Only read when TR_SIGNUP_MODE is "invite". At least 24 random chars.
+      # The invite code: at least 24 random characters. Set it last, after
+      # TR_DATABASE_URL.
       - key: TR_INVITE_CODE
         sync: false
 

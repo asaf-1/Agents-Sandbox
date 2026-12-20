@@ -8,11 +8,11 @@
 // only as scrypt hashes, secrets are compared in constant time, and failed
 // attempts are damped per account.
 //
-// Sessions live in a process-local Map. A restart signs everyone out, which is
-// an acceptable trade for a single-process deployment and means there is no
-// session store to secure or to leak. More than one process - or a rolling
-// deploy - needs a shared store (Redis, or signed stateless tokens), because a
-// request that lands on the other process will not find its session here.
+// Sessions live in memory (sessions.js). With TR_DATABASE_URL set they are kept in
+// the runner's database as well, by a hash of their id, so a restart signs nobody
+// out; without it a restart signs everyone out, an acceptable trade for a runner
+// on somebody's own machine. Either way this is one process: two at once for
+// longer than a deploy would each hold their own copy of who is signed in.
 //
 // --- How the unauthenticated paths are throttled ---------------------------
 //
@@ -53,6 +53,8 @@ const { promisify } = require("node:util");
 const { clientIp } = require("./client-ip.js");
 const { config } = require("./config.js");
 const { createGate, createLimiter } = require("./limiter.js");
+const database = require("./database.js");
+const sessions = require("./sessions.js");
 const store = require("./store.js");
 
 // The session cookie's name.
@@ -226,8 +228,6 @@ const DEFAULT_ROLE = "user";
 // Old sessions and failure counts are swept once a minute.
 const PRUNE_INTERVAL_MS = 60 * 1000;
 
-// The signed-in sessions.
-const sessions = new Map();
 // Tier 1, keyed by (username + address). Tier 2, keyed by username.
 const addressFailures = new Map();
 // The failures by name, the last sweep, the decoy hash, and whether a count
@@ -333,8 +333,8 @@ function safeCountUsers() {
 // own 409 (case-insensitively, which a lookup here would miss), and it derives
 // admin-or-user itself precisely so a signup body cannot name its own role.
 // Its errors already carry a status code, so they travel up untouched.
-function createUser(username, hash) {
-  store.addUser({ username, hash });
+async function createUser(username, hash) {
+  await store.addUser({ username, hash });
 
   // Read back rather than assume: the store decided the role, and a session
   // that disagreed with users.json would be a miserable bug to chase.
@@ -787,9 +787,7 @@ function pruneSessions(force) {
   // Drop the sessions that expired.
   lastPruneAt = now;
 
-  for (const [id, session] of sessions) {
-    if (session.expiresAt <= now) sessions.delete(id);
-  }
+  sessions.prune(now);
 
   // Drop failure bookkeeping once it can no longer deny anyone, so a spray
   // across thousands of invented usernames and addresses does not sit in memory
@@ -805,27 +803,15 @@ function pruneSessions(force) {
   }
 }
 
-// A new session for the account: a random 32-byte id, expiring after the
-// session length.
+// A new session for the account, expiring after the session length. Gives its
+// id, for the cookie.
 function createSession(user) {
   // Sweep first, so expired sessions never pile up.
   pruneSessions(true);
 
-  const id = crypto.randomBytes(32).toString("base64url");
-  const now = Date.now();
-
-  // The role is captured at sign-in, so a role change in the store takes effect
-  // at the user's next login. That is fine here: roles only widen or narrow the
-  // UI, they are not the boundary protecting the GitHub token.
-  sessions.set(id, {
-    username: user.username,
-    role: user.role,
-    createdAt: now,
-    expiresAt: now + sessionTtlMs(),
-  });
-
-  // The id, for the cookie.
-  return id;
+  // The role goes in as it is at sign-in, and currentUser() reads it again from
+  // the store on every request.
+  return sessions.create(user, sessionTtlMs());
 }
 
 // The session cookie: only for this site's own requests, out of reach of
@@ -849,16 +835,14 @@ function buildCookie(value, maxAgeSeconds) {
 }
 
 // Sign the account in: a new session and its cookie.
-function issueSession(user) {
+async function issueSession(user) {
   const role = normalizeRole(user.role);
+  const id = await createSession({ username: user.username, role });
 
   return {
     username: user.username,
     role,
-    cookie: buildCookie(
-      createSession({ username: user.username, role }),
-      Math.floor(sessionTtlMs() / 1000),
-    ),
+    cookie: buildCookie(id, Math.floor(sessionTtlMs() / 1000)),
   };
 }
 
@@ -882,6 +866,20 @@ function readCookie(request, name) {
 
   // Not there.
   return "";
+}
+
+// Before a request is answered, when the runner has a database: wait for the
+// first read of it, and read it again for a cookie nobody here knows (somebody
+// who signed in on the runner this one has just replaced). After this, everything
+// below finds what it needs in memory.
+async function prepare(request) {
+  if (!database.enabled()) return;
+
+  await database.ready();
+
+  const id = readCookie(request, SESSION_COOKIE);
+
+  if (id && database.isLoaded() && !sessions.find(id)) await database.refresh();
 }
 
 // Case-insensitive, exactly as store.addUser() decides it, and the message is
@@ -1001,7 +999,7 @@ async function signup(request, input) {
 
   // Save the account; a store that can't be written is a 503.
   try {
-    created = createUser(username, hash);
+    created = await createUser(username, hash);
   } catch (error) {
     // A store error carrying a status is a decision (409 taken, 400 shape) and
     // travels untouched. One with no status is ours - a disk that filled between
@@ -1074,6 +1072,11 @@ async function login(request, username, password) {
     throw lockoutError(address.remainingMs, "from your address");
   }
 
+  // An account made on the runner this one has just replaced is in the database
+  // and not yet here. Asked for every name alike, so the wait says nothing about
+  // which names exist.
+  if (database.enabled() && database.isLoaded()) await database.refresh();
+
   // The account, if the name exists.
   const record = findUser(name);
   // Always run the derivation, even for a name that does not exist, so an
@@ -1091,6 +1094,15 @@ async function login(request, username, password) {
   // asked from here down, so no counter anybody else can fill is ever between
   // this account's owner and their own correct password.
   if (!record || !passwordOk) {
+    // The accounts were never read: the name may well be right, so this is not
+    // a wrong password, and it is not counted as one. The same for every name.
+    if (database.enabled() && !database.isLoaded()) {
+      throw fail(
+        503,
+        "The runner can't reach its accounts right now. Try again in a minute.",
+      );
+    }
+
     // Count the failure, by address and by name.
     const outcome = recordFailedAttempt(name, ip);
 
@@ -1122,12 +1134,12 @@ async function login(request, username, password) {
 }
 
 // Sign out: end the session, and send a cookie that expires at once.
-function logout(request) {
+async function logout(request) {
   const id = readCookie(request, SESSION_COOKIE);
 
   // Drop the server-side session too. Clearing only the cookie would leave a
   // still-valid id usable by anyone who captured it.
-  if (id) sessions.delete(id);
+  if (id) await sessions.end(id);
 
   return { cookie: buildCookie("", 0) };
 }
@@ -1143,16 +1155,10 @@ function currentUser(request) {
 
   if (!id) return null;
 
-  // Its session.
-  const session = sessions.get(id);
+  // Its session, unless it is over.
+  const session = sessions.find(id);
 
   if (!session) return null;
-
-  // Expired: gone.
-  if (session.expiresAt <= Date.now()) {
-    sessions.delete(id);
-    return null;
-  }
 
   // Re-read the account on every request rather than trusting what the session
   // captured at login. Without this, a session outlives the account it belongs
@@ -1180,13 +1186,13 @@ function currentUser(request) {
 
   // A deleted account: end all its sessions.
   if (!account) {
-    dropSessionsFor(session.username);
+    sessions.endAllOf(session.username);
     return null;
   }
 
   // Sliding expiry: someone watching a 40-minute run should not be signed out
   // mid-run, while an abandoned tab still ages out on its own.
-  session.expiresAt = Date.now() + sessionTtlMs();
+  sessions.renew(id, sessionTtlMs());
 
   // Keep the cached copy in step so anything reading session.role directly sees
   // the current value too.
@@ -1205,6 +1211,19 @@ function requireUser(request) {
   }
 
   return user;
+}
+
+// What an administrator is shown about this deployment: the settings' problems,
+// and why the database can't be read, when it can't.
+function operatorDetails(settings) {
+  const problem = database.enabled() ? database.lastProblem() : "";
+
+  return problem
+    ? [
+        ...settings.errorDetails,
+        `The accounts database can't be read (${problem}). People who are signed in carry on; nobody can sign up until it answers.`,
+      ]
+    : settings.errorDetails;
 }
 
 // Safe to call with no session: this is exactly what the UI asks for first, to
@@ -1256,7 +1275,7 @@ function sessionInfo(request) {
     signupMode: settings.signupMode,
     signupAvailable: settings.signupMode !== "off" && !signupProblem,
     signupNote: signupProblem,
-    configDetails: isAdmin ? settings.errorDetails : [],
+    configDetails: isAdmin ? operatorDetails(settings) : [],
     sessionHours: sessionTtlMs() / (60 * 60 * 1000),
   };
 }
@@ -1285,21 +1304,7 @@ const STORE_USERNAME_MAX = 64;
 //
 // Called only after a store write has succeeded. A write that throws - a 404, a
 // full disk - must not leave somebody signed out of an account that still exists
-// exactly as it did before.
-function dropSessionsFor(username) {
-  // End every session of this account, in any case, and say how many.
-  const key = username.toLowerCase();
-  let dropped = 0;
-
-  for (const [id, session] of sessions) {
-    if (session.username.toLowerCase() === key) {
-      sessions.delete(id);
-      dropped += 1;
-    }
-  }
-
-  return dropped;
-}
+// exactly as it did before. sessions.endAllOf() says how many there were.
 
 // Forced sweep first, so "online" is never answered on the strength of a session
 // that expired an hour ago and has not been pruned yet.
@@ -1307,14 +1312,7 @@ function liveUsernames() {
   // Sweep first, so only live sessions count.
   pruneSessions(true);
 
-  // The names with a live session.
-  const live = new Set();
-
-  for (const session of sessions.values()) {
-    live.add(session.username.toLowerCase());
-  }
-
-  return live;
+  return sessions.liveNames();
 }
 
 // Authorises against the store, not against the session. createSession captures
@@ -1468,6 +1466,37 @@ function assertNotLastAdmin(snapshot, target, verb) {
   );
 }
 
+// A role change and a deletion wait for the one before them. Both first check that
+// an administrator is left, and writing to a database takes a moment: two
+// administrators demoting each other in the same moment would each find the other
+// still there.
+let lastChange = Promise.resolve();
+function inTurn(change) {
+  const turn = lastChange.then(change);
+
+  lastChange = turn.catch(() => {});
+
+  return turn;
+}
+
+// Waits for a change to be written. A refusal (a 404, a 409) travels as it is; a
+// database that did not answer becomes a sentence for the administrator, and its
+// own words go to the log.
+async function saved(write) {
+  try {
+    await write;
+  } catch (error) {
+    if (error.statusCode || !database.enabled()) throw error;
+
+    console.error(`[auth] the accounts database refused: ${error.message}`);
+
+    throw fail(
+      503,
+      "The runner can't reach its accounts right now, so nothing was changed. Try again in a minute.",
+    );
+  }
+}
+
 // Not logged: this is a read, and the UI polls it.
 function adminListUsers() {
   // The names with a live session, to mark who is online.
@@ -1490,7 +1519,7 @@ function adminListUsers() {
 
 // Change an account's role (not an env account, and not demoting yourself or
 // the last admin), then end its sessions.
-function adminSetRole(actor, username, role) {
+async function adminSetRole(actor, username, role) {
   // Who acts, on whom, and the new role.
   const actingAs = actorName(actor);
   const target = assertTargetUsername(username);
@@ -1502,22 +1531,24 @@ function adminSetRole(actor, username, role) {
   // looking for the wrong fix.
   assertNotEnvAccount(target, "given a different role");
 
-  // Only a demotion can strand the runner; a promotion cannot.
-  if (nextRole !== ADMIN_ROLE) {
-    // Self first. When both guards apply it is the more precise diagnosis, and
-    // it is the one that names the fix.
-    assertNotSelf(actingAs, target, "demote");
-    assertNotLastAdmin(accountsSnapshot(target), target, "demoted");
-  }
+  await inTurn(() => {
+    // Only a demotion can strand the runner; a promotion cannot.
+    if (nextRole !== ADMIN_ROLE) {
+      // Self first. When both guards apply it is the more precise diagnosis, and
+      // it is the one that names the fix.
+      assertNotSelf(actingAs, target, "demote");
+      assertNotLastAdmin(accountsSnapshot(target), target, "demoted");
+    }
 
-  // Save it.
-  store.setRole(target, nextRole);
+    // Save it.
+    return saved(store.setRole(target, nextRole));
+  });
 
   // A session carries the role it was issued with, so without this the new role
   // would not reach the person holding one until they next signed in. That is
   // the wrong direction for a demotion: an account whose privileges were just
   // taken away must not go on using them for another twelve hours.
-  const dropped = dropSessionsFor(target);
+  const dropped = sessions.endAllOf(target);
 
   // Log who did it.
   console.log(
@@ -1557,7 +1588,7 @@ async function adminResetPassword(request, actor, username, password) {
   const hash = await hashPassword(password);
 
   // Save the new hash.
-  store.setPasswordHash(target, hash);
+  await saved(store.setPasswordHash(target, hash));
 
   // The password those failures were aimed at no longer exists, so the lockout
   // now stands between the owner and the password they were handed a minute ago
@@ -1565,7 +1596,7 @@ async function adminResetPassword(request, actor, username, password) {
   clearFailures(target);
 
   // End its sessions.
-  const dropped = dropSessionsFor(target);
+  const dropped = sessions.endAllOf(target);
 
   // Log who did it.
   console.log(
@@ -1577,20 +1608,22 @@ async function adminResetPassword(request, actor, username, password) {
 
 // Delete an account (not an env account, not yourself, not the last admin), end
 // its sessions and clear its failures.
-function adminDeleteUser(actor, username) {
+async function adminDeleteUser(actor, username) {
   // Who acts, and on whom.
   const actingAs = actorName(actor);
   const target = assertTargetUsername(username);
 
   assertNotEnvAccount(target, "deleted");
   assertNotSelf(actingAs, target, "delete");
-  assertNotLastAdmin(accountsSnapshot(target), target, "deleted");
+  await inTurn(() => {
+    assertNotLastAdmin(accountsSnapshot(target), target, "deleted");
 
-  // Delete it.
-  store.deleteUser(target);
+    // Delete it.
+    return saved(store.deleteUser(target));
+  });
 
   // End its sessions.
-  const dropped = dropSessionsFor(target);
+  const dropped = sessions.endAllOf(target);
 
   // So a username reissued later cannot inherit a lockout earned by the account
   // that used to hold it.
@@ -1607,6 +1640,7 @@ function adminDeleteUser(actor, username) {
 // What server.js and the tests use.
 module.exports = {
   SESSION_COOKIE,
+  prepare,
   hashPassword,
   verifyPassword,
   signup,

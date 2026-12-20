@@ -96,7 +96,7 @@ refused. See the [UI-only and Python tests documentation](ui-only-and-python-tes
 
 ## Its planted bugs
 
-Five of the bank's 54 planted bugs live in Insights, off for everyone and
+Five of the bank's 59 planted bugs live in Insights, off for everyone and
 armed per run key only, like the rest:
 
 | Bug                          | Level  | What goes wrong                                                   |

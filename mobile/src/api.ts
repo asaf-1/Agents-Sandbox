@@ -6,14 +6,10 @@
 
 // The phone's Android version, for the name the app gives itself.
 import { Platform } from "react-native";
-// This app's version, sent with every call (the bank refuses one too old).
+// Where the bank is, and this app's version, sent with every call (the bank
+// refuses one too old).
+import { BANK_URL } from "./address";
 import { APP_VERSION, APP_VERSION_HEADER } from "./version";
-
-// Where the bank is. On the emulator, the phone's 127.0.0.1:4173 is forwarded
-// to the computer's bank by `adb reverse` (scripts/mobile/test.js), so the app
-// is built once with one address and every test run still gets a bank of its
-// own.
-export const BANK_URL = "http://127.0.0.1:4173";
 
 // How the app names itself to the bank. The bank's Devices list reads the
 // system from it (bank/auth.js describeDevice), so this phone shows as

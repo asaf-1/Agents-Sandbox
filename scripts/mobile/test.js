@@ -15,6 +15,9 @@
 //                                (mobile-runner/, tests/mobile-runner/,
 //                                md/plans/runner-app-plan.md), and :headed
 //   npm run mobile:runner:build  only builds that app
+//   npm run mobile:live, npm run mobile:runner:live
+//                                build the second version of either app, which
+//                                talks to the live site (Part 6c of that plan)
 //
 // There are two apps: the bank's, in mobile/, and the test runner's, in
 // mobile-runner/ (--runner). The test tools (Appium, WebdriverIO) are in
@@ -46,7 +49,8 @@ const { waitForReadyLine } = require("../ready-line");
 const ROOT = path.resolve(__dirname, "..", "..");
 const MOBILE = path.join(ROOT, "mobile");
 const runnerApp = process.argv.includes("--runner");
-const buildOnly = process.argv.includes("--build");
+const live = process.argv.includes("--live");
+const buildOnly = live || process.argv.includes("--build");
 const APP = runnerApp ? path.join(ROOT, "mobile-runner") : MOBILE;
 const ANDROID_DIR = path.join(APP, "android");
 const APK = path.join(
@@ -62,6 +66,16 @@ const OUT = path.join(ROOT, ".artifacts", "mobile");
 // The emulator's own output, when this script starts it (outside OUT, which
 // is emptied before the tests).
 const EMULATOR_LOG = path.join(ROOT, ".artifacts", "mobile-emulator.log");
+
+// Where a live app ends up, apart from the one the tests install, and where the
+// tests' Android project waits while a live one is made.
+const LIVE_APK = path.join(
+  ROOT,
+  ".artifacts",
+  "live",
+  runnerApp ? "TestRunnerLive.apk" : "SandboxBankLive.apk",
+);
+const PARKED_DIR = path.join(APP, ".android-local");
 
 // What the last build was made from (gitignored), and where Appium keeps its
 // driver: in the project, not the user's own folder.
@@ -145,6 +159,9 @@ const EMULATOR = path.join(
 // Every program below runs with the Android tools, Java and Appium's folder.
 const ENV = {
   ...process.env,
+  // Which address the app is built with (metro.config.js, app.config.js): only
+  // --live says live, whatever this PC's own settings are.
+  APP_TARGET: live ? "live" : "local",
   ANDROID_HOME: SDK,
   ANDROID_SDK_ROOT: SDK,
   JAVA_HOME: JAVA,
@@ -272,11 +289,16 @@ function hashOf(files) {
   }
   return hash.digest("hex");
 }
-const nativeFiles = ["app.json", "package.json", "package-lock.json"]
+const nativeFiles = [
+  "app.json",
+  "app.config.js",
+  "package.json",
+  "package-lock.json",
+]
   .map((name) => path.join(APP, name))
   .concat(filesUnder(path.join(APP, "assets")))
   .concat(filesUnder(path.join(APP, "plugins")));
-const codeFiles = ["App.tsx", "index.ts"]
+const codeFiles = ["App.tsx", "index.ts", "metro.config.js"]
   .map((name) => path.join(APP, name))
   .concat(filesUnder(path.join(APP, "src")));
 const now = {
@@ -287,28 +309,29 @@ const last = fs.existsSync(HASH_FILE)
   ? JSON.parse(fs.readFileSync(HASH_FILE, "utf8"))
   : {};
 
-let buildMinutes = "0.0 (no change)";
-if (!fs.existsSync(APK) || last.all !== now.all) {
-  const buildStart = Date.now();
-  // The android/ folder: made fresh when the native files changed.
-  if (!fs.existsSync(ANDROID_DIR) || last.native !== now.native) {
-    say("expo prebuild (the Android project, from app.json)");
-    const expo = path.join(APP, "node_modules", "expo", "bin", "cli");
-    const code = run(
-      process.execPath,
-      [expo, "prebuild", "--platform", "android", "--no-install", "--clean"],
-      { cwd: APP, env: { ...ENV, CI: "1" } },
-    );
-    if (code !== 0) process.exit(code);
-  }
+// The android/ folder, made fresh from app.json.
+function prebuild() {
+  say("expo prebuild (the Android project, from app.json)");
+  const expo = path.join(APP, "node_modules", "expo", "bin", "cli");
+  return run(
+    process.execPath,
+    [expo, "prebuild", "--platform", "android", "--no-install", "--clean"],
+    { cwd: APP, env: { ...ENV, CI: "1" } },
+  );
+}
+
+// The app itself.
+function assemble() {
   // The release APK, with the JavaScript packed inside. No Gradle or Kotlin
   // daemon, so no helper is left running afterwards. Gradle's full path:
   // Windows may be set not to run programs from the current folder
   // (NoDefaultCurrentDirectoryInExePath). Only the emulator's chip type
   // (x86_64): about four times faster than all four, and the tests never run
   // on a real phone.
-  say("building the app (gradlew assembleRelease, for the emulator)");
-  const code = run(
+  say(
+    `building the ${live ? "live " : ""}app (gradlew assembleRelease, for the emulator)`,
+  );
+  return run(
     path.join(ANDROID_DIR, isWindows ? "gradlew.bat" : "gradlew"),
     [
       "assembleRelease",
@@ -319,9 +342,50 @@ if (!fs.existsSync(APK) || last.all !== now.all) {
     ],
     { cwd: ANDROID_DIR, env: { ...ENV, NODE_ENV: "production" } },
   );
+}
+
+// A live build that was stopped halfway left the tests' Android project parked:
+// it goes back first.
+if (fs.existsSync(PARKED_DIR)) {
+  fs.rmSync(ANDROID_DIR, { recursive: true, force: true });
+  fs.renameSync(PARKED_DIR, ANDROID_DIR);
+}
+
+let buildMinutes = "0.0 (no change)";
+if (!live && (!fs.existsSync(APK) || last.all !== now.all)) {
+  const buildStart = Date.now();
+  // Made fresh when the native files changed.
+  if (!fs.existsSync(ANDROID_DIR) || last.native !== now.native) {
+    const code = prebuild();
+    if (code !== 0) process.exit(code);
+  }
+  const code = assemble();
   if (code !== 0) process.exit(code);
   fs.writeFileSync(HASH_FILE, JSON.stringify(now));
   buildMinutes = minutesSince(buildStart);
+}
+
+// --live: the second version of the app. The tests' Android project is put aside
+// and comes back whatever happens, so their app is never the live one.
+if (live) {
+  const buildStart = Date.now();
+  let code = 1;
+  if (fs.existsSync(ANDROID_DIR)) fs.renameSync(ANDROID_DIR, PARKED_DIR);
+  try {
+    code = prebuild() || assemble();
+    if (code === 0) {
+      fs.mkdirSync(path.dirname(LIVE_APK), { recursive: true });
+      fs.copyFileSync(APK, LIVE_APK);
+    }
+  } finally {
+    fs.rmSync(ANDROID_DIR, { recursive: true, force: true });
+    if (fs.existsSync(PARKED_DIR)) fs.renameSync(PARKED_DIR, ANDROID_DIR);
+  }
+  if (code !== 0) process.exit(code);
+  say(
+    `${path.relative(ROOT, LIVE_APK)} is ready, build ${minutesSince(buildStart)} min`,
+  );
+  process.exit(0);
 }
 
 // --build: the app is ready, and nothing else was asked for.

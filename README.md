@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Playwright-1.66-2EAD33?logo=playwright&logoColor=white" alt="Playwright 1.66" />
   <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white" alt="OpenAPI 3.1" />
   <img src="https://img.shields.io/badge/Vitest-5-6E9F18?logo=vitest&logoColor=white" alt="Vitest 5" />
-  <img src="https://img.shields.io/badge/tests-810%20passing-brightgreen" alt="810 tests passing" />
+  <img src="https://img.shields.io/badge/tests-827%20passing-brightgreen" alt="827 tests passing" />
   <img src="https://img.shields.io/badge/Python-pytest%20%2B%20Playwright-3776AB?logo=python&logoColor=white" alt="Python: pytest and Playwright" />
   <img src="https://img.shields.io/badge/Appium-Android%20app-662D91?logo=appium&logoColor=white" alt="Appium: the Android app" />
   <img src="https://img.shields.io/badge/CI-4x4%20sharded-1f6feb" alt="CI 4x4 sharded" />
@@ -69,8 +69,8 @@ npm start
 | `npm run dev:all`                                                          | Serve the app with its Insights service beside it        |
 | `npm run build`                                                            | Build the React surface to `public/app`                  |
 | `npm run dev:web`                                                          | Vite dev server for the React surface                    |
-| `npm test`                                                                 | Full Playwright suite — 810 tests                        |
-| `npm run test:ui-only` (or `test:ui-only:headed`)                          | The 40 UI-only tests, hidden or in a visible Chrome      |
+| `npm test`                                                                 | Full Playwright suite — 827 tests                        |
+| `npm run test:ui-only` (or `test:ui-only:headed`)                          | The 43 UI-only tests, hidden or in a visible Chrome      |
 | `npm run py:setup`, then `npm run test:py` (or `test:py:headed`)           | The Python suite: pytest and Playwright for Python       |
 | `npm run test:mobile` (or `test:mobile:headed`)                            | The phone app's Appium tests, on an Android emulator     |
 | `npm run test:mobile:py` (or `test:mobile:py:headed`)                      | The phone app's tests in Python (Appium's Python client) |
@@ -108,7 +108,7 @@ Agent scenarios, per-category runs, and the rest are in
 |                                |                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **One server**                 | Sandbox Bank's React pages at `/app` and every API, served by one zero-framework Node server; `/` opens the bank.                                                                                                                                                                                                                    |
-| **Sandbox Bank**               | A practice bank with a crypto exchange: real accounts in Postgres, cards, loans, trading, a shop with a real checkout and back office, an audit log, a GraphQL API, a layout made for phones, and 54 faults planted on purpose, one at a time by level, with progress kept on your account.                                          |
+| **Sandbox Bank**               | A practice bank with a crypto exchange: real accounts in Postgres, cards, loans, trading, a shop with a real checkout and back office, an audit log, a GraphQL API, a layout made for phones, and 59 faults planted on purpose, one at a time by level, with progress kept on your account.                                          |
 | **Phone app**                  | Sandbox Bank as an Android app (React Native with Expo): every customer page of the website on a phone, the same bank and planted bugs, tested with Appium and WebdriverIO on an emulator. On your PC, never on the PR gate.                                                                                                         |
 | **Insights microservice**      | Where a customer's money went this month, worked out by a second service the bank calls: its own Node program, image, pod and Render service, with a shared secret and network rules. If it is slow or down, the bank still works and Insights says so.                                                                              |
 | **Database**                   | Postgres: Neon on Render, PGlite in memory everywhere else, built from numbered migrations.                                                                                                                                                                                                                                          |
@@ -118,7 +118,7 @@ Agent scenarios, per-category runs, and the rest are in
 | **JSON API + contract**        | The bank's API and health checks, and its back office's orders, products, users, sign-in and RBAC-gated changes. OpenAPI 3.1 spec with `ajv` tests validating live responses against it.                                                                                                                                             |
 | **Defects you arm on purpose** | Per-`runKey` flags spanning DOM/selector, async/state, i18n, accessibility, auth/session and API-contract categories. Off by default.                                                                                                                                                                                                |
 | **Six QA agents**              | planner, generator, healer, senior-leader, diagnostician, reporter — driven through the `playwright-test` MCP server. They fix the **tests**, never the app.                                                                                                                                                                         |
-| **UI-only and Python tests**   | 40 tests that do everything a person does, through the page, on every screen and from both sides of every flow; and a Python suite (pytest and Playwright for Python) where one test can use the page, the API or both, with API tests that drive the bank through a Python SDK. Both in the test runner next to API and End-to-End. |
+| **UI-only and Python tests**   | 43 tests that do everything a person does, through the page, on every screen and from both sides of every flow; and a Python suite (pytest and Playwright for Python) where one test can use the page, the API or both, with API tests that drive the bank through a Python SDK. Both in the test runner next to API and End-to-End. |
 | **A result block per test**    | After every test, one `[RESULT]` block in the log: what the test expected, each API call with its status, the IDs and amounts it used, and the page it ended on. Secrets are never printed.                                                                                                                                          |
 | **Tests that share nothing**   | Every test makes what it changes: its own customer, its own shop product, its own switch for planted faults, so tests run side by side, in any order and again and again, and never trip over each other. A check reads every test file of every kind and fails if one starts sharing.                                               |
 | **Tests that never guess**     | No test waits by the clock, for network quiet, or by forcing a click past Playwright's checks: each waits for the real thing (an element, an answer, a server's ready line, the page's own frames or clock). A check reads every test, script and workflow and fails if one comes back.                                              |
@@ -130,7 +130,7 @@ Agent scenarios, per-category runs, and the rest are in
 ## Sandbox Bank
 
 A practice site for testers, like ParaBank with a crypto exchange's look: fake
-money, real accounts, and 54 bugs planted on purpose. The Practice guide says
+money, real accounts, and 59 bugs planted on purpose. The Practice guide says
 how to hunt them; Your progress lists them as a checklist, one line each, by
 level, to turn on one at a time and tick as you find them, and an account you
 sign up for keeps the ticks. Your date, in the top bar, moves your own
@@ -147,7 +147,7 @@ The same bank as an Android app: five tabs (Home, Pay, Cards, Practice, More)
 with every customer page of the website, built with React Native and Expo. Its
 tests use Appium and WebdriverIO on an emulator: each run starts a bank of its
 own, each test makes its own customer, opens the app with its own run key, and
-taps, types and reads the screen like a person: 27 tests, from a transfer and
+taps, types and reads the screen like a person: 34 tests, from a transfer and
 the keyboard to the back button, rotation, no network, links to a screen,
 Android's permission question and an app too old for the bank, plus 3 in
 Python. The app sends its version on every call, and one older than the bank
@@ -236,7 +236,7 @@ For more info, see the [tracing documentation](docs/features/tracing.md).
 A hunt for bugs nobody wrote a test for. Five walkers go through the whole bank
 side by side, press the buttons on their own account, and report every crash,
 server error, console error or dead link, each with honesty labels and a
-fingerprint. Only at the end do they score themselves against the 54 planted
+fingerprint. Only at the end do they score themselves against the 59 planted
 bugs. No AI, on your PC, only when you run `npm run bug-hunt`.
 
 Or let Claude hunt: the `/bug-hunt` skill explores the bank like a tester,
@@ -273,7 +273,7 @@ For more info, see the [UI-only and Python tests documentation](docs/features/ui
 | [`docs/features/bug-hunt.md`](docs/features/bug-hunt.md)                                 | The bug hunt: five walkers or Claude, honesty labels, a score       |
 | [`docs/features/load-tests.md`](docs/features/load-tests.md)                             | Load tests with k6: the six stages, the limits, the money check     |
 | [`docs/features/ui-only-and-python-tests.md`](docs/features/ui-only-and-python-tests.md) | UI-only tests, and the Python suite with pytest                     |
-| [`docs/test-cases.md`](docs/test-cases.md)                                               | Every test and its expected result, and the 54 planted bugs         |
+| [`docs/test-cases.md`](docs/test-cases.md)                                               | Every test and its expected result, and the 59 planted bugs         |
 | [`docs/database.md`](docs/database.md)                                                   | Every table the bank keeps, drawn                                   |
 | [`docs/remote-test-runner.md`](docs/remote-test-runner.md)                               | The runner: pipeline, flows, deployment                             |
 | [`docs/ai-infrastructure-runbook.md`](docs/ai-infrastructure-runbook.md)                 | Cold-start inventory for agents and operators                       |

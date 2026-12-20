@@ -461,8 +461,14 @@ function createRoutes(
     const email = checkEmail(body.email, errors, {
       keepCase: Boolean(flags.bankSignupEmailCase),
     });
-    const password = checkNewPassword(body.password, errors);
-    if (body.acceptTerms !== true) {
+    let password = checkNewPassword(body.password, errors);
+    // INTENTIONAL DEFECT (bankSignupPasswordCut, REPORT): with the flag armed the
+    // password is stored from its first 8 characters only, so log-in refuses the
+    // whole one.
+    if (flags.bankSignupPasswordCut) password = password.slice(0, 8);
+    // INTENTIONAL DEFECT (bankSignupTermsIgnored, REPORT): with the flag armed
+    // the terms are not asked for here; the website's form still does.
+    if (body.acceptTerms !== true && !flags.bankSignupTermsIgnored) {
       errors.acceptTerms = "Accept the terms to create an account.";
     }
     if (Object.keys(errors).length > 0) {
@@ -494,7 +500,7 @@ function createRoutes(
 
   // The password is checked before the lock, so only someone who knows it
   // learns that an account is locked.
-  async function login(request, response) {
+  async function login(request, response, flags = {}) {
     const body = await readJson(request);
     const email = text(body.email).toLowerCase();
     const password = typeof body.password === "string" ? body.password : "";
@@ -519,12 +525,19 @@ function createRoutes(
       : await verifyAgainstDecoy(password);
     // A wrong password counts towards the hold; the last one allowed starts it.
     if (!ok) {
+      const holdSeconds = flags.bankLoginLockEarly
+        ? Math.min(60, LOGIN_HOLD_SECONDS)
+        : LOGIN_HOLD_SECONDS;
       const failure = await accounts.recordLoginFailure(db, email, client, {
-        maxFailures: LOGIN_MAX_FAILURES,
-        holdSeconds: LOGIN_HOLD_SECONDS,
+        // INTENTIONAL DEFECT (bankLoginLockEarly, REPORT): with the flag armed
+        // the first wrong password already starts the hold. It is kept for this
+        // email from this visitor's own address, so nobody else is held, and for
+        // a minute at most, so a tester who meets it can go on.
+        maxFailures: flags.bankLoginLockEarly ? 1 : LOGIN_MAX_FAILURES,
+        holdSeconds,
       });
       if (failure.heldUntil) {
-        throw tooManyAttempts(LOGIN_HOLD_SECONDS);
+        throw tooManyAttempts(holdSeconds);
       }
       throw new HttpError(
         401,
@@ -541,10 +554,12 @@ function createRoutes(
   }
 
   // Ends this session and clears the cookie.
-  async function logout(request, response) {
+  async function logout(request, response, flags = {}) {
     await readJson(request);
     const token = readSessionToken(request);
-    if (token) {
+    // INTENTIONAL DEFECT (bankLogoutKeepsSession, REPORT): with the flag armed
+    // only the browser's cookie goes; the session itself stays good.
+    if (token && !flags.bankLogoutKeepsSession) {
       await accounts.deleteSession(db, token);
     }
     sendJson(
@@ -606,7 +621,7 @@ function createRoutes(
   }
 
   // Saves the profile fields that were sent, each one checked.
-  async function updateProfile(request, response, user) {
+  async function updateProfile(request, response, user, flags = {}) {
     requireUser(user);
     requireEditable(user);
     const body = await readJson(request);
@@ -660,7 +675,14 @@ function createRoutes(
     if (Object.keys(errors).length > 0) {
       throw invalid(errors);
     }
-    sendJson(response, 200, await accounts.updateProfile(db, user.id, fields));
+    // INTENTIONAL DEFECT (bankProfilePhoneLost, REPORT): with the flag armed the
+    // phone is left out of what is stored, while the answer still carries it.
+    const { phone } = fields;
+    const lost = flags.bankProfilePhoneLost && phone !== undefined;
+    if (lost) fields.phone = undefined;
+    const account = await accounts.updateProfile(db, user.id, fields);
+    if (lost) account.profile.phone = phone;
+    sendJson(response, 200, account);
   }
 
   // Saves the settings; each must be one of its allowed values.
@@ -3360,10 +3382,10 @@ function createRoutes(
       return register(request, response, getFlags(request, requestUrl) || {});
     }
     if (path === "/api/bank/login" && method === "POST") {
-      return login(request, response);
+      return login(request, response, getFlags(request, requestUrl) || {});
     }
     if (path === "/api/bank/logout" && method === "POST") {
-      return logout(request, response);
+      return logout(request, response, getFlags(request, requestUrl) || {});
     }
     if (path === "/api/bank/me" && method === "GET") {
       requireUser(user);
@@ -3392,7 +3414,12 @@ function createRoutes(
     }
     // Profile and settings.
     if (path === "/api/bank/me/profile" && method === "PATCH") {
-      return updateProfile(request, response, user);
+      return updateProfile(
+        request,
+        response,
+        user,
+        getFlags(request, requestUrl) || {},
+      );
     }
     if (path === "/api/bank/me/settings" && method === "PUT") {
       return updateSettings(request, response, user);

@@ -5,7 +5,7 @@
 Two more ways the bank is tested, next to the fast browser tests that set up
 their data through the API.
 
-- **UI-only tests (TypeScript):** 40 Playwright tests that do everything a
+- **UI-only tests (TypeScript):** 43 Playwright tests that do everything a
   person does, through the page. They sign up with the form, click and type,
   and read every result off the screen. They never call the API. They cover
   every screen of the bank and both sides of every flow: the sender and the
@@ -34,24 +34,25 @@ npm run test:ui-only:headed   # a visible Chrome, one test at a time
 
 What they cover, file by file in `tests/e2e/app/`:
 
-| File                                     | The flows                                                                                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `react-bank-support-form.spec.ts`        | Send a ticket; its errors; staff answer from the inbox; the customer replies; Solved; a history line reported; someone else's ticket |
-| `react-bank-requests-form.spec.ts`       | Its errors; Pay cancelled; the asker cancels; the payer pays; the payer declines                                                     |
-| `react-bank-transfer-flow.spec.ts`       | Checking to Savings with Back; money to another customer, their bell and history                                                     |
-| `react-bank-account-page.spec.ts`        | Add funds and the CSV statement; a new account; someone else's account                                                               |
-| `react-bank-loans-flow.spec.ts`          | Ask with a quote; the Admin approves; the Admin rejects with a reason                                                                |
-| `react-bank-shop-order-page.spec.ts`     | An order's own page; an order address that doesn't exist                                                                             |
-| `react-bank-shop-staff-flow.spec.ts`     | The customer buys; the Admin packs and refunds; the customer sees each step                                                          |
-| `react-bank-cards-flow.spec.ts`          | A card's limit, purchases, declines, freeze; the bank freezes it                                                                     |
-| `react-bank-staff-flow.spec.ts`          | The Admin locks and unlocks a customer; the Audit log; Books                                                                         |
-| `react-bank-markets-wallet-flow.spec.ts` | Buy Bitcoin; the portfolio; a swap; a send to another customer                                                                       |
-| `react-bank-settings-devices.spec.ts`    | Euros and German format on other screens; a second browser signed out                                                                |
-| `react-bank-developer-flow.spec.ts`      | The GraphQL explorer; an API key made, shown once, revoked                                                                           |
-| `react-bank-sign-in-form.spec.ts`        | Sign up's errors; a wrong password; sent to log in and brought back                                                                  |
-| `react-bank-profile-form.spec.ts`        | Cancel keeps the profile; a country the bank refuses                                                                                 |
-| `react-bank-payee-form.spec.ts`          | The payee form's errors; Cancel on Delete keeps the payee                                                                            |
-| `react-bank-insights-flow.spec.ts`       | Insights signed out and back; a new customer's empty month; money moved with the forms, read from both accounts                      |
+| File                                     | The flows                                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `react-bank-support-form.spec.ts`        | Send a ticket; its errors; staff answer from the inbox; the customer replies; Solved; a history line reported; someone else's ticket       |
+| `react-bank-requests-form.spec.ts`       | Its errors; Pay cancelled; the asker cancels; the payer pays; the payer declines                                                           |
+| `react-bank-transfer-flow.spec.ts`       | Checking to Savings with Back; money to another customer, their bell and history                                                           |
+| `react-bank-account-page.spec.ts`        | Add funds and the CSV statement; a new account; someone else's account                                                                     |
+| `react-bank-loans-flow.spec.ts`          | Ask with a quote; the Admin approves; the Admin rejects with a reason                                                                      |
+| `react-bank-shop-order-page.spec.ts`     | An order's own page; an order address that doesn't exist                                                                                   |
+| `react-bank-shop-staff-flow.spec.ts`     | The customer buys; the Admin packs and refunds; the customer sees each step                                                                |
+| `react-bank-cards-flow.spec.ts`          | A card's limit, purchases, declines, freeze; the bank freezes it                                                                           |
+| `react-bank-staff-flow.spec.ts`          | The Admin locks and unlocks a customer; the Audit log; Books                                                                               |
+| `react-bank-markets-wallet-flow.spec.ts` | Buy Bitcoin; the portfolio; a swap; a send to another customer                                                                             |
+| `react-bank-settings-devices.spec.ts`    | Euros and German format on other screens; a second browser signed out                                                                      |
+| `react-bank-developer-flow.spec.ts`      | The GraphQL explorer; an API key made, shown once, revoked                                                                                 |
+| `react-bank-new-user-flow.spec.ts`       | A new person's whole way: sign up, move money, log out, come back; every mistake in the form, then fixed; a double click makes one account |
+| `react-bank-sign-in-form.spec.ts`        | Sign up's errors; a wrong password; sent to log in and brought back                                                                        |
+| `react-bank-profile-form.spec.ts`        | Cancel keeps the profile; a country the bank refuses                                                                                       |
+| `react-bank-payee-form.spec.ts`          | The payee form's errors; Cancel on Delete keeps the payee                                                                                  |
+| `react-bank-insights-flow.spec.ts`       | Insights signed out and back; a new customer's empty month; money moved with the forms, read from both accounts                            |
 
 Two people means two browsers in one test, each signed up with the form.
 Staff sign in with the bank's own Log in form. Their helpers are in

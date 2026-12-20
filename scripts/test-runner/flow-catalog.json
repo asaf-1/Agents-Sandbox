@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 307,
-    "specFiles": 150,
-    "e2eTests": 809,
+    "flows": 313,
+    "specFiles": 153,
+    "e2eTests": 826,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15,
-    "mobileTests": 30
+    "mobileTests": 37
   },
   "flows": [
     {
@@ -67,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 809,
+      "testCount": 826,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -159,7 +159,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 318,
+      "testCount": 321,
       "maxShards": 4,
       "needsApp": true,
       "tags": [
@@ -213,11 +213,12 @@
         "tests/e2e/app/bank-rules-bugs.spec.ts",
         "tests/e2e/app/bank-schedule-bugs.spec.ts",
         "tests/e2e/app/bank-security-bugs.spec.ts",
-        "tests/e2e/app/bank-shop-bugs.spec.ts"
+        "tests/e2e/app/bank-shop-bugs.spec.ts",
+        "tests/e2e/app/bank-signup-bugs.spec.ts"
       ],
       "grep": null,
       "path": null,
-      "testCount": 46,
+      "testCount": 56,
       "maxShards": 2,
       "needsApp": true,
       "tags": [
@@ -301,7 +302,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 111,
+      "testCount": 115,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -476,6 +477,7 @@
         "tests/mobile/deep-link.spec.ts",
         "tests/mobile/history-scroll.spec.ts",
         "tests/mobile/home.spec.ts",
+        "tests/mobile/new-user.spec.ts",
         "tests/mobile/no-network.spec.ts",
         "tests/mobile/permission.spec.ts",
         "tests/mobile/planted-bug.spec.ts",
@@ -483,13 +485,14 @@
         "tests/mobile/rotation.spec.ts",
         "tests/mobile/sign-in.spec.ts",
         "tests/mobile/sign-up.spec.ts",
+        "tests/mobile/signup-bugs.spec.ts",
         "tests/mobile/trade.spec.ts",
         "tests/mobile/transfer.spec.ts"
       ],
       "grep": null,
       "path": null,
-      "testCount": 27,
-      "specFileCount": 17,
+      "testCount": 34,
+      "specFileCount": 19,
       "maxShards": 1,
       "needsApp": false,
       "tags": [
@@ -1382,6 +1385,26 @@
       ]
     },
     {
+      "id": "spec-app-bank-signup-bugs",
+      "kind": "spec",
+      "name": "app:bank-signup-bugs",
+      "description": "10 checks in tests/e2e/app/bank-signup-bugs.spec.ts; under a minute",
+      "summary": "Five planted bugs in signing up and for people who already have an account (Asaf, 2026-12-20: \"add some planted bugs regarding the existing user and signup\").",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/bank-signup-bugs.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/app/bank-signup-bugs.spec.ts",
+      "testCount": 10,
+      "maxShards": 2,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
       "id": "spec-app-react-a11y",
       "kind": "spec",
       "name": "app:react-a11y",
@@ -1845,6 +1868,27 @@
       "needsApp": true,
       "tags": [
         "app"
+      ]
+    },
+    {
+      "id": "spec-app-react-bank-new-user-flow",
+      "kind": "spec",
+      "name": "app:react-bank-new-user-flow",
+      "description": "3 checks in tests/e2e/app/react-bank-new-user-flow.spec.ts; seconds",
+      "summary": "The test password, a new email, and money the way the pages print it.",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/react-bank-new-user-flow.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/app/react-bank-new-user-flow.spec.ts",
+      "testCount": 3,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app",
+        "ui-only"
       ]
     },
     {
@@ -2901,7 +2945,7 @@
       "id": "spec-infra-mobile-app",
       "kind": "spec",
       "name": "infra:mobile-app",
-      "description": "8 checks in tests/e2e/infra/mobile-app.spec.ts; under a minute",
+      "description": "10 checks in tests/e2e/infra/mobile-app.spec.ts; under a minute",
       "summary": "The phone apps' quick guards on the PR gate: the bank's app, mobile/ (Part 7 of md/plans/mobile-app-plan.md), and the test runner's, mobile-runner/ (Part 4 of md/plans/runner-app-plan.md).",
       "area": "infra",
       "runner": "playwright",
@@ -2910,8 +2954,8 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/mobile-app.spec.ts",
-      "testCount": 8,
-      "maxShards": 1,
+      "testCount": 10,
+      "maxShards": 2,
       "needsApp": true,
       "tags": [
         "infra"
@@ -2981,7 +3025,7 @@
       "id": "spec-infra-render-blueprint",
       "kind": "spec",
       "name": "infra:render-blueprint",
-      "description": "3 checks in tests/e2e/infra/render-blueprint.spec.ts; seconds",
+      "description": "4 checks in tests/e2e/infra/render-blueprint.spec.ts; under a minute",
       "summary": "The guard on render.yaml, the blueprint of the three free services on Render (md/plans/insights-service-plan.md, 8.1): the test runner, the website and the Insights service.",
       "area": "infra",
       "runner": "playwright",
@@ -2990,7 +3034,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/render-blueprint.spec.ts",
-      "testCount": 3,
+      "testCount": 4,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -3011,6 +3055,26 @@
       "grep": null,
       "path": "tests/e2e/infra/result-block.spec.ts",
       "testCount": 6,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "spec-infra-runner-package",
+      "kind": "spec",
+      "name": "infra:runner-package",
+      "description": "1 check in tests/e2e/infra/runner-package.spec.ts; seconds",
+      "summary": "The test runner ships alone, built from test-runner/ only.",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/runner-package.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/infra/runner-package.spec.ts",
+      "testCount": 1,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -4379,6 +4443,46 @@
       ]
     },
     {
+      "id": "suite-app-bank-signup-bugs-planted-bugs-in-signing-up-and-for-existing-users",
+      "kind": "suite",
+      "name": "app:bank-signup-bugs > planted-signing",
+      "description": "5 checks in \"Planted bugs in signing up and for existing users\"; under a minute",
+      "title": "Planted bugs in signing up and for existing users",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/bank-signup-bugs.spec.ts"
+      ],
+      "grep": "Planted bugs in signing up and for existing users",
+      "path": "tests/e2e/app/bank-signup-bugs.spec.ts",
+      "testCount": 5,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
+      "id": "suite-app-bank-signup-bugs-the-same-planted-bugs-on-the-website",
+      "kind": "suite",
+      "name": "app:bank-signup-bugs > same-planted",
+      "description": "5 checks in \"The same planted bugs on the website\"; under a minute",
+      "title": "The same planted bugs on the website",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/bank-signup-bugs.spec.ts"
+      ],
+      "grep": "The same planted bugs on the website",
+      "path": "tests/e2e/app/bank-signup-bugs.spec.ts",
+      "testCount": 5,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
       "id": "suite-app-react-a11y-react-a11y-axe",
       "kind": "suite",
       "name": "app:react-a11y > axe",
@@ -4902,6 +5006,27 @@
       "needsApp": true,
       "tags": [
         "app"
+      ]
+    },
+    {
+      "id": "suite-app-react-bank-new-user-flow-a-new-customer-ui-only",
+      "kind": "suite",
+      "name": "app:react-bank-new-user-flow > customer-ui",
+      "description": "3 checks in \"A new customer (UI only)\"; seconds",
+      "title": "A new customer (UI only)",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/react-bank-new-user-flow.spec.ts"
+      ],
+      "grep": "A new customer \\(UI only\\)",
+      "path": "tests/e2e/app/react-bank-new-user-flow.spec.ts",
+      "testCount": 3,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app",
+        "ui-only"
       ]
     },
     {
@@ -5938,7 +6063,7 @@
       "id": "suite-infra-mobile-app-the-phone-app-s-quick-guards",
       "kind": "suite",
       "name": "infra:mobile-app > phone-s",
-      "description": "4 checks in \"The phone app's quick guards\"; under a minute",
+      "description": "6 checks in \"The phone app's quick guards\"; under a minute",
       "title": "The phone app's quick guards",
       "area": "infra",
       "runner": "playwright",
@@ -5947,7 +6072,7 @@
       ],
       "grep": "The phone app's quick guards",
       "path": "tests/e2e/infra/mobile-app.spec.ts",
-      "testCount": 4,
+      "testCount": 6,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -6038,7 +6163,7 @@
       "id": "suite-infra-render-blueprint-the-render-blueprint-guard",
       "kind": "suite",
       "name": "infra:render-blueprint > guard",
-      "description": "3 checks in \"The Render blueprint (guard)\"; seconds",
+      "description": "4 checks in \"The Render blueprint (guard)\"; under a minute",
       "title": "The Render blueprint (guard)",
       "area": "infra",
       "runner": "playwright",
@@ -6047,7 +6172,7 @@
       ],
       "grep": "The Render blueprint \\(guard\\)",
       "path": "tests/e2e/infra/render-blueprint.spec.ts",
-      "testCount": 3,
+      "testCount": 4,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

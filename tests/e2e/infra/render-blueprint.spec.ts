@@ -124,6 +124,23 @@ test.describe("The Render blueprint (guard)", () => {
     fact("typed into Render", typedIn);
   });
 
+  // The test runner's accounts: the host has no disk, so without a database an
+  // account is gone after the next restart (Asaf, 2026-12-20).
+  test("the test runner keeps its accounts in a database, and only invited people can sign up", () => {
+    expected(
+      "agents-playground-test-runner has TR_DATABASE_URL, TR_INVITE_CODE and TR_USERS as sync: false, and TR_SIGNUP_MODE invite",
+    );
+    const runner = service("agents-playground-test-runner");
+    for (const name of ["TR_DATABASE_URL", "TR_INVITE_CODE", "TR_USERS"]) {
+      expect(runner.env[name], `the runner keeps ${name}`).toEqual({
+        sync: "false",
+      });
+    }
+    expect(runner.env.TR_SIGNUP_MODE, "by invitation only").toEqual({
+      value: "invite",
+    });
+  });
+
   // The Insights service: its own folder, its own port setting, and the same
   // secret as the website's.
   test("the Insights service is built from its own folder, checked at /health/live, and listens where Render looks", () => {

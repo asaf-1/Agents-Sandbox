@@ -115,6 +115,42 @@ export async function signInAnswer(
   return { status: answer.status, message: answer.body?.message ?? "" };
 }
 
+// Signs in a customer the phone made, from the computer, so a test can ask the
+// bank for their accounts.
+export async function signInCustomer(
+  email: string,
+  password: string,
+): Promise<Customer> {
+  const answer = await call<{ user: { id: string; fullName: string } }>(
+    "POST",
+    "/api/bank/login",
+    { body: { email, password } },
+  );
+  if (answer.status !== 200 || !answer.cookie) {
+    throw new Error(`the bank did not sign ${email} in: ${answer.status}`);
+  }
+  const { id, fullName } = answer.body.user;
+  return { id, email, password, fullName, cookie: answer.cookie };
+}
+
+// The bank's reason for refusing this sign-up: the first field's message, or its
+// own sentence, which is what the app shows. It must be refused.
+export async function signUpRefusal(
+  form: Record<string, unknown>,
+): Promise<string> {
+  const answer = await call<{
+    message?: string;
+    errors?: Record<string, string>;
+  }>("POST", "/api/bank/register", { body: form });
+  if (answer.status < 400) {
+    throw new Error("the bank took a sign-up it should refuse");
+  }
+  const reason =
+    Object.values(answer.body.errors ?? {})[0] ?? answer.body.message ?? "";
+  fact("the bank's reason", `${answer.status} ${reason}`);
+  return reason;
+}
+
 // One of a customer's money accounts.
 export type MoneyAccount = {
   id: string;

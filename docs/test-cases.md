@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**810 tests in 150 files · 54 planted bugs.**
+**827 tests in 153 files · 59 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,14 +15,14 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 810 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 827 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
-- **"What is a planted bug?"** A bug put in on purpose, 54 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
+- **"What is a planted bug?"** A bug put in on purpose, 59 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
 
 ## Contents
 
-- [app](#app): 633 tests
+- [app](#app): 646 tests
   - [`tests/e2e/app/api-bank-app-version.spec.ts`](#file-testse2eappapi-bank-app-versionspects): 5 tests
   - [`tests/e2e/app/api-bank-backoffice.spec.ts`](#file-testse2eappapi-bank-backofficespects): 7 tests
   - [`tests/e2e/app/api-bank-bills-loans.spec.ts`](#file-testse2eappapi-bank-bills-loansspects): 13 tests
@@ -66,6 +66,7 @@ a test.
   - [`tests/e2e/app/bank-schedule-bugs.spec.ts`](#file-testse2eappbank-schedule-bugsspects): 1 test
   - [`tests/e2e/app/bank-security-bugs.spec.ts`](#file-testse2eappbank-security-bugsspects): 1 test
   - [`tests/e2e/app/bank-shop-bugs.spec.ts`](#file-testse2eappbank-shop-bugsspects): 4 tests
+  - [`tests/e2e/app/bank-signup-bugs.spec.ts`](#file-testse2eappbank-signup-bugsspects): 10 tests
   - [`tests/e2e/app/react-a11y.spec.ts`](#file-testse2eappreact-a11yspects): 7 tests
   - [`tests/e2e/app/react-account.spec.ts`](#file-testse2eappreact-accountspects): 2 tests
   - [`tests/e2e/app/react-backoffice-signin.spec.ts`](#file-testse2eappreact-backoffice-signinspects): 2 tests
@@ -89,6 +90,7 @@ a test.
   - [`tests/e2e/app/react-bank-markets-wallet-flow.spec.ts`](#file-testse2eappreact-bank-markets-wallet-flowspects): 2 tests
   - [`tests/e2e/app/react-bank-mobile.spec.ts`](#file-testse2eappreact-bank-mobilespects): 8 tests
   - [`tests/e2e/app/react-bank-money.spec.ts`](#file-testse2eappreact-bank-moneyspects): 16 tests
+  - [`tests/e2e/app/react-bank-new-user-flow.spec.ts`](#file-testse2eappreact-bank-new-user-flowspects): 3 tests
   - [`tests/e2e/app/react-bank-notifications.spec.ts`](#file-testse2eappreact-bank-notificationsspects): 2 tests
   - [`tests/e2e/app/react-bank-orders.spec.ts`](#file-testse2eappreact-bank-ordersspects): 3 tests
   - [`tests/e2e/app/react-bank-payee-form.spec.ts`](#file-testse2eappreact-bank-payee-formspects): 2 tests
@@ -134,7 +136,7 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 111 tests
+- [infra](#infra): 115 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
   - [`tests/e2e/infra/dependabot-auto-merge.spec.ts`](#file-testse2einfradependabot-auto-mergespects): 7 tests
   - [`tests/e2e/infra/docker-private-files.spec.ts`](#file-testse2einfradocker-private-filesspects): 2 tests
@@ -146,12 +148,13 @@ a test.
   - [`tests/e2e/infra/k8s-k9s.spec.ts`](#file-testse2einfrak8s-k9sspects): 5 tests
   - [`tests/e2e/infra/k8s-test-jobs.spec.ts`](#file-testse2einfrak8s-test-jobsspects): 6 tests
   - [`tests/e2e/infra/local-sync.spec.ts`](#file-testse2einfralocal-syncspects): 7 tests
-  - [`tests/e2e/infra/mobile-app.spec.ts`](#file-testse2einframobile-appspects): 8 tests
+  - [`tests/e2e/infra/mobile-app.spec.ts`](#file-testse2einframobile-appspects): 10 tests
   - [`tests/e2e/infra/no-flaky-waits.spec.ts`](#file-testse2einfrano-flaky-waitsspects): 2 tests
   - [`tests/e2e/infra/no-shared-data.spec.ts`](#file-testse2einfrano-shared-dataspects): 2 tests
   - [`tests/e2e/infra/python-suite.spec.ts`](#file-testse2einfrapython-suitespects): 6 tests
-  - [`tests/e2e/infra/render-blueprint.spec.ts`](#file-testse2einfrarender-blueprintspects): 3 tests
+  - [`tests/e2e/infra/render-blueprint.spec.ts`](#file-testse2einfrarender-blueprintspects): 4 tests
   - [`tests/e2e/infra/result-block.spec.ts`](#file-testse2einfraresult-blockspects): 6 tests
+  - [`tests/e2e/infra/runner-package.spec.ts`](#file-testse2einfrarunner-packagespects): 1 test
   - [`tests/e2e/infra/runner-start-code.spec.ts`](#file-testse2einfrarunner-start-codespects): 2 tests
   - [`tests/e2e/infra/runner-suites.spec.ts`](#file-testse2einfrarunner-suitesspects): 8 tests
   - [`tests/e2e/infra/ui-only-specs.spec.ts`](#file-testse2einfraui-only-specsspects): 3 tests
@@ -182,11 +185,11 @@ a test.
 - [setup](#setup): 2 tests
   - [`tests/e2e/auth.setup.ts`](#file-testse2eauthsetupts): 1 test
   - [`tests/e2e/seed.spec.ts`](#file-testse2eseedspects): 1 test
-- [Planted bugs](#planted-bugs): 54
+- [Planted bugs](#planted-bugs): 59
 
 ## app
 
-633 tests in 102 files.
+646 tests in 104 files.
 
 ### File: `tests/e2e/app/api-bank-app-version.spec.ts`
 
@@ -1730,6 +1733,49 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
   - Checks: The server never checks Backordered, so the API sells it.
   - Expected: with bankShopBackorderBuyable armed, its own product (Backordered): add 201, checkout 201, the order holds it
 
+### File: `tests/e2e/app/bank-signup-bugs.spec.ts`
+
+10 tests in this file.
+
+What the file is about: The types of a request context and a browser page.
+
+- **bankSignupPasswordCut: an account made with a long password can't be entered again**
+  - File: `tests/e2e/app/bank-signup-bugs.spec.ts`
+  - Checks: Signed in at once, so nothing looks wrong until the next log-in.
+  - Expected: armed: sign-up 201 and signed in, log-in with the same password 401 INVALID_CREDENTIALS, with its first 8 characters 200; not armed: the whole password 200, its first 8 characters 401
+- **bankSignupTermsIgnored: the server opens an account without the terms**
+  - File: `tests/e2e/app/bank-signup-bugs.spec.ts`
+  - Checks: The page asks for the terms; only the server's own check can enforce them.
+  - Expected: acceptTerms false: 201 armed; 400 naming acceptTerms when not armed, and no account is made
+- **bankLoginLockEarly: one wrong password locks the right one out**
+  - File: `tests/e2e/app/bank-signup-bugs.spec.ts`
+  - Checks: Five slips are allowed; armed, one is too many.
+  - Expected: one wrong password, then the right one: armed 429 TOO_MANY_ATTEMPTS twice, for a minute at most; not armed 401, then 200
+- **bankLogoutKeepsSession: the session goes on after logging out**
+  - File: `tests/e2e/app/bank-signup-bugs.spec.ts`
+  - Checks: The browser forgets the cookie; the server must forget the session.
+  - Expected: a copy of the cookie after log out: armed 200, and Devices lists the ended session; not armed 401, and Devices lists one session
+- **bankProfilePhoneLost: the phone number is said to be saved, and is not**
+  - File: `tests/e2e/app/bank-signup-bugs.spec.ts`
+  - Checks: The answer repeats what was sent; only reading it back tells.
+  - Expected: PATCH the phone and the city: the answer has both either way; read again, armed: the city only; not armed: both
+- **bankSignupPasswordCut: signed up and welcomed, but logging in again is refused**
+  - File: `tests/e2e/app/bank-signup-bugs.spec.ts`
+  - Expected: switched on: the new customer is welcomed, and after logging out the same password gets 'Wrong email or password.'; switched off: a new customer logs in again
+- **bankSignupTermsIgnored: the website still asks for the terms, so here it does not show**
+  - File: `tests/e2e/app/bank-signup-bugs.spec.ts`
+  - Checks: The page checks the terms itself, which is why this bug is easy to miss.
+  - Expected: switched on, the form without the terms shows its message and sends nothing
+- **bankLoginLockEarly: after one slip the right password is refused too**
+  - File: `tests/e2e/app/bank-signup-bugs.spec.ts`
+  - Expected: switched on: a wrong password, then the right one, both 'Too many failed log-ins'; switched off: a wrong password is only wrong, and the right one gets in
+- **bankLogoutKeepsSession: after logging out and in, Devices still has the old session**
+  - File: `tests/e2e/app/bank-signup-bugs.spec.ts`
+  - Expected: log out and log in again: two sessions on Devices with the bug switched on, one without
+- **bankProfilePhoneLost: the page shows the phone as saved until it is loaded again**
+  - File: `tests/e2e/app/bank-signup-bugs.spec.ts`
+  - Expected: phone and city saved: the profile shows both; after a reload the city stays, and the phone is there only with the bug switched off
+
 ### File: `tests/e2e/app/react-a11y.spec.ts`
 
 7 tests in this file.
@@ -2376,6 +2422,25 @@ What the file is about: Reads a downloaded file from disk.
   - File: `tests/e2e/app/react-bank-money.spec.ts`
   - Checks: The Bank, account and transfer pages pass axe.
   - Expected: no axe violations in the main area of /app/bank, the account page and /app/bank/transfer
+
+### File: `tests/e2e/app/react-bank-new-user-flow.spec.ts`
+
+3 tests in this file.
+
+What the file is about: Playwright's test tools, with the [RESULT] block printed after every test.
+
+- **signs up, moves money, logs out, and finds everything as they left it**
+  - File: `tests/e2e/app/react-bank-new-user-flow.spec.ts`
+  - Checks: The whole way: the account is made, used, left, and found again as it was.
+  - Expected: two accounts of their own with money in them; $120.40 from Checking to Savings; after a reload still signed in; after logging out the Bank page asks to log in, a wrong password is refused, and the right one shows the same two balances
+- **gets every field wrong, fixes them one by one on the same form, and gets in**
+  - File: `tests/e2e/app/react-bank-new-user-flow.spec.ts`
+  - Checks: People get forms wrong: every mistake at once, then fixed one at a time on the same form, until it goes through.
+  - Expected: a one-letter name, 'nora@', 'short1', another confirmation and no terms: five messages, still on Sign up; each fix takes its own message away; an email in capitals with spaces round it is taken as the plain one
+- **a double click on Create account makes one account, and the bank's staff see it**
+  - File: `tests/e2e/app/react-bank-new-user-flow.spec.ts`
+  - Checks: A double click is how many people press a button; the bank's staff then see one new customer, not two.
+  - Expected: after a double click the profile welcomes them with no error; Support finds exactly one row for the email on Bank users, a customer
 
 ### File: `tests/e2e/app/react-bank-notifications.spec.ts`
 
@@ -3431,7 +3496,7 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-111 tests in 20 files.
+115 tests in 21 files.
 
 ### File: `tests/e2e/infra/clear-leftovers.spec.ts`
 
@@ -3790,7 +3855,7 @@ What the file is about: Reads the script from disk.
 
 ### File: `tests/e2e/infra/mobile-app.spec.ts`
 
-8 tests in this file.
+10 tests in this file.
 
 What the file is about: Reads files and folders, and their paths.
 
@@ -3805,11 +3870,19 @@ What the file is about: Reads files and folders, and their paths.
 - **the app stays out of the Docker images, and its built files out of git**
   - File: `tests/e2e/infra/mobile-app.spec.ts`
   - Checks: The app's packages (about 1 GB) and its generated and built files never reach an image or git.
-  - Expected: the root .dockerignore lists mobile; mobile/.gitignore lists /android, /.appium/ and \*.apk
+  - Expected: the root .dockerignore lists mobile; mobile/.gitignore lists /android, /.android-local, /.appium/ and \*.apk
 - **the app's version is one the bank serves, and every call carries it**
   - File: `tests/e2e/infra/mobile-app.spec.ts`
   - Checks: The app and the bank are two versions (Part 10 of the mobile plan): the app we ship must be one its own bank still serves, and every call must say which version it is.
   - Expected: mobile/app.json has a version like 1.2.3 and a versionCode from 1; it is not older than the oldest the bank serves (bank/appVersion.js); api.ts sends X-App-Version from version.ts, which reads app.json
+- **the app calls only the bank on this PC; its live build is the only one with the live address**
+  - File: `tests/e2e/infra/mobile-app.spec.ts`
+  - Checks: Its customers are kept in Neon on the live bank, and only a person goes there.
+  - Expected: mobile/ has one address, http://127.0.0.1:4173; src/address.live.ts has one, https://agents-playground-app.onrender.com, read only when APP_TARGET is live
+- **no test and no workflow ever touches a live app**
+  - File: `tests/e2e/infra/mobile-app.spec.ts`
+  - Checks: No test, helper or workflow may build, install or open a live app: its users are real, and Start run in the runner's starts a real run on GitHub.
+  - Expected: only scripts/mobile/test.js --live makes one, through npm run mobile:live and mobile:runner:live; nothing in .github/workflows, tests/ or framework/ names those, their files or their Android ids
 - **every entry in the runner's menu is a screen in the app, or web only**
   - File: `tests/e2e/infra/mobile-app.spec.ts`
   - Checks: A new entry in the runner page's menu must end with a decision: a screen in the app, or "web only" (WEB_ONLY above).
@@ -3821,7 +3894,7 @@ What the file is about: Reads files and folders, and their paths.
 - **the app stays out of the Docker images and git, and calls only the runner on this PC**
   - File: `tests/e2e/infra/mobile-app.spec.ts`
   - Checks: The app's packages and its generated and built files never reach an image or git, and the app talks to the runner on this PC only.
-  - Expected: the root .dockerignore lists mobile-runner; mobile-runner/.gitignore lists /android and \*.apk; Appium's driver goes to mobile/.appium/, which git ignores; the app's only address is http://127.0.0.1:4300
+  - Expected: the root .dockerignore lists mobile-runner; mobile-runner/.gitignore lists /android, /.android-local and \*.apk; Appium's driver goes to mobile/.appium/, which git ignores; the app's only address is http://127.0.0.1:4300, and src/address.live.ts's is https://agents-playground-test-runner.onrender.com, read only when APP_TARGET is live
 - **the app's version is one the runner serves, and every call carries it**
   - File: `tests/e2e/infra/mobile-app.spec.ts`
   - Checks: The app and the runner are two versions (Part 5 of the runner app's plan).
@@ -3890,7 +3963,7 @@ What the file is about: Node's file and path tools.
 
 ### File: `tests/e2e/infra/render-blueprint.spec.ts`
 
-3 tests in this file.
+4 tests in this file.
 
 What the file is about: Reads the blueprint from disk.
 
@@ -3902,6 +3975,10 @@ What the file is about: Reads the blueprint from disk.
   - File: `tests/e2e/infra/render-blueprint.spec.ts`
   - Checks: The website's database, and no secret ever written in the file.
   - Expected: agents-playground-app has DATABASE_URL, INSIGHTS_URL and INSIGHTS_SECRET as sync: false; every variable is either a value or sync: false, never both; each token, secret, password, user list, invite code or URL of another service has no value in the file
+- **the test runner keeps its accounts in a database, and only invited people can sign up**
+  - File: `tests/e2e/infra/render-blueprint.spec.ts`
+  - Checks: The test runner's accounts: the host has no disk, so without a database an account is gone after the next restart (Asaf, 2026-12-20).
+  - Expected: agents-playground-test-runner has TR_DATABASE_URL, TR_INVITE_CODE and TR_USERS as sync: false, and TR_SIGNUP_MODE invite
 - **the Insights service is built from its own folder, checked at /health/live, and listens where Render looks**
   - File: `tests/e2e/infra/render-blueprint.spec.ts`
   - Checks: The Insights service: its own folder, its own port setting, and the same secret as the website's.
@@ -3937,6 +4014,16 @@ What the file is about: Every spec must take `test` from the [RESULT] block, or 
   - File: `tests/e2e/infra/result-block.spec.ts`
   - Checks: The block keeps the Wix layout: the [RESULT] top line, labels lined up, calls numbered, a known bug marked, and a 42-character bottom line.
   - Expected: top '==== [RESULT] ====', aligned test/spec/status/expected rows, 2 numbered calls, a fact, a page, a 42-character bottom
+
+### File: `tests/e2e/infra/runner-package.spec.ts`
+
+1 test in this file.
+
+What the file is about: Reads files.
+
+- **the test runner has one package, pinned, the same Postgres client as the bank**
+  - File: `tests/e2e/infra/runner-package.spec.ts`
+  - Expected: test-runner/package.json: dependencies holds only pg, at an exact version; its lock file has that version; its major is the bank's; the Dockerfile installs from the lock file
 
 ### File: `tests/e2e/infra/runner-start-code.spec.ts`
 
@@ -4846,3 +4933,43 @@ on, for that session only. The site is right with it off.
 - What goes wrong: Only the bank may undo a bank freeze, so the customer's unfreeze should be refused with CARD_FROZEN_BY_BANK. The check is skipped, so the card works again. The page disables the button, which hides it from anyone who only clicks; both doors, the cards route and GraphQL's updateCard, skip the same check.
 - How to see it: Have an Admin freeze your card. The Cards page won't let you unfreeze it; send the unfreeze through the API.
 - Caught by: "bankCardUnfreezeOwn: a customer unfreezes a card the bank froze, through REST and GraphQL" (`tests/e2e/app/bank-more-bugs.spec.ts`)
+
+### 55. You can sign up, but you can't come back
+
+`bankSignupPasswordCut` · Data integrity · where: /app/signup with a password longer than 8 characters, then log out and /app/login
+
+- What goes wrong: Sign-up stores only the first 8 characters of the password, and signs you in at once, so everything looks fine until the next log-in, which checks the whole password and refuses it. The first 8 characters open the account. A sign-up test that stops at 'signed in' never sees it: log out and come back.
+- How to see it: Create an account with a long password, log out, and log in again with exactly what you typed.
+- Caught by: "bankSignupPasswordCut: an account made with a long password can't be entered again" (`tests/e2e/app/bank-signup-bugs.spec.ts`); "bankSignupPasswordCut: signed up and welcomed, but logging in again is refused" (`tests/e2e/app/bank-signup-bugs.spec.ts`)
+
+### 56. An account is opened without the terms being accepted
+
+`bankSignupTermsIgnored` · Validation · where: POST /api/bank/register with acceptTerms false, or the phone app's Create an account with the terms switched off
+
+- What goes wrong: The server no longer checks acceptTerms, so it answers 201 and opens the account. The website's form still asks, which hides it from anyone who only uses the page; the phone app leaves the check to the server, so there it shows. A rule that only the page enforces is not enforced.
+- How to see it: The website won't send the form without the terms. Send the same sign-up yourself, without them.
+- Caught by: "bankSignupTermsIgnored: the server opens an account without the terms" (`tests/e2e/app/bank-signup-bugs.spec.ts`); "bankSignupTermsIgnored: the website still asks for the terms, so here it does not show" (`tests/e2e/app/bank-signup-bugs.spec.ts`)
+
+### 57. One wrong password and you are locked out
+
+`bankLoginLockEarly` · Off-by-one · where: /app/login with your own email and one wrong password
+
+- What goes wrong: The bank should hold an email only after 5 wrong passwords in a row. The limit is 1, so the first slip already starts the hold, and the right password straight after it is refused too, for a minute. Tests that only try one wrong password, or only count up to the hold, both miss it: try wrong, then right.
+- How to see it: Mistype your password once, then type it right.
+- Caught by: "bankLoginLockEarly: one wrong password locks the right one out" (`tests/e2e/app/bank-signup-bugs.spec.ts`); "bankLoginLockEarly: after one slip the right password is refused too" (`tests/e2e/app/bank-signup-bugs.spec.ts`)
+
+### 58. Logging out leaves you logged in
+
+`bankLogoutKeepsSession` · Security / session · where: Log out from the account menu, log in again, then /app/devices
+
+- What goes wrong: Log out only removes the cookie from your browser. The session itself stays good on the server, so anyone who copied the cookie is still in, and Devices lists the session you ended. The page looks signed out either way; only the devices list, or replaying the old cookie, shows it.
+- How to see it: Log out, log in again, and count your devices.
+- Caught by: "bankLogoutKeepsSession: the session goes on after logging out" (`tests/e2e/app/bank-signup-bugs.spec.ts`); "bankLogoutKeepsSession: after logging out and in, Devices still has the old session" (`tests/e2e/app/bank-signup-bugs.spec.ts`)
+
+### 59. The profile says it saved your phone number, and forgets it
+
+`bankProfilePhoneLost` · Data integrity · where: /app/profile/edit (change the phone and something else), then reload
+
+- What goes wrong: The phone is left out of what is stored, but the server's answer repeats what you sent, so the page shows it as saved. Every other field is kept. Only a reload, or reading the profile again, shows the old number: trust what is read back, not what the save answered.
+- How to see it: Save a phone number on your profile, then reload the page.
+- Caught by: "bankProfilePhoneLost: the phone number is said to be saved, and is not" (`tests/e2e/app/bank-signup-bugs.spec.ts`); "bankProfilePhoneLost: the page shows the phone as saved until it is loaded again" (`tests/e2e/app/bank-signup-bugs.spec.ts`)

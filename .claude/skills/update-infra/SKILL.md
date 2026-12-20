@@ -94,8 +94,8 @@ All paths are relative to the repository root.
        Android Studio takes its newest release. The Android SDK parts inside
        it (platform tools, the emulator, the system image) are updated from
        Android Studio's own SDK Manager, not winget. Prove it with
-       `npm.cmd run test:mobile` (expect 27 passing), `npm.cmd run test:mobile:py`
-       (expect `3 passed`) and `npm.cmd run test:mobile:runner` (expect 31).
+       `npm.cmd run test:mobile` (expect 34 passing), `npm.cmd run test:mobile:py`
+       (expect `3 passed`) and `npm.cmd run test:mobile:runner` (expect 34).
    - **He updates these by hand, with VS Code closed:** Git `Git.Git` and
      Node (`OpenJS.NodeJS.LTS`). They can't be replaced while VS Code runs:
      its Git Bash terminals hold Git for Windows (the installer aborts: "The
@@ -194,7 +194,7 @@ All paths are relative to the repository root.
      has its own `package.json` with the same Expo, React Native, navigation
      and font packages. A package both apps have moves in both at once, to the
      same version, by the same rules; prove that one with
-     `npm.cmd run test:mobile:runner` (expect 31 passing) and a look at the app.
+     `npm.cmd run test:mobile:runner` (expect 34 passing) and a look at the app.
    - **What is behind:** `npm outdated` inside `mobile/`. For each one,
      `npm view <name> time --json`: take the newest version at least 7 days
      old, in the same major. On a `0.x` package (React Native) the minor
@@ -221,10 +221,14 @@ All paths are relative to the repository root.
      and never edit `mobile/android/` by hand: `scripts/mobile/test.js` makes
      it again (`expo prebuild --clean`) and rebuilds the app when
      `mobile/package.json` or its lock changes.
-   - **Prove it:** `npm.cmd run test:mobile` (expect 27 passing; the first
+   - **Prove it:** `npm.cmd run test:mobile` (expect 34 passing; the first
      run after a move rebuilds the app, several minutes more),
      `npm.cmd run test:mobile:py` (expect `3 passed`), and
      `npx playwright test tests/e2e/infra/mobile-app.spec.ts`.
+   - **The test runner's one package, `pg`** (`test-runner/package.json` and its
+     lock file, since 2026-12-20): nothing checks it either. When the bank's `pg`
+     moved, move it to the same version (`npm install pg@<version> --save-exact`
+     in `test-runner/`), and prove it with `npm run test:runner` (expect 93).
 10. **Report back**, done first: what moved, what passed, what the user still
     has to do (the "for a person" list, the PC programs from step 7,
     Jaeger or the Python packages from step 8 and the phone app's majors from

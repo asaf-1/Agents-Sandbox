@@ -3,14 +3,10 @@
 // test-runner/server.js. Signing in sets the runner's session cookie
 // (tr_session); the phone keeps it between calls, the way a browser does.
 
-// This app's version, sent with every call (the runner refuses one too old).
+// Where the runner is, and this app's version, sent with every call (the runner
+// refuses one too old).
+import { RUNNER_URL } from "./address";
 import { APP_VERSION, APP_VERSION_HEADER } from "./version";
-
-// Where the runner is: its own port (DEFAULT_PORT in test-runner/src/config.js).
-// On the emulator, the phone's 127.0.0.1:4300 is forwarded to the computer's
-// runner by `adb reverse`, so the app is built once with one address and every
-// test run still gets a runner of its own.
-export const RUNNER_URL = "http://127.0.0.1:4300";
 
 // --- What the runner sends ---------------------------------------------------
 

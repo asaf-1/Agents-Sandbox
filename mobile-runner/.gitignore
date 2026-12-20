@@ -9,6 +9,7 @@ expo-env.d.ts
 # The Android project `expo prebuild` makes from app.json, the built app, and
 # the note of what it was built from.
 /android
+/.android-local
 /ios
 .kotlin/
 *.apk

@@ -199,7 +199,7 @@ The same bank as an Android app, with its Appium tests: **[the phone app](mobile
   the test that should adapt. Telling those apart is the skill worth
   practising.
 - **Your progress.** `/app/practice/progress`, under the guide in the menu,
-  lists all 54 planted faults as a checklist, one thin line each: a round
+  lists all 59 planted faults as a checklist, one thin line each: a round
   tick, the title with its kind and verdict, and an On/Off switch. Press a
   line to open it: where to go, what to try, and a reveal you open when you
   want to check yourself. A dot per fault at the top turns green as you tick
@@ -207,7 +207,7 @@ The same bank as an Android app, with its Appium tests: **[the phone app](mobile
   what you found, what is on, or all. Its own instructions name every control
   on it.
 - **One fault at a time, by level.** Turn on a single fault, or a whole level,
-  instead of all 54 (10 Easy, 21 Medium, 23 Hard). Each is marked Easy (you
+  instead of all 59 (13 Easy, 22 Medium, 24 Hard). Each is marked Easy (you
   see it in the browser), Medium
   (it takes care: two places, timing, a second account, the raw answer) or
   Hard (only with requests you send yourself, or two at the same instant).
@@ -215,7 +215,7 @@ The same bank as an Android app, with its Appium tests: **[the phone app](mobile
   which counts what you found in it. The switch in the top bar says how many
   are on.
 - **Progress you keep.** Tick the circle beside each fault you catch, and an
-  account you signed up for keeps the ticks in the database, "7 of 54 found",
+  account you signed up for keeps the ticks in the database, "7 of 59 found",
   for the next visit. The demo accounts are shared by everyone, so they, like
   visitors who are not signed in, can switch faults but keep no ticks. Start
   over, after asking, turns every fault off and clears the ticks.

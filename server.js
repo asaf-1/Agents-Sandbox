@@ -275,6 +275,13 @@ const FLAG_DEFAULTS = {
   bankLoyaltyCountsRefunds: false,
   bankAlertRepeats: false,
   bankCardUnfreezeOwn: false,
+  // Signing up, and people who already have an account (bank/routes.js). Each
+  // one touches only the account of the visitor who armed it.
+  bankSignupPasswordCut: false,
+  bankSignupTermsIgnored: false,
+  bankLoginLockEarly: false,
+  bankLogoutKeepsSession: false,
+  bankProfilePhoneLost: false,
 };
 // The values each flag may be set to; anything else is refused.
 const FLAG_CATALOG = {
@@ -336,6 +343,11 @@ const FLAG_CATALOG = {
   bankLoyaltyCountsRefunds: { values: [true, false] },
   bankAlertRepeats: { values: [true, false] },
   bankCardUnfreezeOwn: { values: [true, false] },
+  bankSignupPasswordCut: { values: [true, false] },
+  bankSignupTermsIgnored: { values: [true, false] },
+  bankLoginLockEarly: { values: [true, false] },
+  bankLogoutKeepsSession: { values: [true, false] },
+  bankProfilePhoneLost: { values: [true, false] },
 };
 
 // The back office keeps its state in memory: managed users, flaky-order

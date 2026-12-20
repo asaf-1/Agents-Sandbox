@@ -63,6 +63,11 @@ non-drifted, so nothing fires unless a test arms it. Verdict semantics:
 | `bankLoyaltyCountsRefunds=false`   | The cart, products, checkout; GraphQL `cart`, `shopProduct`, `checkout`             | Business logic          | A refunded order still counts towards the loyalty tier, so its discount stays                                   | **REPORT** | The spent total includes refunded orders                                                                 | `bank-more-bugs.spec.ts`                                  |
 | `bankAlertRepeats=false`           | The alerts sweep (every request), the bell                                          | State                   | A reached price alert notifies again on every request and stays armed                                           | **REPORT** | The alert is never marked fired                                                                          | `bank-more-bugs.spec.ts`                                  |
 | `bankCardUnfreezeOwn=false`        | `PATCH /api/bank/cards/{id}`, GraphQL `updateCard`                                  | Access control          | The customer unfreezes a card the bank froze; the page disables the button                                      | **REPORT** | The "only the bank undoes a bank freeze" check is skipped                                                | `bank-more-bugs.spec.ts`                                  |
+| `bankSignupPasswordCut=false`      | `POST /api/bank/register`, `/app/signup` then `/app/login`                          | Data integrity          | A long password is stored from its first 8 characters, so the new customer can't log in again                   | **REPORT** | `password.slice(0, 8)` before it is hashed                                                               | `bank-signup-bugs.spec.ts`                                |
+| `bankSignupTermsIgnored=false`     | `POST /api/bank/register`, the phone app's Create an account                        | Validation              | An account is opened without the terms; the website's form still asks                                           | **REPORT** | The server's `acceptTerms` check is skipped                                                              | `bank-signup-bugs.spec.ts`                                |
+| `bankLoginLockEarly=false`         | `POST /api/bank/login`, `/app/login`                                                | Off-by-one              | One wrong password locks the right one out, for a minute                                                        | **REPORT** | The hold starts at 1 failure instead of 5, for that visitor only                                         | `bank-signup-bugs.spec.ts`                                |
+| `bankLogoutKeepsSession=false`     | `POST /api/bank/logout`, `/app/devices`                                             | Security / session      | Logging out leaves the session good; Devices still lists it                                                     | **REPORT** | Only the cookie is cleared, the session is not deleted                                                   | `bank-signup-bugs.spec.ts`                                |
+| `bankProfilePhoneLost=false`       | `PATCH /api/bank/me/profile`, `/app/profile/edit`                                   | Data integrity          | The phone number is said to be saved and is gone after a reload                                                 | **REPORT** | The phone is left out of what is stored, and put back in the answer                                      | `bank-signup-bugs.spec.ts`                                |
 
 ## Practice mode (phase 4)
 
@@ -131,4 +136,11 @@ written reference; `bank/practice.js` is the one the code reads.
   fire through REST **and** GraphQL; sign-up, loan decisions, price alerts
   and Insights have no GraphQL door. Each test arms one for its own run key
   and shows the right answer without it (`bank-insights-bugs.spec.ts`,
-  `bank-more-bugs.spec.ts`). 54 in all: 10 Easy, 21 Medium, 23 Hard.
+  `bank-more-bugs.spec.ts`).
+- The five added with the new-user tests (2026-12-20): signing up, and people who
+  already have an account, all in `bank/routes.js`. They have no GraphQL door, and
+  each touches only the account of whoever armed it, so on the live site nobody can
+  use one against somebody else. They fire on the website and in the phone app
+  alike (`bank-signup-bugs.spec.ts`, `tests/mobile/signup-bugs.spec.ts`), except
+  `bankSignupTermsIgnored`, which the website's own form hides. 59 in all: 13 Easy,
+  22 Medium, 24 Hard.

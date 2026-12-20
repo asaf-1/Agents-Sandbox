@@ -30,6 +30,9 @@ import pytest
 from appium import webdriver
 from appium.options.android import UiAutomator2Options
 from appium.webdriver.common.appiumby import AppiumBy
+from selenium.webdriver.common.actions import interaction
+from selenium.webdriver.common.actions.action_builder import ActionBuilder
+from selenium.webdriver.common.actions.pointer_input import PointerInput
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support import expected_conditions
 from selenium.webdriver.support.ui import WebDriverWait
@@ -128,6 +131,20 @@ class Phone:
         self.says("home-greeting", f"Hi, {first_name}")
 
 
+# Starts the run on a clean screen: the notification panel closed, and a finger a
+# stopped run may have left on the screen lifted, or Android throws the first tap
+# away (startOnCleanScreen in framework/mobile/android.ts explains it).
+def start_on_clean_screen(driver: webdriver.Remote) -> None:
+    driver.execute_script("mobile: statusBar", {"command": "collapse"})
+    actions = ActionBuilder(
+        driver, mouse=PointerInput(interaction.POINTER_TOUCH, "finger")
+    )
+    half_way_down = driver.get_window_size()["height"] // 2
+    actions.pointer_action.move_to_location(1, half_way_down)
+    actions.pointer_action.pointer_down().pointer_up()
+    actions.perform()
+
+
 # One phone session for the run, with the phone pointed at the run's bank.
 @pytest.fixture(scope="session")
 def phone_session(bank: BankServer) -> Iterator[webdriver.Remote]:
@@ -142,6 +159,7 @@ def phone_session(bank: BankServer) -> Iterator[webdriver.Remote]:
     options.set_capability("appium:newCommandTimeout", 120)
     driver = webdriver.Remote(APPIUM_URL, options=options)
     try:
+        start_on_clean_screen(driver)
         yield driver
     finally:
         driver.quit()

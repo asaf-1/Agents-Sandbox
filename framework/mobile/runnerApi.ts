@@ -103,11 +103,14 @@ export class RunnerApi {
   }
 
   // What the runner answers to a sign-in or a sign-up: its status and words.
+  // `from` is another address, on a runner that trusts its proxy, so the question
+  // does not use up the phone's own tries (8 sign-ups, then one every 20 seconds).
   async answerTo(
     route: "/api/login" | "/api/signup",
     body: Record<string, string>,
+    from?: string,
   ): Promise<{ status: number; message: string }> {
-    const answer = await call(this.baseURL, "POST", route, { body });
+    const answer = await call(this.baseURL, "POST", route, { body, from });
     return { status: answer.status, message: answer.body?.message ?? "" };
   }
 

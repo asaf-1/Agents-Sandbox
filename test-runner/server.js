@@ -10,7 +10,8 @@
 // into the pipeline. The GitHub token lives only in this process and is never
 // sent to the browser, echoed in a response, or written to a log.
 //
-// Deploy it wherever you like: bare `node server.js`, no dependencies, no build.
+// Deploy it wherever you like: bare `node server.js`, no build. Its one package,
+// `pg`, is needed only when accounts are kept in a database (TR_DATABASE_URL).
 
 // Node's web server, files and paths.
 const http = require("node:http");
@@ -24,6 +25,8 @@ const github = require("./src/github.js");
 const reports = require("./src/reports.js");
 // Whether a phone app is too old for this runner.
 const { checkAppVersion } = require("./src/app-version.js");
+// Where accounts are kept, when it is not a file.
+const database = require("./src/database.js");
 
 // Where the page's files are, and the largest request body accepted (100 KB).
 const PUBLIC_DIR = path.join(__dirname, "public");
@@ -298,7 +301,7 @@ async function handleApi(request, response, url) {
 
   // Sign out.
   if (method === "POST" && pathname === "/api/logout") {
-    const result = auth.logout(request);
+    const result = await auth.logout(request);
     return sendJson(response, 200, { authenticated: false }, result.cookie);
   }
 
@@ -514,7 +517,7 @@ async function handleApi(request, response, url) {
       return sendJson(
         response,
         200,
-        auth.adminSetRole(admin.username, target, body.role),
+        await auth.adminSetRole(admin.username, target, body.role),
       );
     }
 
@@ -523,7 +526,7 @@ async function handleApi(request, response, url) {
       return sendJson(
         response,
         200,
-        auth.adminDeleteUser(admin.username, target),
+        await auth.adminDeleteUser(admin.username, target),
       );
     }
 
@@ -558,6 +561,10 @@ const server = http.createServer(async (request, response) => {
       );
       if (refusal) return sendJson(response, refusal.status, refusal.body);
 
+      // Accounts and sessions from the database, when there is one. The health
+      // check never waits for it: the host would restart a runner that is fine.
+      if (url.pathname !== "/api/health") await auth.prepare(request);
+
       await handleApi(request, response, url);
       return;
     }
@@ -583,9 +590,20 @@ function start() {
 
   server.listen(current.port, host, () => {
     console.log(`[runner] test runner UI on http://${host}:${current.port}`);
-    console.log(
-      `[runner] signup mode: ${current.signupMode} | accounts: ${auth.sessionInfo({ headers: {} }).accounts}`,
-    );
+
+    // Who can sign up, and how many accounts there are: at once, or after the
+    // first read of the database, so the first person does not wait for it.
+    const sayAccounts = () =>
+      console.log(
+        `[runner] signup mode: ${current.signupMode} | accounts: ${auth.sessionInfo({ headers: {} }).accounts}`,
+      );
+
+    if (database.enabled()) {
+      console.log("[runner] accounts are kept in the database");
+      void database.ready().then(sayAccounts);
+    } else {
+      sayAccounts();
+    }
 
     // Whether runs can start.
     const dispatch = dispatchState();

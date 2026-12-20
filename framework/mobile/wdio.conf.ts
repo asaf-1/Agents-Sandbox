@@ -9,9 +9,10 @@
 
 // Paths.
 import path from "node:path";
-// adb and the phone's forward to the bank, the app's id, the run's own bank,
-// and the [RESULT] block.
+// adb and the phone's forward to the bank, a clean screen, the app's id, the
+// run's own bank, and the [RESULT] block.
 import { PHONE_BANK_PORT, adb, forwardBank } from "./adb";
+import { startOnCleanScreen } from "./android";
 import { APP_ID } from "./app";
 import { startBankServer } from "./bankServer";
 import { finishRecord, startRecord } from "./resultBlock";
@@ -101,6 +102,9 @@ export const config: WebdriverIO.Config = {
     }
     if (stopBank) await stopBank();
   },
+
+  // Before a file's first test, in both apps' runs: nothing left on the screen.
+  before: () => startOnCleanScreen(),
 
   // Each test gets a fresh [RESULT] record, printed when it ends, and starts
   // on a fresh app: its data cleared (no cookie, so signed out; Android's

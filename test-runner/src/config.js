@@ -295,6 +295,25 @@ function readOldestAppVersion(problems) {
   return oldest;
 }
 
+// TR_DATABASE_URL: the Postgres address accounts and sessions are kept in
+// (database.js). Empty: accounts stay in the file. The address holds a password,
+// so neither half of the problem ever quotes it. A wrong one is not replaced by
+// the file: accounts made in the file would look kept, and be gone after a
+// restart.
+function readDatabaseUrl(problems) {
+  const url = env("TR_DATABASE_URL");
+
+  if (url && !/^postgres(ql)?:\/\/\S+$/i.test(url)) {
+    problems.add(
+      "TR_DATABASE_URL",
+      "is not a Postgres address, so nobody can sign up here. An operator has to correct it.",
+      'TR_DATABASE_URL must be a Postgres address, starting with "postgres://" or "postgresql://", on one line. Its value is not repeated here, because it holds a password.',
+    );
+  }
+
+  return url;
+}
+
 // An invalid value comes back as "" rather than echoed through. A caller that
 // receives a string is entitled to assume it can be used; handing back a value
 // we have already proved unusable only moves the failure somewhere less
@@ -884,6 +903,7 @@ function config() {
   const signupMode = readSignupMode(problems);
   const inviteCode = env("TR_INVITE_CODE");
   const usersFile = readUsersFile();
+  const databaseUrl = readDatabaseUrl(problems);
   const envUsers = readEnvUsers(problems);
   // The stub needs no token and must not nag for one: a missing token is the
   // one problem it exists to make irrelevant. A token set alongside it is
@@ -931,7 +951,10 @@ function config() {
   // for the states that matter - a MISSING or too-short code while the mode
   // really is "invite", which is checked above and is a genuine hole.
 
-  checkUsersFileWritable(usersFile, signupMode, envUsers.length, problems);
+  // With a database there is no file to write.
+  if (!databaseUrl) {
+    checkUsersFileWritable(usersFile, signupMode, envUsers.length, problems);
+  }
 
   // Under the stub a repository name is only a label on the screen, so an
   // unset TR_REPO gets a placeholder rather than a problem.
@@ -958,6 +981,9 @@ function config() {
     signupMode,
     inviteCode,
     usersFile,
+    // Where accounts and sessions are kept instead of that file, or "". Holds a
+    // password: never in a response, a log line or a problem.
+    databaseUrl,
     // Immutable accounts carried in the environment. store.js merges these with
     // the file store and refuses to write, delete or re-role them.
     envUsers,

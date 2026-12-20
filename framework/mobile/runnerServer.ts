@@ -1,10 +1,11 @@
-// A fresh test runner for one phone test: test-runner/server.js on a free port,
+// A fresh test runner for one test: test-runner/server.js on a free port,
 // with GitHub replaced by the stub inside it (TR_GITHUB_STUB), so a test can
 // press Start run and nothing reaches a pipeline. It is ready in about a tenth
 // of a second, so every test gets a runner of its own: its own accounts, runs
 // and history, and its own sign-up limit (a runner takes 8 sign-ups from one
 // address, then one every 20 seconds). framework/mobile/runnerApp.ts starts one
-// for a test and stops it after.
+// for a phone test and stops it after; tests/runner/runner-accounts-database.spec.ts
+// uses it too, for runners that stop and start again on one database.
 
 // Child processes, files, waiting for an event, and paths.
 import { spawn } from "node:child_process";
@@ -27,11 +28,17 @@ const START_TIMEOUT_MS = 30_000;
 let counter = 0;
 
 // Starts test-runner/server.js and waits until it says it is ready. `settings`
-// are its TR_* settings for this test, over the usual ones below.
+// are its TR_* settings for this test, over the usual ones below; with a TR_PORT
+// it listens there, for a runner that takes another one's place. `output` is
+// what it has written to its log so far.
 export async function startRunnerServer(
   settings: Record<string, string> = {},
-): Promise<{ baseURL: string; stop: () => Promise<void> }> {
-  const port = await freePort();
+): Promise<{
+  baseURL: string;
+  output: () => string;
+  stop: () => Promise<void>;
+}> {
+  const port = settings.TR_PORT ? Number(settings.TR_PORT) : await freePort();
   const baseURL = `http://127.0.0.1:${port}`;
   counter += 1;
   const name = `runner-${process.pid}-${counter}`;
@@ -59,8 +66,11 @@ export async function startRunnerServer(
     [path.join("test-runner", "server.js")],
     { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] },
   );
-  child.stdout.pipe(log, { end: false });
-  child.stderr.pipe(log, { end: false });
+  let output = "";
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.pipe(log, { end: false });
+    stream.on("data", (chunk) => (output += chunk));
+  }
   child.once("exit", () => log.end());
 
   // Stops it and waits for it to be gone.
@@ -82,5 +92,5 @@ export async function startRunnerServer(
     await stop();
     throw error;
   }
-  return { baseURL, stop };
+  return { baseURL, output: () => output, stop };
 }

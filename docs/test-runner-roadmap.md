@@ -29,7 +29,8 @@ runner and must never be coupled to it.
   three tiers (groups, spec files, describe blocks). It commits only that JSON:
   anything under `.github/workflows/` has to be edited by a human, because the
   default `GITHUB_TOKEN` cannot push a workflow file.
-- **Standalone app**: own server, no npm dependencies, no build step. Sign-up
+- **Standalone app**: own server, one npm package (`pg`, only for accounts in a
+  database), no build step. Sign-up
   (invite / open / off), login, sessions, roles. Dashboard, Run, History, Users
   tabs. Console logs per job, cancel, run history.
 - **Verified against a live server**: invite-code gating; first account becomes
@@ -125,7 +126,13 @@ Deliberately deferred. Do not silently drop these.
 Decided 2026-08-28, by the user, after the options were laid out. Do not reopen
 this without being asked to.
 
-Accounts live in `TR_USERS` on Render: newline or comma separated
+**Since 2026-12-20 people can sign up on the live runner:** accounts and sessions
+are kept in a free Neon database (`TR_DATABASE_URL`), by invitation only
+(`TR_SIGNUP_MODE=invite`). `TR_USERS`, described here, stays for the
+administrator's own account, which needs no database. The rest of this section is
+how it was before, and why.
+
+Accounts lived in `TR_USERS` on Render: newline or comma separated
 `username:role:scrypt$...` entries. Only the hash is stored anywhere; the
 password itself exists on no server, in no repository, and in no transcript.
 
@@ -140,7 +147,8 @@ The cost of this choice is real and should be stated plainly to anyone who asks:
 adding a person means editing an environment variable in the Render dashboard
 and waiting for a redeploy. There is no audit log of who ran what.
 
-**The upgrade path needs no code.** `src/store.js` already implements the
+**The upgrade path, as it was then** (the database above is what was built):
+`src/store.js` already implements the
 file-backed store, `TR_USERS_FILE=/app/data/users.json` is already set, and the
 Dockerfile already creates `/app/data`. Attaching a Render disk at `/app/data`
 turns on persistence and self-signup with zero code change. `node:sqlite` ships

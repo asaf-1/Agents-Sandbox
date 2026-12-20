@@ -205,6 +205,62 @@ function versionsAgree(app: App, who: string, serverFile: string): void {
   );
 }
 
+// Every address written in these files. example.com is in a message only, as an
+// example of one.
+function addressesIn(files: string[]): string[] {
+  return files
+    .flatMap((file) =>
+      [...read(file).matchAll(/\b(?:https?|wss?):\/\/[\w.-]*\w(?::\d+)?/g)].map(
+        (m) => m[0],
+      ),
+    )
+    .filter((address) => !address.endsWith(".example.com"));
+}
+
+// An app talks to its server on this PC, and only its live build (Part 6c of
+// md/plans/runner-app-plan.md) to the live site: that address is in one file,
+// src/address.live.ts, which no other build reads. `service` is the live site's
+// name in render.yaml.
+function onlyTheLiveBuildIsLive(app: App, pc: string, service: string): void {
+  const liveFile = `${app}/src/address.live.ts`;
+  const others = [
+    ...appFiles(app),
+    ...["app.json", "app.config.js", "metro.config.js"].map(
+      (name) => `${app}/${name}`,
+    ),
+  ].filter((file) => file !== liveFile);
+  fact("addresses", addressesIn(others));
+  fact("the live build's", addressesIn([liveFile]));
+  expect(
+    addressesIn(others),
+    "the app's one address is its server on this PC (src/address.ts)",
+  ).toEqual([pc]);
+  expect(
+    addressesIn([liveFile]),
+    "the live build's one address is the live site",
+  ).toEqual([`https://${service}.onrender.com`]);
+  expect(read("render.yaml"), "which render.yaml has").toContain(
+    `name: ${service}\n`,
+  );
+  // Both files that choose do so on the one setting, and it is off by default.
+  for (const name of ["app.config.js", "metro.config.js"]) {
+    expect(
+      read(`${app}/${name}`),
+      `${name} goes live only on APP_TARGET=live`,
+    ).toMatch(/process\.env\.APP_TARGET (?:===|!==) "live"/);
+  }
+}
+
+// Files under these folders, at any depth.
+function filesUnder(...dirs: string[]): string[] {
+  return dirs.flatMap((dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const file = path.posix.join(dir, entry.name);
+      return entry.isDirectory() ? filesUnder(file) : [file];
+    }),
+  );
+}
+
 test.describe("The phone app's quick guards", () => {
   // A new website page must end with a decision: a phone screen, or "web
   // only" (mobile/src/webPages.ts). Both lists must hold the same addresses.
@@ -271,14 +327,14 @@ test.describe("The phone app's quick guards", () => {
   // reach an image or git.
   test("the app stays out of the Docker images, and its built files out of git", () => {
     expected(
-      "the root .dockerignore lists mobile; mobile/.gitignore lists /android, /.appium/ and *.apk",
+      "the root .dockerignore lists mobile; mobile/.gitignore lists /android, /.android-local, /.appium/ and *.apk",
     );
     expect(entries(".dockerignore"), "no image needs the phone app").toContain(
       "mobile",
     );
     const gitIgnore = entries("mobile/.gitignore");
     fact("mobile/.gitignore entries", gitIgnore.length);
-    for (const entry of ["/android", "/.appium/", "*.apk"]) {
+    for (const entry of ["/android", "/.android-local", "/.appium/", "*.apk"]) {
       expect(gitIgnore, `${entry} stays out of git`).toContain(entry);
     }
   });
@@ -291,6 +347,44 @@ test.describe("The phone app's quick guards", () => {
       "mobile/app.json has a version like 1.2.3 and a versionCode from 1; it is not older than the oldest the bank serves (bank/appVersion.js); api.ts sends X-App-Version from version.ts, which reads app.json",
     );
     versionsAgree("mobile", "the bank", "bank/appVersion.js");
+  });
+
+  // Its customers are kept in Neon on the live bank, and only a person goes there.
+  test("the app calls only the bank on this PC; its live build is the only one with the live address", () => {
+    expected(
+      "mobile/ has one address, http://127.0.0.1:4173; src/address.live.ts has one, https://agents-playground-app.onrender.com, read only when APP_TARGET is live",
+    );
+    onlyTheLiveBuildIsLive(
+      "mobile",
+      "http://127.0.0.1:4173",
+      "agents-playground-app",
+    );
+  });
+
+  // No test, helper or workflow may build, install or open a live app: its users
+  // are real, and Start run in the runner's starts a real run on GitHub.
+  test("no test and no workflow ever touches a live app", () => {
+    expected(
+      "only scripts/mobile/test.js --live makes one, through npm run mobile:live and mobile:runner:live; nothing in .github/workflows, tests/ or framework/ names those, their files or their Android ids",
+    );
+    const scripts: Record<string, string> = JSON.parse(
+      read("package.json"),
+    ).scripts;
+    const makers = Object.keys(scripts).filter((name) =>
+      scripts[name].includes("--live"),
+    );
+    fact("commands", makers);
+    expect(makers, "two commands make a live app").toEqual([
+      "mobile:live",
+      "mobile:runner:live",
+    ]);
+    const live =
+      /mobile:(?:runner:)?live|APP_TARGET|artifacts\/live|(?:sandboxbank|testrunner)\.live/;
+    const self = "tests/e2e/infra/mobile-app.spec.ts";
+    const named = filesUnder(".github/workflows", "tests", "framework")
+      .filter((file) => /\.(?:ts|js|py|ya?ml|ini|json)$/.test(file))
+      .filter((file) => file !== self && live.test(read(file)));
+    expect(named, "nothing automatic goes near them").toEqual([]);
   });
 });
 
@@ -397,13 +491,13 @@ test.describe("The test runner app's quick guards", () => {
   // or git, and the app talks to the runner on this PC only.
   test("the app stays out of the Docker images and git, and calls only the runner on this PC", () => {
     expected(
-      "the root .dockerignore lists mobile-runner; mobile-runner/.gitignore lists /android and *.apk; Appium's driver goes to mobile/.appium/, which git ignores; the app's only address is http://127.0.0.1:4300",
+      "the root .dockerignore lists mobile-runner; mobile-runner/.gitignore lists /android, /.android-local and *.apk; Appium's driver goes to mobile/.appium/, which git ignores; the app's only address is http://127.0.0.1:4300, and src/address.live.ts's is https://agents-playground-test-runner.onrender.com, read only when APP_TARGET is live",
     );
     expect(entries(".dockerignore"), "no image needs the app").toContain(
       "mobile-runner",
     );
     const gitIgnore = entries("mobile-runner/.gitignore");
-    for (const entry of ["/android", "*.apk"]) {
+    for (const entry of ["/android", "/.android-local", "*.apk"]) {
       expect(gitIgnore, `${entry} stays out of git`).toContain(entry);
     }
     // The test tools are in mobile/ and serve both apps.
@@ -416,25 +510,16 @@ test.describe("The test runner app's quick guards", () => {
       "/.appium/ stays out of git",
     ).toContain("/.appium/");
 
-    // Every address written in the app. example.com is in a message only, as
-    // an example of one.
-    const addresses = [...appFiles("mobile-runner"), "mobile-runner/app.json"]
-      .flatMap((file) =>
-        [
-          ...read(file).matchAll(/\b(?:https?|wss?):\/\/[\w.-]*\w(?::\d+)?/g),
-        ].map((m) => m[0]),
-      )
-      .filter((address) => !address.endsWith(".example.com"));
-    fact("addresses", addresses);
-    // The runner's own port, from its settings.
+    // Its one address is the runner's own port, from the runner's settings.
     const port = /const DEFAULT_PORT = (\d+);/.exec(
       read("test-runner/src/config.js"),
     )?.[1];
     expect(port, "the runner's port was read").toBe("4300");
-    expect(
-      addresses,
-      "the app's one address is the runner on this PC (RUNNER_URL in src/api.ts), never a live site",
-    ).toEqual([`http://127.0.0.1:${port}`]);
+    onlyTheLiveBuildIsLive(
+      "mobile-runner",
+      `http://127.0.0.1:${port}`,
+      "agents-playground-test-runner",
+    );
   });
 
   // The app and the runner are two versions (Part 5 of the runner app's plan).

@@ -22,7 +22,7 @@ off.
 flowchart LR
   colleague["Colleague<br/>user + password"] --> runner["Test runner app<br/>one token, server-side"]
   runner --> gha["GitHub Actions<br/>your pipeline"]
-  gha --> tests["307 flows / 809 tests"]
+  gha --> tests["313 flows / 826 tests"]
 ```
 
 <p align="center">
@@ -83,14 +83,20 @@ flowchart LR
   workflow's form uses 11 of the 25 inputs GitHub allows, and a check fails
   at 20 so there is room to plan the next one.
 - **Tested against a fake GitHub.** `TR_GITHUB_STUB=1` swaps GitHub for a stub
-  inside the runner, so its own 77 tests (`npm run test:runner`, or
+  inside the runner, so its own 93 tests (`npm run test:runner`, or
   `npm run test:runner:headed` to watch them in Chrome) can
   press Run as often as they like without starting a single real pipeline. Off
   unless set, and the header says so when it is on.
 - **Self-updating.** `flow-catalog.yml` regenerates the catalog on every push, so
   a new spec appears in the runner without anyone touching the runner.
-- **Zero npm dependencies.** CommonJS and `node:` builtins only, no build step;
-  it wears Sandbox Bank's own fonts and colours.
+- **Accounts that last.** With a Postgres address in `TR_DATABASE_URL`, accounts
+  and sessions are kept in a database, so a host with no disk forgets nobody:
+  people who sign up are still there, and still signed in, after a restart. The
+  live runner uses a free Neon database of its own, and only people with an
+  invite code can sign up. One account works on the website and in the phone app.
+- **One npm package, and only for that.** `pg`, the Postgres client, is loaded only
+  when a database is set; everything else is CommonJS and `node:` builtins, with
+  no build step. It wears Sandbox Bank's own fonts and colours.
 
 <p align="center">
   <img src="../assets/runner-run-page.png" alt="A run's own page: Plan done, the tests failed on one of two machines, and the two failing tests named with their assertion" width="900" />
@@ -111,20 +117,20 @@ the longest period.
   test ended and one of why tests failed; the pass rate and the tests of each
   run; how long runs took; failures by flow. Filters for period, flow, person
   and outcome apply to every chart. The charts are SVG drawn by the page itself,
-  with no chart library: the runner has no dependencies, and its CSP allows
-  scripts from its own origin only.
+  with no chart library, and the page's CSP allows scripts from its own origin
+  only.
 - **Triage.** The tests that fail most, the flaky ones, and failures with the
   same error grouped into one line. Each failure gets a **kind**, named exactly
   as the framework's `FailureClassifier` names it (`api-server-error`,
   `ui-missing-locator`, `permissions-or-rbac`…), read from the error message by
   ordered rules, and a line on where to look.
 - **Similar known problems (RAG, retrieval only).** For each failing test, the
-  three notes most likely to explain it, chosen from the 54 planted bugs (built
+  three notes most likely to explain it, chosen from the 59 planted bugs (built
   from `bank/practice.js` by `npm run knowledge:build`) and the failure kinds. The
   ranking is BM25, the classic search-engine formula, in plain JavaScript: no
   embeddings, no model, and nothing leaves the server. An eval in the runner's
   tests searches with every planted-bug test title, minus the bug's name, and
-  checks the right bug comes back: **42 of 45 first, 44 in the top three**.
+  checks the right bug comes back: **51 of 55 first, 54 in the top three**.
 - **Download.** An HTML report — a summary and donut, then one section per kind
   of failure with its tests, errors and similar known problems — that opens in
   any browser and prints to PDF. Or a CSV, one row per failed or flaky test,

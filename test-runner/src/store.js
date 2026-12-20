@@ -1,9 +1,10 @@
-// The user store: accounts from the environment, plus a JSON file of accounts.
+// The user store: accounts from the environment, plus the accounts people made:
+// in a JSON file, or, when TR_DATABASE_URL is set, in a database.
 //
-// A JSON file is the right size of tool here. This runner is a single process
-// serving a handful of colleagues, the whole dataset is a few hundred bytes, and
-// a database would add an install step, a connection string and a backup story
-// to an app whose entire selling point is `node server.js`.
+// Where there is a disk, a JSON file is the right size of tool. This runner is a
+// single process serving a handful of colleagues, the whole dataset is a few
+// hundred bytes, and a database would add an install step, a connection string
+// and a backup story to an app whose entire selling point is `node server.js`.
 //
 // No locking, and none is needed. Node runs this JavaScript on one thread and
 // every function below is synchronous, so a read-modify-write cannot be
@@ -18,6 +19,21 @@
 //      Every write is a full rewrite, so a parse that "recovers" by dropping
 //      what it did not recognise would quietly delete real accounts on the next
 //      signup. We refuse to read instead, and the file stays untouched.
+//
+// --- The database -----------------------------------------------------------
+//
+// A host with no disk loses the file at every restart, so there the same
+// accounts are kept in Postgres (database.js, runner_users). Everything below
+// the reading and the writing is shared: the same names, the same roles, the same
+// refusals. The database is read into memory, and every read here comes from
+// that copy; a change is one statement, which also ends the account's sessions,
+// and memory follows only when it worked. Until the first read works, the store
+// behaves as it does with a file it cannot read: accounts from TR_USERS are
+// served, and nothing is written.
+//
+// The four functions that change an account return a promise, for the database's
+// sake. With a file they still do all their work before they return, so the
+// promise above about never being interleaved holds.
 //
 // --- Why there are two sources --------------------------------------------
 //
@@ -44,6 +60,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { config } = require("./config.js");
+const database = require("./database.js");
 
 // The store file's format version.
 const FILE_VERSION = 1;
@@ -255,6 +272,57 @@ function readFileUsers() {
   return users;
 }
 
+// The database's accounts, as last read or changed. Same shape as the file's.
+const databaseUsers = new Map();
+
+// On a load: all of them again, oldest first, the order the list shows.
+database.onLoad(async (query) => {
+  const { rows } = await query(
+    "SELECT username, hash, role, created_at FROM runner_users ORDER BY created_at, username",
+  );
+
+  databaseUsers.clear();
+  for (const row of rows) {
+    databaseUsers.set(row.username, {
+      username: row.username,
+      hash: row.hash,
+      role: ROLES.includes(row.role) ? row.role : "user",
+      createdAt: row.created_at.toISOString(),
+      envDefined: false,
+    });
+  }
+});
+
+// The accounts people made, from where this runner keeps them.
+function readSavedUsers() {
+  if (!database.enabled()) return readFileUsers();
+
+  if (!database.isLoaded()) {
+    throw new Error("The accounts database has not been read yet.");
+  }
+
+  return new Map(databaseUsers);
+}
+
+// One change in the database, then the same change in memory. Every statement
+// that changes an account ends its sessions too, so a role, a password or an
+// account can't be gone while a session made with it lives on.
+function changeInDatabase(statement, params, apply) {
+  return database.exclusive(async () => {
+    await database.query(statement, params);
+    apply();
+  });
+}
+// The account as it is now, with this part changed: another change may have
+// landed while this one waited for its turn.
+function changeInMemory(username, part) {
+  const record = databaseUsers.get(username);
+
+  if (record) databaseUsers.set(username, { ...record, ...part });
+}
+const END_SESSIONS =
+  "WITH ended AS (DELETE FROM runner_sessions WHERE lower(username) = lower($1))";
+
 // Env accounts first, then file accounts, which is also the order the UI shows:
 // the accounts an operator declared, then the accounts that grew afterwards.
 //
@@ -313,9 +381,11 @@ function readUsers() {
   // An unreadable file: stop if there are no env accounts, else serve those
   // alone, with a warning.
   try {
-    fileUsers = readFileUsers();
+    fileUsers = readSavedUsers();
   } catch (error) {
-    if (envUsers.size === 0) throw error;
+    // A database that is away is waited for (auth.js tells people so); a file
+    // that can't be read is a fault somebody has to see.
+    if (envUsers.size === 0 && !database.enabled()) throw error;
 
     warnOnce(
       fileReadWarned,
@@ -348,7 +418,7 @@ function signupBlockedReason() {
   // If the file can't be read, nobody can sign up: say so, with the path in the
   // log only.
   try {
-    readFileUsers();
+    readSavedUsers();
   } catch (error) {
     warnOnce(
       signupProbeWarned,
@@ -356,7 +426,9 @@ function signupBlockedReason() {
       `[store] self-signup is unavailable: ${error.message}`,
     );
 
-    return "This runner's user store cannot be read, so it cannot create new accounts.";
+    return database.enabled()
+      ? "This runner can't reach its accounts right now, so it can't create new ones. Try again in a minute."
+      : "This runner's user store cannot be read, so it cannot create new accounts.";
   }
 
   // The file reads: sign-up can work.
@@ -453,7 +525,7 @@ function envAccountError(username, action) {
 
 // Add an account from sign-up: check the name and hash, refuse a taken name,
 // and make the first account the admin.
-function addUser(user) {
+async function addUser(user) {
   // The name and hash, trimmed.
   const source = user && typeof user === "object" ? user : {};
   const username =
@@ -479,9 +551,9 @@ function addUser(user) {
   // This read is also the safety net: a corrupt or unreadable store throws here
   // and the write below never happens, so a damaged file cannot be replaced by
   // a fresh one containing only the newest account.
-  const fileUsers = readFileUsers();
+  const savedUsers = readSavedUsers();
   const envUsers = envAccounts();
-  const merged = mergeAccounts(envUsers, fileUsers);
+  const merged = mergeAccounts(envUsers, savedUsers);
 
   // Compared case-insensitively even though lookups are exact. Letting "Alice"
   // and "alice" both exist gives two people near-identical logins and makes the
@@ -496,11 +568,13 @@ function addUser(user) {
   );
 
   // A taken name: 409.
-  if (taken) {
+  const takenError = () => {
     const error = new Error(`The username "${username}" is already taken.`);
     error.statusCode = 409;
-    throw error;
-  }
+    return error;
+  };
+
+  if (taken) throw takenError();
 
   // The role is derived here and any role on the incoming object is ignored on
   // purpose. This function is reached from a signup request body, and a body
@@ -512,16 +586,34 @@ function addUser(user) {
   // not empty, and a stranger signing up on it must not be handed admin.
   const role = merged.size === 0 ? "admin" : "user";
 
-  // Add it to the file accounts, dated now, and write the file.
-  fileUsers.set(username, {
+  // The account, dated now.
+  const record = {
     username,
     hash,
     role,
     createdAt: new Date().toISOString(),
     envDefined: false,
-  });
+  };
 
-  writeUsers(fileUsers);
+  // In the database: its own rule on names has the last word, for two people
+  // who ask for one name at the same moment (23505 is Postgres's "not unique").
+  if (database.enabled()) {
+    try {
+      await changeInDatabase(
+        "INSERT INTO runner_users (username, hash, role, created_at) VALUES ($1, $2, $3, $4)",
+        [username, hash, role, record.createdAt],
+        () => databaseUsers.set(username, record),
+      );
+    } catch (error) {
+      throw error.code === "23505" ? takenError() : error;
+    }
+    return;
+  }
+
+  // In the file: added to the accounts there, and written.
+  savedUsers.set(username, record);
+
+  writeUsers(savedUsers);
 }
 
 // Every mutation below goes through here, so there is exactly one definition of
@@ -531,8 +623,8 @@ function addUser(user) {
 // can never be replaced by a freshly built one that has silently lost every
 // account we failed to understand.
 //
-// Returns the FILE map, never the merged one. What comes back from here is
-// about to be handed to writeUsers().
+// Returns the SAVED map (the file's, or the database's copy), never the merged
+// one. What comes back from here is about to be written.
 function loadForUpdate(value, action) {
   // The name, trimmed.
   const username = typeof value === "string" ? value.trim() : "";
@@ -545,8 +637,8 @@ function loadForUpdate(value, action) {
   // An env account can't be changed here.
   if (envName) throw envAccountError(envName, action);
 
-  // The file accounts, and this one's record.
-  const users = readFileUsers();
+  // The saved accounts, and this one's record.
+  const users = readSavedUsers();
   const record = username ? users.get(username) : undefined;
 
   if (!record) {
@@ -582,9 +674,17 @@ function listUsers() {
   }));
 }
 
-// Delete a file account.
-function deleteUser(username) {
+// Delete a saved account.
+async function deleteUser(username) {
   const { users, record } = loadForUpdate(username, "deleted");
+
+  if (database.enabled()) {
+    return changeInDatabase(
+      `${END_SESSIONS} DELETE FROM runner_users WHERE username = $1`,
+      [record.username],
+      () => databaseUsers.delete(record.username),
+    );
+  }
 
   users.delete(record.username);
 
@@ -594,7 +694,7 @@ function deleteUser(username) {
 // The role is checked before the store is read, so a bad call costs no file
 // read, and a caller that passes "Admin" hears about it rather than quietly
 // receiving the downgrade readFileUsers applies to roles it does not recognise.
-function setRole(username, role) {
+async function setRole(username, role) {
   // An unknown role: 400.
   if (!ROLES.includes(role)) {
     const error = new Error(`Role must be one of: ${ROLES.join(", ")}.`);
@@ -602,8 +702,16 @@ function setRole(username, role) {
     throw error;
   }
 
-  // Load the account, set its role, write the file.
+  // Load the account, set its role, write it.
   const { users, record } = loadForUpdate(username, "re-roled");
+
+  if (database.enabled()) {
+    return changeInDatabase(
+      `${END_SESSIONS} UPDATE runner_users SET role = $2 WHERE username = $1`,
+      [record.username, role],
+      () => changeInMemory(record.username, { role }),
+    );
+  }
 
   // Map.set on an existing key keeps that key's position, so rewriting a record
   // does not reshuffle the file and turn a one-field change into a noisy diff.
@@ -615,7 +723,7 @@ function setRole(username, role) {
 // Deliberately incurious about the hash format: auth.js owns what a hash looks
 // like and how it is verified. All this file has to refuse is an empty one,
 // which would otherwise write a record readFileUsers rejects on the next boot.
-function setPasswordHash(username, hash) {
+async function setPasswordHash(username, hash) {
   // The new hash, trimmed; an empty one is a 400.
   const next = typeof hash === "string" ? hash.trim() : "";
 
@@ -625,8 +733,16 @@ function setPasswordHash(username, hash) {
     throw error;
   }
 
-  // Load the account, set its hash, write the file.
+  // Load the account, set its hash, write it.
   const { users, record } = loadForUpdate(username, "given a new password");
+
+  if (database.enabled()) {
+    return changeInDatabase(
+      `${END_SESSIONS} UPDATE runner_users SET hash = $2 WHERE username = $1`,
+      [record.username, next],
+      () => changeInMemory(record.username, { hash: next }),
+    );
+  }
 
   users.set(record.username, { ...record, hash: next });
 

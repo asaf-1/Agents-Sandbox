@@ -39,6 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+/.android-local
 
 # Appium's Android driver, installed here by scripts/mobile/test.js
 # (APPIUM_HOME), not in the user's own folder.

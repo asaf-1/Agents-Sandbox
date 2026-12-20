@@ -24,22 +24,32 @@ export async function scrollToSelector(
   direction: "down" | "up" = "down",
 ) {
   const element = $(selector);
-  for (;;) {
-    if (await element.isExisting()) return element;
-    const scrollable = await $("android=new UiSelector().scrollable(true)");
-    if (!(await scrollable.isExisting())) break;
-    const more = await driver.execute("mobile: scrollGesture", {
-      elementId: scrollable.elementId,
-      direction,
-      percent: 0.6,
-    });
-    if (!more) break;
-  }
-  // The end of the screen: the element may still be drawing (a screen that
-  // just opened).
-  await element.waitForExist({
-    timeoutMsg: `${selector} is not on the screen, scrolling ${direction}`,
-  });
+  // Scrolls until the element shows (true) or there is no more to scroll (false).
+  const scrollToTheEnd = async (): Promise<boolean> => {
+    for (;;) {
+      if (await element.isExisting()) return true;
+      const scrollable = await $("android=new UiSelector().scrollable(true)");
+      if (!(await scrollable.isExisting())) return false;
+      const more = await driver.execute("mobile: scrollGesture", {
+        elementId: scrollable.elementId,
+        direction,
+        percent: 0.6,
+      });
+      if (!more) return element.isExisting();
+    }
+  };
+  if (await scrollToTheEnd()) return element;
+  // The end of what is drawn so far. A screen that just opened may still be
+  // getting its lines, and they push the element down, off the screen: so
+  // scrolling down goes on while it is waited for (found 2026-12-20: an account's
+  // history came a moment late, and its count was never found). Up, the top is
+  // the top, and one more swipe there would be a pull to refresh.
+  await driver.waitUntil(
+    () => (direction === "down" ? scrollToTheEnd() : element.isExisting()),
+    {
+      timeoutMsg: `${selector} is not on the screen, scrolling ${direction}`,
+    },
+  );
   return element;
 }
 
@@ -90,6 +100,26 @@ export async function drag(
     .down()
     .move({ x: middle, y: at(nearly), duration: 400 })
     .move({ x: middle, y: at(to), duration: 300 })
+    .up()
+    .perform();
+}
+
+// Starts a run on a clean screen, whatever was on it before:
+//
+// - the notification panel is closed, if somebody left it open over the apps;
+// - a finger a stopped run left on the screen is lifted. A run stopped in the
+//   middle of a touch (Ctrl+C) never lifts it, and Android then throws the next
+//   tap away as "Inconsistent event" (found 2026-12-20: the first test after it
+//   failed, its tap lost). So the first tap is one nobody misses: the left edge,
+//   half way down, where no app has anything to press. Not the status bar: a tap
+//   there can pull the notification panel down over the app (found the same day).
+export async function startOnCleanScreen(): Promise<void> {
+  await driver.execute("mobile: statusBar", { command: "collapse" });
+  const { height } = await driver.getWindowSize();
+  await driver
+    .action("pointer", { parameters: { pointerType: "touch" } })
+    .move({ x: 1, y: Math.round(height / 2) })
+    .down()
     .up()
     .perform();
 }

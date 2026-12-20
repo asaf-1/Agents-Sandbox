@@ -483,60 +483,8 @@ async function mapLimit(items, limit, worker) {
   return out;
 }
 
-// The run list calls every failed run "failed" provisionally: only the run's
-// jobs say whether the tests failed or the pipeline broke around them, and the
-// run page reads them for exactly that (refineFailureOutcome in github.js).
-// The report has to ask too, or a broken checkout would count as a test
-// failure. A finished run never changes, so each answer is kept.
-const refined = new Map();
-// At most 200 kept answers.
-const MAX_REFINED = 200;
-
-// Ask GitHub, a few at a time, whether each provisional failure was the tests
-// or the pipeline, and keep each answer.
-async function refineFailures(runs, since) {
-  // The failed runs in range not checked yet.
-  const pending = runs.filter(
-    (run) =>
-      run.status === "completed" &&
-      run.outcome === "failed" &&
-      run.outcomePrecise === false &&
-      runTime(run) >= since &&
-      !refined.has(String(run.id)),
-  );
-
-  await mapLimit(pending, RESULT_CONCURRENCY, async (run) => {
-    try {
-      // The run's own verdict.
-      const detail = await github.getRun(run.id);
-
-      // A definite answer: keep it, dropping the oldest past 200.
-      if (detail && detail.run && detail.run.outcomePrecise) {
-        if (refined.size >= MAX_REFINED) {
-          refined.delete(refined.keys().next().value);
-        }
-        refined.set(String(run.id), {
-          outcome: detail.run.outcome,
-          outcomeNote: detail.run.outcomeNote,
-          outcomePrecise: true,
-        });
-      }
-    } catch {
-      // Left provisional: counted as a failure, which is what the run list
-      // already says, rather than dropped.
-    }
-  });
-
-  // Each run with its kept answer, if any.
-  return runs.map((run) =>
-    refined.has(String(run.id))
-      ? { ...run, ...refined.get(String(run.id)) }
-      : run,
-  );
-}
-
-// The report for the filters in the address: the run list, each failure
-// checked, then up to 20 results files.
+// The report for the filters in the address: the run list, whose failed runs
+// github.js has already looked into, then up to 20 results files.
 async function getReport(params, { now = Date.now() } = {}) {
   // The filters, and an empty run list and error to start.
   const filters = readFilters(params);
@@ -555,9 +503,6 @@ async function getReport(params, { now = Date.now() } = {}) {
   // The window's start.
   const days = WINDOWS[filters.window];
   const since = now - days * DAY_MS;
-
-  // Check the failures, back as far as the window before (for the change).
-  runs = await refineFailures(runs, since - days * DAY_MS);
 
   // The finished runs in the window that passed or failed and pass the filters,
   // newest first, up to 20.

@@ -1760,8 +1760,8 @@ const BROKEN_JOB_CONCLUSIONS = new Set([
   "startup_failure",
 ]);
 
-// Everything a run's own fields can tell us, which is all that is available at
-// list level. Job detail refines one case only; see refineFailureOutcome.
+// Everything a run's own fields can tell us. Job detail refines one case only, a
+// failure; see refineFailureOutcome, and settleFailures for the run list.
 function classifyOutcome(status, conclusion) {
   // The run's status and conclusion, as text.
   const runStatus = typeof status === "string" ? status : "";
@@ -2375,6 +2375,78 @@ async function startRun(flowId, options, actor) {
 // Reading runs
 // ---------------------------------------------------------------------------
 
+// GitHub says "failure" for a failed test and for a broken machine alike; only
+// the run's jobs tell them apart (refineFailureOutcome). So each failed run in a
+// list is looked into once, and every screen says the same word. Until
+// 2026-12-20 only Reports looked, and History and the Dashboard called a broken
+// pipeline "Failed".
+//
+// The answer is kept, up to 200 of them, because a finished run does not change;
+// one run again on GitHub has a new updatedAt, so it is looked into again. A
+// lookup takes about half a second, four run at a time, and the two requests a
+// page opens with share them. One that gets no answer leaves the run "failed",
+// as before, and is tried again after ten minutes, not on every poll.
+const VERDICT_LOOKUPS = 4;
+const MAX_VERDICTS = 200;
+const VERDICT_RETRY_MS = 10 * 60 * 1000;
+const verdicts = new Map();
+
+// One run's verdict: the promise of it, kept. null when GitHub did not answer.
+function verdictFor(run, repoSegment) {
+  const key = `${run.id}:${run.updatedAt}`;
+  const kept = verdicts.get(key);
+
+  if (kept && (kept.retryAt === null || Date.now() < kept.retryAt)) {
+    return kept.answer;
+  }
+
+  // Room for the new one: the oldest goes.
+  if (verdicts.size >= MAX_VERDICTS) {
+    verdicts.delete(verdicts.keys().next().value);
+  }
+
+  const entry = { answer: null, retryAt: null };
+  const noAnswer = () => {
+    entry.retryAt = Date.now() + VERDICT_RETRY_MS;
+    return null;
+  };
+
+  entry.answer = githubRequest(
+    `/repos/${repoSegment}/actions/runs/${run.id}/jobs?per_page=100`,
+  ).then(
+    (payload) =>
+      Array.isArray(payload && payload.jobs)
+        ? refineFailureOutcome(payload.jobs.map(mapJob))
+        : noAnswer(),
+    noAnswer,
+  );
+  verdicts.set(key, entry);
+
+  return entry.answer;
+}
+
+// The list with every failed run looked into, a few at a time.
+async function settleFailures(runs, repoSegment) {
+  const settled = runs.slice();
+  const open = runs.flatMap((run, index) =>
+    run.outcome === "failed" && run.outcomePrecise === false ? [index] : [],
+  );
+
+  // Each lane takes the next run until none are left.
+  async function lane() {
+    while (open.length) {
+      const index = open.shift();
+      const verdict = await verdictFor(runs[index], repoSegment);
+
+      if (verdict) settled[index] = { ...runs[index], ...verdict };
+    }
+  }
+
+  await Promise.all(Array.from({ length: VERDICT_LOOKUPS }, lane));
+
+  return settled;
+}
+
 async function listRuns(limit) {
   // The settings, the repository and the workflow.
   const cfg = config();
@@ -2409,7 +2481,7 @@ async function listRuns(limit) {
     ? payload.workflow_runs.map(mapRun).filter(Boolean)
     : [];
 
-  return { runs };
+  return { runs: await settleFailures(runs, repoSegment) };
 }
 
 // One run, with its jobs, artifacts, and a precise verdict when it failed.
@@ -2477,9 +2549,8 @@ async function getRun(runId) {
       : [];
 
   // This is the one place a "failure" conclusion can be resolved into what
-  // actually happened, because it is the only place the jobs are in hand. At
-  // list level all we have is the word "failure", which covers a failed
-  // assertion and a failed npm ci equally.
+  // actually happened for this run, with its jobs in hand. The list does the
+  // same for every failed run in it (settleFailures).
   //
   // Without the job list there is nothing to refine with, so the provisional
   // verdict stands with outcomePrecise still false. That is the honest answer;
@@ -3091,8 +3162,9 @@ function runTimestamp(run) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-// Everything here comes from one listRuns page, which is why stats add no API
-// surface and cannot fail in a way the run list would not have failed already.
+// Everything here comes from one listRuns page, its failed runs already looked
+// into, which is why stats add no API surface and cannot fail in a way the run
+// list would not have failed already.
 async function getStats(limit) {
   // Clamped rather than rejected, like listRuns: a dashboard asking for an odd
   // window should get a sane one. listRuns caps a single page at 50, so a

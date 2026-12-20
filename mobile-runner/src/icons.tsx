@@ -70,6 +70,8 @@ const SHAPES = {
     '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="m7 10 2.5 2.5L7 15M12.5 15H17"/>',
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
   down: '<path d="M12 5v12M7 12.5l5 5 5-5"/>',
+  update:
+    '<circle cx="12" cy="12" r="9.5"/><path d="m8 12 4-4 4 4M12 16.5V8"/>',
   trash:
     '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v5.5M13.5 10.5v5.5"/>',
   person:

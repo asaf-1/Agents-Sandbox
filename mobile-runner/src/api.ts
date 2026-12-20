@@ -3,6 +3,9 @@
 // test-runner/server.js. Signing in sets the runner's session cookie
 // (tr_session); the phone keeps it between calls, the way a browser does.
 
+// This app's version, sent with every call (the runner refuses one too old).
+import { APP_VERSION, APP_VERSION_HEADER } from "./version";
+
 // Where the runner is: its own port (DEFAULT_PORT in test-runner/src/config.js).
 // On the emulator, the phone's 127.0.0.1:4300 is forwarded to the computer's
 // runner by `adb reverse`, so the app is built once with one address and every
@@ -267,8 +270,20 @@ export class RunnerError extends Error {
   }
 }
 
-// One call. The runner's refusals are plain sentences in `message`, shown as
-// they are.
+// The two versions when the runner refuses this app as too old (426
+// APP_TOO_OLD, test-runner/src/app-version.js): this app's, and the oldest it
+// serves. store.ts hears of it here and shows "Update required".
+export interface AppTooOld {
+  appVersion: string;
+  oldestAppVersion: string;
+}
+let tellTooOld: (versions: AppTooOld) => void = () => {};
+export function onAppTooOld(listener: (versions: AppTooOld) => void): void {
+  tellTooOld = listener;
+}
+
+// One call, with this app's version in X-App-Version. The runner's refusals are
+// plain sentences in `message`, shown as they are.
 export async function request<T>(
   path: string,
   method: "GET" | "POST" | "PATCH" | "DELETE" = "GET",
@@ -279,7 +294,10 @@ export async function request<T>(
   try {
     response = await fetch(`${RUNNER_URL}${path}`, {
       method,
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        [APP_VERSION_HEADER]: APP_VERSION,
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: "include",
     });
@@ -293,11 +311,19 @@ export async function request<T>(
   // Read the answer. Something that is not the runner's JSON (a proxy's page)
   // is treated like an empty one, so the status still gets its own message.
   const text = await response.text();
-  let parsed: { message?: string } | null = null;
+  let parsed:
+    ({ message?: string; code?: string } & Partial<AppTooOld>) | null = null;
   try {
     parsed = text ? JSON.parse(text) : null;
   } catch {
     parsed = null;
+  }
+  // This app is older than the runner serves.
+  if (response.status === 426 && parsed?.code === "APP_TOO_OLD") {
+    tellTooOld({
+      appVersion: parsed.appVersion ?? APP_VERSION,
+      oldestAppVersion: parsed.oldestAppVersion ?? "",
+    });
   }
   if (!response.ok) {
     throw new RunnerError(

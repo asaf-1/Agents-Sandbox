@@ -48,6 +48,8 @@
 // Node's files and paths.
 const fs = require("node:fs");
 const path = require("node:path");
+// The oldest phone app served, and what a version looks like.
+const { DEFAULT_OLDEST, isVersion } = require("./app-version.js");
 
 // The defaults: port, branch, workflow, where the catalog and pipeline config
 // live, and how long a session lasts.
@@ -271,6 +273,26 @@ function readPort(problems) {
   }
 
   return port;
+}
+
+// TR_OLDEST_APP_VERSION: the oldest phone app served. Only the phone tests' own
+// runners set it (tests/mobile-runner/app-version.spec.ts); everywhere else it is
+// the version written in app-version.js.
+function readOldestAppVersion(problems) {
+  const oldest = env("TR_OLDEST_APP_VERSION");
+
+  if (!oldest) return DEFAULT_OLDEST;
+
+  if (!isVersion(oldest)) {
+    problems.add(
+      "TR_OLDEST_APP_VERSION",
+      `is not a version like 1.2.3, so the runner serves phone apps from ${DEFAULT_OLDEST} up.`,
+      `TR_OLDEST_APP_VERSION must be three whole numbers with dots, like 1.2.3 (got "${oldest}"). Falling back to ${DEFAULT_OLDEST}.`,
+    );
+    return DEFAULT_OLDEST;
+  }
+
+  return oldest;
 }
 
 // An invalid value comes back as "" rather than echoed through. A caller that
@@ -942,6 +964,8 @@ function config() {
     sessionHours: readSessionHours(problems),
     secureCookie: readSecureCookie(problems),
     trustProxy: readTrustProxy(problems),
+    // The oldest phone app this runner answers (app-version.js).
+    oldestAppVersion: readOldestAppVersion(problems),
     catalogUrl: readSourceUrl(problems, CATALOG_SOURCE),
     catalogPath: readSourcePath(problems, CATALOG_SOURCE),
     localCatalog: readLocalSource(problems, CATALOG_SOURCE),

@@ -4,7 +4,7 @@
   "totals": {
     "flows": 307,
     "specFiles": 150,
-    "e2eTests": 808,
+    "e2eTests": 809,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15,
@@ -67,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 808,
+      "testCount": 809,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -301,7 +301,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 110,
+      "testCount": 111,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -2901,7 +2901,7 @@
       "id": "spec-infra-mobile-app",
       "kind": "spec",
       "name": "infra:mobile-app",
-      "description": "7 checks in tests/e2e/infra/mobile-app.spec.ts; under a minute",
+      "description": "8 checks in tests/e2e/infra/mobile-app.spec.ts; under a minute",
       "summary": "The phone apps' quick guards on the PR gate: the bank's app, mobile/ (Part 7 of md/plans/mobile-app-plan.md), and the test runner's, mobile-runner/ (Part 4 of md/plans/runner-app-plan.md).",
       "area": "infra",
       "runner": "playwright",
@@ -2910,7 +2910,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/mobile-app.spec.ts",
-      "testCount": 7,
+      "testCount": 8,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -5958,7 +5958,7 @@
       "id": "suite-infra-mobile-app-the-test-runner-app-s-quick-guards",
       "kind": "suite",
       "name": "infra:mobile-app > test-runner",
-      "description": "3 checks in \"The test runner app's quick guards\"; seconds",
+      "description": "4 checks in \"The test runner app's quick guards\"; under a minute",
       "title": "The test runner app's quick guards",
       "area": "infra",
       "runner": "playwright",
@@ -5967,7 +5967,7 @@
       ],
       "grep": "The test runner app's quick guards",
       "path": "tests/e2e/infra/mobile-app.spec.ts",
-      "testCount": 3,
+      "testCount": 4,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

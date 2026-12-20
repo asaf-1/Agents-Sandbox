@@ -95,7 +95,7 @@ All paths are relative to the repository root.
        it (platform tools, the emulator, the system image) are updated from
        Android Studio's own SDK Manager, not winget. Prove it with
        `npm.cmd run test:mobile` (expect 27 passing), `npm.cmd run test:mobile:py`
-       (expect `3 passed`) and `npm.cmd run test:mobile:runner` (expect 29).
+       (expect `3 passed`) and `npm.cmd run test:mobile:runner` (expect 31).
    - **He updates these by hand, with VS Code closed:** Git `Git.Git` and
      Node (`OpenJS.NodeJS.LTS`). They can't be replaced while VS Code runs:
      its Git Bash terminals hold Git for Windows (the installer aborts: "The
@@ -194,7 +194,7 @@ All paths are relative to the repository root.
      has its own `package.json` with the same Expo, React Native, navigation
      and font packages. A package both apps have moves in both at once, to the
      same version, by the same rules; prove that one with
-     `npm.cmd run test:mobile:runner` (expect 29 passing) and a look at the app.
+     `npm.cmd run test:mobile:runner` (expect 31 passing) and a look at the app.
    - **What is behind:** `npm outdated` inside `mobile/`. For each one,
      `npm view <name> time --json`: take the newest version at least 7 days
      old, in the same major. On a `0.x` package (React Native) the minor

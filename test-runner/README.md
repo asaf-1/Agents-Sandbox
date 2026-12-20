@@ -213,24 +213,37 @@ front lets any caller pick their own rate-limit bucket.
 
 Same-origin JSON. The session is a cookie; the browser never handles a token.
 
-| Method | Path                    | Auth | Purpose                                            |
-| ------ | ----------------------- | ---- | -------------------------------------------------- |
-| GET    | `/api/health`           | —    | Liveness, and whether the stub is on.              |
-| GET    | `/api/session`          | —    | Who am I, and is sign-up available.                |
-| POST   | `/api/signup`           | —    | Create an account and sign in.                     |
-| POST   | `/api/login`            | —    | Sign in.                                           |
-| POST   | `/api/logout`           | —    | Sign out.                                          |
-| GET    | `/api/flows`            | user | The flow catalog plus dispatch state.              |
-| POST   | `/api/runs`             | user | Start a run.                                       |
-| GET    | `/api/runs`             | user | Recent runs.                                       |
-| GET    | `/api/runs/:id`         | user | One run, with jobs and artifacts.                  |
-| GET    | `/api/runs/:id/logs`    | user | Console output, one entry per job.                 |
-| GET    | `/api/runs/:id/results` | user | Passed, failed and flaky counts, and the failures. |
-| POST   | `/api/runs/:id/cancel`  | user | Cancel a run that is still going.                  |
-| GET    | `/api/reports`          | user | Reports and Triage, for the filters given.         |
-| GET    | `/api/reports/download` | user | The same as an HTML (`format=html`) or CSV file.   |
+| Method | Path                    | Auth | Purpose                                              |
+| ------ | ----------------------- | ---- | ---------------------------------------------------- |
+| GET    | `/api/health`           | —    | Liveness, the stub, and the oldest phone app served. |
+| GET    | `/api/session`          | —    | Who am I, and is sign-up available.                  |
+| POST   | `/api/signup`           | —    | Create an account and sign in.                       |
+| POST   | `/api/login`            | —    | Sign in.                                             |
+| POST   | `/api/logout`           | —    | Sign out.                                            |
+| GET    | `/api/flows`            | user | The flow catalog plus dispatch state.                |
+| POST   | `/api/runs`             | user | Start a run.                                         |
+| GET    | `/api/runs`             | user | Recent runs.                                         |
+| GET    | `/api/runs/:id`         | user | One run, with jobs and artifacts.                    |
+| GET    | `/api/runs/:id/logs`    | user | Console output, one entry per job.                   |
+| GET    | `/api/runs/:id/results` | user | Passed, failed and flaky counts, and the failures.   |
+| POST   | `/api/runs/:id/cancel`  | user | Cancel a run that is still going.                    |
+| GET    | `/api/reports`          | user | Reports and Triage, for the filters given.           |
+| GET    | `/api/reports/download` | user | The same as an HTML (`format=html`) or CSV file.     |
 
 `/api/flows` needs a login too: flow entries name internal spec paths.
+
+### The phone app's version
+
+The phone app (`mobile-runner/` in the repository) sends its version on every
+call, in `X-App-Version`. A phone keeps an old app until it is updated, so the
+runner has an oldest version it still serves (`DEFAULT_OLDEST` in
+`src/app-version.js`). An older app gets `426` with `APP_TOO_OLD` and both
+versions before anything else is answered, and shows "Update required". A header
+that is not like `1.2.3` gets `400`. The website and curl send no header, and
+nothing changes for them; `/api/health` always answers.
+
+Release the new app first, then raise the oldest version here.
+`TR_OLDEST_APP_VERSION` overrides it for the phone tests' own runners only.
 
 ## What it deliberately does not do
 

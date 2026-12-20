@@ -2,7 +2,8 @@
 // Sign in, or the six tabs (Dashboard, Run, History, Reports, Triage,
 // Settings) with the
 // other screens opening over them. Every run starts from one sheet, "Run
-// this?", which sits over everything.
+// this?", which sits over everything. An app too old for the runner shows
+// "Update required" and nothing else.
 
 // React, the phone's clock bar, the safe area, navigation, and the icons.
 import { useEffect } from "react";
@@ -46,6 +47,7 @@ import { LogScreen } from "./src/screens/LogScreen";
 import { OptionsScreen } from "./src/screens/OptionsScreen";
 import { TriageScreen } from "./src/screens/TriageScreen";
 import { UsersScreen } from "./src/screens/UsersScreen";
+import { UpdateScreen } from "./src/screens/UpdateScreen";
 
 const Stack = createNativeStackNavigator<Root>();
 const Tab = createBottomTabNavigator<Tabs>();
@@ -168,6 +170,7 @@ export default function App() {
   const colors = useColors();
   const dark = useIsDark();
   const session = useRunner((state) => state.session);
+  const tooOld = useRunner((state) => state.tooOld);
   // Who is signed in, once, on start.
   useEffect(() => {
     void loadSession();
@@ -189,7 +192,10 @@ export default function App() {
   return (
     <SafeAreaProvider style={{ backgroundColor: colors.bg }}>
       <StatusBar style={dark ? "light" : "dark"} />
-      {session === undefined ? (
+      {tooOld ? (
+        // The runner no longer serves this app: nothing else shows.
+        <UpdateScreen versions={tooOld} />
+      ) : session === undefined ? (
         // Asking the runner.
         <View
           style={[styles.center, { backgroundColor: colors.bg }]}

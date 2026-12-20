@@ -77,6 +77,18 @@ export function openEmptyRunner(
   );
 }
 
+// Takes the runner away and puts another in its place, at the same address for
+// the phone: a runner that moved on to a new version. The app is left as it is.
+// The new one knows nobody.
+export function changeRunner(
+  settings: Record<string, string> = {},
+): Promise<Omit<TestRunner, "admin">> {
+  return step("change the runner for another one", async () => {
+    await stopRunner();
+    return startRunner(settings);
+  });
+}
+
 // After a test: the phone's forward removed, the relay and the runner stopped.
 export async function stopRunner(): Promise<void> {
   const last = running;

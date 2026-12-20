@@ -11,6 +11,12 @@ import {
   fact,
   test,
 } from "../../../framework/fixtures/resultBlock";
+// An older and a newer version, and the app's header.
+import {
+  appHeader as app,
+  newerThan,
+  olderThan,
+} from "../../../framework/helpers/appVersions";
 // Signs up a customer of the test's own.
 import { signUpCustomer } from "../../../framework/helpers/bank";
 
@@ -48,23 +54,6 @@ async function oldestVersion(request: APIRequestContext): Promise<string> {
   fact("bank's oldest app version", oldestAppVersion);
   return oldestAppVersion;
 }
-
-// A version just older than this one (1.0.0 → 0.999.999, 2.3.0 → 2.2.999),
-// and one newer (its major plus one).
-function olderThan(version: string): string {
-  const parts = version.split(".").map(Number);
-  const last = parts.map((n) => n > 0).lastIndexOf(true);
-  if (last === -1) throw new Error(`nothing is older than ${version}`);
-  return parts
-    .map((n, i) => (i < last ? n : i === last ? n - 1 : 999))
-    .join(".");
-}
-function newerThan(version: string): string {
-  return `${Number(version.split(".")[0]) + 1}.0.0`;
-}
-
-// The app's header, with a version.
-const app = (version: string) => ({ "X-App-Version": version });
 
 test.describe("Bank app versions (X-App-Version)", () => {
   // The bank says which app versions it serves, in the shape the contract

@@ -53,6 +53,9 @@ export type ReportFilters = {
 export type Toast = { id: number; text: string; icon: IconName; tone: Tone };
 
 export type State = {
+  // The two versions once the runner refuses this app as too old; null while it
+  // serves it. App.tsx then shows "Update required" and nothing else.
+  tooOld: api.AppTooOld | null;
   // undefined while the app asks, null when nobody is signed in.
   session: api.Session | null | undefined;
   // Whether a new account can be made, and how (known before signing in).
@@ -81,6 +84,7 @@ export type State = {
 
 const saved = readSaved();
 let state: State = {
+  tooOld: null,
   session: undefined,
   signup: { signupMode: "off", signupAvailable: false, signupNote: "" },
   problem: "",
@@ -135,13 +139,22 @@ export function say(text: string, icon: IconName = "check", tone: Tone = "ok") {
   }, 4000);
 }
 
+// The runner refused this app as too old, whatever was asked: "Update required"
+// shows, and an open "Run this?" goes with the rest.
+api.onAppTooOld((tooOld) => set({ tooOld, asking: null }));
+const isTooOld = (error: unknown) =>
+  error instanceof RunnerError && error.status === 426;
+
+// What Sign in says when a session ended by itself.
+const SESSION_ENDED = "Your session has ended. Sign in again.";
+
 // A call that failed. A session that ended goes back to the sign-in screen;
-// anything else is said in the runner's own words.
+// "Update required" already says why; anything else is said in the runner's own
+// words.
 export function wentWrong(error: unknown): void {
+  if (isTooOld(error)) return;
   if (error instanceof RunnerError && error.status === 401) {
-    if (state.session) {
-      signedOut("Your session has ended. Sign in again.");
-    }
+    if (state.session) signedOut(SESSION_ENDED);
     return;
   }
   say(error instanceof Error ? error.message : String(error), "alert", "bad");
@@ -167,24 +180,30 @@ function signedOut(problem = ""): void {
   });
 }
 
-// Asks who is signed in: on start, and after signing in.
+// Asks who is signed in: on start, after signing in, and for Check again.
 export async function loadSession(): Promise<void> {
   try {
     const session = await api.getSession();
     const { signupMode, signupAvailable, signupNote } = session;
-    set({
-      signup: { signupMode, signupAvailable, signupNote },
-      session: session.authenticated ? session : null,
-      problem: "",
-    });
-    if (session.authenticated) await loadAll();
+    set({ tooOld: null, signup: { signupMode, signupAvailable, signupNote } });
+    if (session.authenticated) {
+      set({ session, problem: "" });
+      await loadAll();
+    } else {
+      // Somebody was signed in before Update required, and no longer is.
+      signedOut(state.session ? SESSION_ENDED : "");
+    }
   } catch (error) {
-    set({
-      session: null,
-      problem: error instanceof Error ? error.message : String(error),
-    });
+    if (isTooOld(error)) return;
+    set({ tooOld: null });
+    signedOut(error instanceof Error ? error.message : String(error));
   }
 }
+
+// "Check again" on Update required: the same question as on start. Served again,
+// the app goes on; still too old, the screen stays; no answer at all, Sign in
+// says so.
+export const checkAgain = loadSession;
 
 // Signs out. The app forgets the person even when the runner can't be told.
 export async function signOut(): Promise<void> {
@@ -304,8 +323,8 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 function keepAsking(): void {
   const seen = watching ? findRun(state, watching.id) : undefined;
   const going = state.runs?.some(isActive) || (!!seen && isActive(seen));
-  if (timer || !going || !state.session || AppState.currentState !== "active")
-    return;
+  if (timer || !going || !state.session || state.tooOld) return;
+  if (AppState.currentState !== "active") return;
   timer = setTimeout(async () => {
     timer = null;
     const open = watching;
@@ -326,7 +345,8 @@ function keepAsking(): void {
 
 // Back from the background: ask at once, and carry on.
 AppState.addEventListener("change", (next) => {
-  if (next === "active" && state.session) void loadRuns().catch(wentWrong);
+  if (next === "active" && state.session && !state.tooOld)
+    void loadRuns().catch(wentWrong);
 });
 
 // The runs started from this phone, to say when each one is over.

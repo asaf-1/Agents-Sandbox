@@ -148,6 +148,63 @@ function runnerRoutes(): Route[] {
 // screen in the app, or its id here with the reason. None today.
 const WEB_ONLY: string[] = [];
 
+// An app and its server are two versions: the app we ship must be one its own
+// server still serves, and every call must say which version it is. `who` is the
+// server in words ("the bank"), and `serverFile` holds its oldest version.
+function versionsAgree(app: App, who: string, serverFile: string): void {
+  const settings = JSON.parse(read(`${app}/app.json`)).expo;
+  const server = read(serverFile);
+  const oldest = /const DEFAULT_OLDEST = "([^"]+)"/.exec(server)?.[1] ?? "";
+  fact("app version", settings.version);
+  fact("versionCode", settings.android.versionCode);
+  fact(`oldest ${who} serves`, oldest);
+
+  // Both versions are three whole numbers with dots; versionCode is a
+  // whole number from 1 (Android refuses anything else).
+  const looksRight = /^\d+\.\d+\.\d+$/;
+  expect(settings.version, "the app's version looks like 1.2.3").toMatch(
+    looksRight,
+  );
+  expect(oldest, `${who}'s oldest version looks like 1.2.3`).toMatch(
+    looksRight,
+  );
+  expect(
+    Number.isInteger(settings.android.versionCode) &&
+      settings.android.versionCode >= 1,
+    "Android's versionCode is a whole number from 1",
+  ).toBe(true);
+
+  // Not older: compared number by number, so 1.10.0 is newer than 1.9.0.
+  const numbers = (v: string) => v.split(".").map(Number);
+  const notOlder = (a: string, b: string) => {
+    const [x, y] = [numbers(a), numbers(b)];
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i === -1 || x[i] > y[i];
+  };
+  expect(notOlder("1.10.0", "1.9.0"), "the compare reads numbers").toBe(true);
+  expect(notOlder("1.9.0", "1.10.0"), "the compare reads numbers").toBe(false);
+  expect(
+    notOlder(settings.version, oldest),
+    `the app in ${app}/app.json is one ${who} serves: raise the app's version before the oldest in ${serverFile}`,
+  ).toBe(true);
+
+  // Every call says which version it is, from the one place it is written.
+  const version = read(`${app}/src/version.ts`);
+  const api = read(`${app}/src/api.ts`);
+  expect(version, "version.ts reads the version from app.json").toContain(
+    "appConfig.expo.version",
+  );
+  expect(version, "the header's name is X-App-Version").toContain(
+    'APP_VERSION_HEADER = "X-App-Version"',
+  );
+  expect(server, `${who} reads the same header`).toContain(
+    'HEADER = "x-app-version"',
+  );
+  expect(api, "request() sends the header on every call").toContain(
+    "[APP_VERSION_HEADER]: APP_VERSION,",
+  );
+}
+
 test.describe("The phone app's quick guards", () => {
   // A new website page must end with a decision: a phone screen, or "web
   // only" (mobile/src/webPages.ts). Both lists must hold the same addresses.
@@ -233,58 +290,7 @@ test.describe("The phone app's quick guards", () => {
     expected(
       "mobile/app.json has a version like 1.2.3 and a versionCode from 1; it is not older than the oldest the bank serves (bank/appVersion.js); api.ts sends X-App-Version from version.ts, which reads app.json",
     );
-    const app = JSON.parse(read("mobile/app.json")).expo;
-    const bank = read("bank/appVersion.js");
-    const oldest = /const DEFAULT_OLDEST = "([^"]+)"/.exec(bank)?.[1] ?? "";
-    fact("app version", app.version);
-    fact("versionCode", app.android.versionCode);
-    fact("bank's oldest", oldest);
-
-    // Both versions are three whole numbers with dots; versionCode is a
-    // whole number from 1 (Android refuses anything else).
-    const looksRight = /^\d+\.\d+\.\d+$/;
-    expect(app.version, "the app's version looks like 1.2.3").toMatch(
-      looksRight,
-    );
-    expect(oldest, "the bank's oldest version looks like 1.2.3").toMatch(
-      looksRight,
-    );
-    expect(
-      Number.isInteger(app.android.versionCode) && app.android.versionCode >= 1,
-      "Android's versionCode is a whole number from 1",
-    ).toBe(true);
-
-    // Not older: compared number by number, so 1.10.0 is newer than 1.9.0.
-    const numbers = (v: string) => v.split(".").map(Number);
-    const notOlder = (a: string, b: string) => {
-      const [x, y] = [numbers(a), numbers(b)];
-      const i = x.findIndex((n, k) => n !== y[k]);
-      return i === -1 || x[i] > y[i];
-    };
-    expect(notOlder("1.10.0", "1.9.0"), "the compare reads numbers").toBe(true);
-    expect(notOlder("1.9.0", "1.10.0"), "the compare reads numbers").toBe(
-      false,
-    );
-    expect(
-      notOlder(app.version, oldest),
-      "the app in mobile/app.json is one its own bank serves: raise the app's version before the bank's oldest",
-    ).toBe(true);
-
-    // Every call says which version it is, from the one place it is written.
-    const version = read("mobile/src/version.ts");
-    const api = read("mobile/src/api.ts");
-    expect(version, "version.ts reads the version from app.json").toContain(
-      "appConfig.expo.version",
-    );
-    expect(version, "the header's name is X-App-Version").toContain(
-      'APP_VERSION_HEADER = "X-App-Version"',
-    );
-    expect(bank, "the bank reads the same header").toContain(
-      'HEADER = "x-app-version"',
-    );
-    expect(api, "request() sends the header on every call").toContain(
-      "[APP_VERSION_HEADER]: APP_VERSION,",
-    );
+    versionsAgree("mobile", "the bank", "bank/appVersion.js");
   });
 });
 
@@ -429,5 +435,17 @@ test.describe("The test runner app's quick guards", () => {
       addresses,
       "the app's one address is the runner on this PC (RUNNER_URL in src/api.ts), never a live site",
     ).toEqual([`http://127.0.0.1:${port}`]);
+  });
+
+  // The app and the runner are two versions (Part 5 of the runner app's plan).
+  test("the app's version is one the runner serves, and every call carries it", () => {
+    expected(
+      "mobile-runner/app.json has a version like 1.2.3 and a versionCode from 1; it is not older than the oldest the runner serves (test-runner/src/app-version.js); api.ts sends X-App-Version from version.ts, which reads app.json",
+    );
+    versionsAgree(
+      "mobile-runner",
+      "the runner",
+      "test-runner/src/app-version.js",
+    );
   });
 });

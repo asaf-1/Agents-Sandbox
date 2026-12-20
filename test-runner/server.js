@@ -22,6 +22,8 @@ const { config } = require("./src/config.js");
 const auth = require("./src/auth.js");
 const github = require("./src/github.js");
 const reports = require("./src/reports.js");
+// Whether a phone app is too old for this runner.
+const { checkAppVersion } = require("./src/app-version.js");
 
 // Where the page's files are, and the largest request body accepted (100 KB).
 const PUBLIC_DIR = path.join(__dirname, "public");
@@ -252,6 +254,8 @@ async function handleApi(request, response, url) {
       status: "ok",
       service: "test-runner",
       stub: config().stub,
+      // The oldest phone app served, for whoever asks which one is needed.
+      oldestAppVersion: config().oldestAppVersion,
     });
   }
 
@@ -545,6 +549,15 @@ const server = http.createServer(async (request, response) => {
 
   try {
     if (url.pathname.startsWith("/api/")) {
+      // A phone app older than this runner serves is told so before anything
+      // else is answered (src/app-version.js).
+      const refusal = checkAppVersion(
+        request,
+        url.pathname,
+        config().oldestAppVersion,
+      );
+      if (refusal) return sendJson(response, refusal.status, refusal.body);
+
       await handleApi(request, response, url);
       return;
     }

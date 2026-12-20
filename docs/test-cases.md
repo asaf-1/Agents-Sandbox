@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**809 tests in 150 files · 54 planted bugs.**
+**810 tests in 150 files · 54 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,7 +15,7 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 809 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 810 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
 - **"What is a planted bug?"** A bug put in on purpose, 54 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
@@ -134,7 +134,7 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 110 tests
+- [infra](#infra): 111 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
   - [`tests/e2e/infra/dependabot-auto-merge.spec.ts`](#file-testse2einfradependabot-auto-mergespects): 7 tests
   - [`tests/e2e/infra/docker-private-files.spec.ts`](#file-testse2einfradocker-private-filesspects): 2 tests
@@ -146,7 +146,7 @@ a test.
   - [`tests/e2e/infra/k8s-k9s.spec.ts`](#file-testse2einfrak8s-k9sspects): 5 tests
   - [`tests/e2e/infra/k8s-test-jobs.spec.ts`](#file-testse2einfrak8s-test-jobsspects): 6 tests
   - [`tests/e2e/infra/local-sync.spec.ts`](#file-testse2einfralocal-syncspects): 7 tests
-  - [`tests/e2e/infra/mobile-app.spec.ts`](#file-testse2einframobile-appspects): 7 tests
+  - [`tests/e2e/infra/mobile-app.spec.ts`](#file-testse2einframobile-appspects): 8 tests
   - [`tests/e2e/infra/no-flaky-waits.spec.ts`](#file-testse2einfrano-flaky-waitsspects): 2 tests
   - [`tests/e2e/infra/no-shared-data.spec.ts`](#file-testse2einfrano-shared-dataspects): 2 tests
   - [`tests/e2e/infra/python-suite.spec.ts`](#file-testse2einfrapython-suitespects): 6 tests
@@ -3431,7 +3431,7 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-110 tests in 20 files.
+111 tests in 20 files.
 
 ### File: `tests/e2e/infra/clear-leftovers.spec.ts`
 
@@ -3790,7 +3790,7 @@ What the file is about: Reads the script from disk.
 
 ### File: `tests/e2e/infra/mobile-app.spec.ts`
 
-7 tests in this file.
+8 tests in this file.
 
 What the file is about: Reads files and folders, and their paths.
 
@@ -3822,6 +3822,10 @@ What the file is about: Reads files and folders, and their paths.
   - File: `tests/e2e/infra/mobile-app.spec.ts`
   - Checks: The app's packages and its generated and built files never reach an image or git, and the app talks to the runner on this PC only.
   - Expected: the root .dockerignore lists mobile-runner; mobile-runner/.gitignore lists /android and \*.apk; Appium's driver goes to mobile/.appium/, which git ignores; the app's only address is http://127.0.0.1:4300
+- **the app's version is one the runner serves, and every call carries it**
+  - File: `tests/e2e/infra/mobile-app.spec.ts`
+  - Checks: The app and the runner are two versions (Part 5 of the runner app's plan).
+  - Expected: mobile-runner/app.json has a version like 1.2.3 and a versionCode from 1; it is not older than the oldest the runner serves (test-runner/src/app-version.js); api.ts sends X-App-Version from version.ts, which reads app.json
 
 ### File: `tests/e2e/infra/no-flaky-waits.spec.ts`
 

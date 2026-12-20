@@ -22,7 +22,7 @@ off.
 flowchart LR
   colleague["Colleague<br/>user + password"] --> runner["Test runner app<br/>one token, server-side"]
   runner --> gha["GitHub Actions<br/>your pipeline"]
-  gha --> tests["307 flows / 808 tests"]
+  gha --> tests["307 flows / 809 tests"]
 ```
 
 <p align="center">
@@ -83,7 +83,7 @@ flowchart LR
   workflow's form uses 11 of the 25 inputs GitHub allows, and a check fails
   at 20 so there is room to plan the next one.
 - **Tested against a fake GitHub.** `TR_GITHUB_STUB=1` swaps GitHub for a stub
-  inside the runner, so its own 72 tests (`npm run test:runner`, or
+  inside the runner, so its own 77 tests (`npm run test:runner`, or
   `npm run test:runner:headed` to watch them in Chrome) can
   press Run as often as they like without starting a single real pipeline. Off
   unless set, and the header says so when it is on.

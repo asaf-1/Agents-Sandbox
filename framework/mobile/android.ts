@@ -1,8 +1,8 @@
-// Android's own parts, as the phone tests use them: scrolling a screen until
-// an element is on it, the system's permission question, the keyboard, the
-// Home button, and which app is in front. Every wait here is for the real
-// thing (an element, an answer from Android), never a pause (the iron rule
-// against flaky tests, 2026-12-13).
+// Android's own parts, as the phone tests of both apps use them: scrolling a
+// screen until an element is on it, a finger on a list, pull to refresh, the
+// system's permission question, the keyboard, the Home button, and which app is
+// in front. Every wait here is for the real thing (an element, an answer from
+// Android), never a pause (the iron rule against flaky tests, 2026-12-13).
 
 // The app's Android id.
 import { APP_ID } from "./app";
@@ -14,11 +14,16 @@ import { APP_ID } from "./app";
 // first, and a swipe at the top is a pull-to-refresh, which reloads the
 // screen (found 2026-12-14: Show older's page vanished). Each swipe waits for
 // Android's answer (whether it can scroll further), never the clock.
-export async function scrollTo(
-  testID: string,
+export function scrollTo(testID: string, direction: "down" | "up" = "down") {
+  return scrollToSelector(`id=${testID}`, direction);
+}
+
+// The same for any selector, for something with no testID of its own.
+export async function scrollToSelector(
+  selector: string,
   direction: "down" | "up" = "down",
 ) {
-  const element = $(`id=${testID}`);
+  const element = $(selector);
   for (;;) {
     if (await element.isExisting()) return element;
     const scrollable = await $("android=new UiSelector().scrollable(true)");
@@ -33,9 +38,25 @@ export async function scrollTo(
   // The end of the screen: the element may still be drawing (a screen that
   // just opened).
   await element.waitForExist({
-    timeoutMsg: `${testID} is not on the screen, scrolling ${direction}`,
+    timeoutMsg: `${selector} is not on the screen, scrolling ${direction}`,
   });
   return element;
+}
+
+// Waits until an element is where it was a moment ago: a list still gliding
+// after a swipe takes the next press as "stop", not as a press.
+export async function settled(testID: string): Promise<void> {
+  let before = "";
+  await driver.waitUntil(
+    async () => {
+      const { x, y } = await $(`id=${testID}`).getLocation();
+      const now = `${x},${y}`;
+      const same = now === before;
+      before = now;
+      return same;
+    },
+    { interval: 100, timeoutMsg: `${testID} never stopped moving` },
+  );
 }
 
 // Pulls a screen down from its top, the way a person refreshes it.
@@ -46,6 +67,46 @@ export async function pullDown(testID: string): Promise<void> {
     direction: "down",
     percent: 0.8,
   });
+}
+
+// Drags a finger over a list, from one height to another (0 is its top, 1 its
+// bottom). The finger slows down before it lifts, so the list stops where the
+// finger left it: thrown, a long list glides far away, and a swipe back would
+// end before its top.
+export async function drag(
+  testID: string,
+  from: number,
+  to: number,
+): Promise<void> {
+  const list = await $(`id=${testID}`);
+  const { x, y } = await list.getLocation();
+  const { width, height } = await list.getSize();
+  const middle = Math.round(x + width / 2);
+  const at = (share: number) => Math.round(y + height * share);
+  const nearly = to + (from < to ? -0.02 : 0.02);
+  await driver
+    .action("pointer", { parameters: { pointerType: "touch" } })
+    .move({ x: middle, y: at(from) })
+    .down()
+    .move({ x: middle, y: at(nearly), duration: 400 })
+    .move({ x: middle, y: at(to), duration: 300 })
+    .up()
+    .perform();
+}
+
+// Waits until pulling this list down would load it again (`on`), or would not.
+// Both apps turn the pull off while a list is scrolled, and on again once it
+// rests at its top (usePull in each app's src/components/ui.tsx); Android
+// shows it as the part around the list being enabled.
+export async function waitForPull(testID: string, on: boolean): Promise<void> {
+  const around = $(`//*[@resource-id="${testID}"]/..`);
+  await driver.waitUntil(
+    async () => (await around.getAttribute("enabled")) === String(on),
+    {
+      interval: 100,
+      timeoutMsg: `pull to refresh on ${testID} never turned ${on ? "on" : "off"}`,
+    },
+  );
 }
 
 // Android's question "Allow Sandbox Bank to send you notifications?", and its
@@ -83,18 +144,19 @@ export async function pressHome(): Promise<void> {
   await driver.execute("mobile: pressKey", { keycode: 3 });
 }
 
-// Brings the app back to the front, as tapping its icon does.
-export async function bringAppBack(): Promise<void> {
-  await driver.execute("mobile: activateApp", { appId: APP_ID });
+// Brings the app back to the front, as tapping its icon does. The bank's app,
+// unless another id is given (the test runner's, framework/mobile/runnerApp.ts).
+export async function bringAppBack(appId = APP_ID): Promise<void> {
+  await driver.execute("mobile: activateApp", { appId });
 }
 
 // Closes the app completely, as swiping it away does.
-export async function closeApp(): Promise<void> {
-  await driver.execute("mobile: terminateApp", { appId: APP_ID });
+export async function closeApp(appId = APP_ID): Promise<void> {
+  await driver.execute("mobile: terminateApp", { appId });
 }
 
 // Whether the app is the one in front (Android's own answer: 4 is "running in
 // the foreground").
-export async function appInFront(): Promise<boolean> {
-  return (await driver.queryAppState(APP_ID)) === 4;
+export async function appInFront(appId = APP_ID): Promise<boolean> {
+  return (await driver.queryAppState(appId)) === 4;
 }

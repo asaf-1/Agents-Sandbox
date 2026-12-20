@@ -86,13 +86,14 @@ npm run test:mobile
 - **No waiting by the clock:** a test waits for the element or the answer it
   needs, never for a fixed time.
 
-The 26 tests (`tests/mobile/*.spec.ts`) cover:
+The 27 tests (`tests/mobile/*.spec.ts`) cover:
 
 | Area             | What the tests check                                                                                      |
 | ---------------- | --------------------------------------------------------------------------------------------------------- |
 | Signing in       | Sign in by typing, a wrong password (the bank's own message), sign out (Back doesn't return), sign up     |
 | Home             | Each balance and the total as the bank reports them; pulling down shows a deposit made meanwhile          |
 | History          | The first of 30 deposits, found by scrolling and Show older                                               |
+| Scrolling        | Scrolling down and back never refreshes a long list; pulling down from the top does, once                 |
 | Send money       | A transfer with its receipt and both new balances; more than the balance refused; Next, Done and Back     |
 | Cards            | The Freeze switch freezes the card at the bank, and back                                                  |
 | Android's Back   | Every screen behind More, Pay and Home; from a tab to Home; from Home out of the app and back, signed in  |
@@ -132,8 +133,8 @@ Then:
 The first run installs the app's packages (in `mobile/`, never the root's) and
 Appium's Android driver, and builds the app: a few minutes. After that, a
 rebuild after an app change takes about a minute and a half (three when
-`app.json` changed), and all 26 tests about 7 minutes on a running emulator
-(measured 2026-12-15). The Python tests
+`app.json` changed), and all 27 tests about 7 minutes on a running emulator
+(measured 2026-12-20). The Python tests
 need the repo's Python set up once (`npm run py:setup`); the first run then
 installs their pinned packages (`config/python-mobile-requirements.txt`, every
 file checked by its SHA256) into `.venv`. Logs go to `.artifacts/mobile/`.

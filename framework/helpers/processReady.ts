@@ -67,3 +67,6 @@ export const BANK_READY = /running at http:\/\//;
 // The line the Insights service prints once it listens
 // (services/insights/server.js).
 export const INSIGHTS_READY = /insights: listening on http:\/\//;
+
+// The line the test runner prints once it listens (test-runner/server.js).
+export const RUNNER_READY = /test runner UI on http:\/\//;

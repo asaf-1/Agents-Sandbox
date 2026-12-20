@@ -75,18 +75,23 @@ test.describe("The [RESULT] block guard", () => {
     expect(wrong, wrong.join("\n")).toEqual([]);
   });
 
-  // The phone tests (tests/mobile, WebdriverIO) print the phone's own block
-  // (framework/mobile/resultBlock.ts, printed by framework/mobile/wdio.conf.ts
-  // after each test): each file takes its helpers from there and says what
-  // each test expects (Part 7 of md/plans/mobile-app-plan.md).
+  // The phone tests (tests/mobile and tests/mobile-runner, WebdriverIO) print
+  // the phone's own block (framework/mobile/resultBlock.ts, printed by
+  // wdio.conf.ts and wdio.runner.conf.ts in framework/mobile/ after each
+  // test): each file takes its helpers from there and says what each test
+  // expects (Part 7 of md/plans/mobile-app-plan.md, and Part 4 of
+  // md/plans/runner-app-plan.md).
   test("every phone test file uses the phone's [RESULT] block", () => {
     expected(
-      "every .spec.ts in tests/mobile imports from framework/mobile/resultBlock and calls expected() once per test",
+      "every .spec.ts in tests/mobile and tests/mobile-runner imports from framework/mobile/resultBlock and calls expected() once per test",
     );
-    const files = filesUnder("tests/mobile").filter((file) =>
-      file.endsWith(".spec.ts"),
-    );
-    fact("files", files.length);
+    const specs = (dir: string) =>
+      filesUnder(dir).filter((file) => file.endsWith(".spec.ts"));
+    const bankApp = specs("tests/mobile");
+    const runnerApp = specs("tests/mobile-runner");
+    const files = [...bankApp, ...runnerApp];
+    fact("bank app's files", bankApp.length);
+    fact("runner app's files", runnerApp.length);
     // A file that misses the import, or a test without its expected().
     const wrong = files.flatMap((file) => {
       const source = fs.readFileSync(path.join(ROOT, file), "utf8");
@@ -100,7 +105,8 @@ test.describe("The [RESULT] block guard", () => {
       return [];
     });
     fact("wrong", wrong);
-    expect(files.length).toBeGreaterThan(10);
+    expect(bankApp.length, "the bank app's tests").toBeGreaterThan(10);
+    expect(runnerApp.length, "the runner app's tests").toBeGreaterThan(10);
     expect(wrong, wrong.join("\n")).toEqual([]);
   });
 

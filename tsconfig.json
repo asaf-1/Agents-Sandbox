@@ -14,5 +14,5 @@
     "framework/**/*.ts",
     "tests/**/*.ts"
   ],
-  "exclude": ["framework/mobile", "tests/mobile"]
+  "exclude": ["framework/mobile", "tests/mobile", "tests/mobile-runner"]
 }

@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**806 tests in 150 files · 54 planted bugs.**
+**809 tests in 150 files · 54 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,7 +15,7 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 806 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 809 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
 - **"What is a planted bug?"** A bug put in on purpose, 54 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
@@ -134,7 +134,7 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 107 tests
+- [infra](#infra): 110 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
   - [`tests/e2e/infra/dependabot-auto-merge.spec.ts`](#file-testse2einfradependabot-auto-mergespects): 7 tests
   - [`tests/e2e/infra/docker-private-files.spec.ts`](#file-testse2einfradocker-private-filesspects): 2 tests
@@ -146,7 +146,7 @@ a test.
   - [`tests/e2e/infra/k8s-k9s.spec.ts`](#file-testse2einfrak8s-k9sspects): 5 tests
   - [`tests/e2e/infra/k8s-test-jobs.spec.ts`](#file-testse2einfrak8s-test-jobsspects): 6 tests
   - [`tests/e2e/infra/local-sync.spec.ts`](#file-testse2einfralocal-syncspects): 7 tests
-  - [`tests/e2e/infra/mobile-app.spec.ts`](#file-testse2einframobile-appspects): 4 tests
+  - [`tests/e2e/infra/mobile-app.spec.ts`](#file-testse2einframobile-appspects): 7 tests
   - [`tests/e2e/infra/no-flaky-waits.spec.ts`](#file-testse2einfrano-flaky-waitsspects): 2 tests
   - [`tests/e2e/infra/no-shared-data.spec.ts`](#file-testse2einfrano-shared-dataspects): 2 tests
   - [`tests/e2e/infra/python-suite.spec.ts`](#file-testse2einfrapython-suitespects): 6 tests
@@ -3431,7 +3431,7 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-107 tests in 20 files.
+110 tests in 20 files.
 
 ### File: `tests/e2e/infra/clear-leftovers.spec.ts`
 
@@ -3790,7 +3790,7 @@ What the file is about: Reads the script from disk.
 
 ### File: `tests/e2e/infra/mobile-app.spec.ts`
 
-4 tests in this file.
+7 tests in this file.
 
 What the file is about: Reads files and folders, and their paths.
 
@@ -3810,6 +3810,18 @@ What the file is about: Reads files and folders, and their paths.
   - File: `tests/e2e/infra/mobile-app.spec.ts`
   - Checks: The app and the bank are two versions (Part 10 of the mobile plan): the app we ship must be one its own bank still serves, and every call must say which version it is.
   - Expected: mobile/app.json has a version like 1.2.3 and a versionCode from 1; it is not older than the oldest the bank serves (bank/appVersion.js); api.ts sends X-App-Version from version.ts, which reads app.json
+- **every entry in the runner's menu is a screen in the app, or web only**
+  - File: `tests/e2e/infra/mobile-app.spec.ts`
+  - Checks: A new entry in the runner page's menu must end with a decision: a screen in the app, or "web only" (WEB_ONLY above).
+  - Expected: each id in TABS (test-runner/public/app.js) is a screen in mobile-runner/App.tsx or is in WEB_ONLY; WEB_ONLY holds nothing the menu lost or the app has
+- **every address the app calls is answered by the runner, with that method**
+  - File: `tests/e2e/infra/mobile-app.spec.ts`
+  - Checks: If the runner renames or removes an address, the gate fails before the app breaks.
+  - Expected: each request(…) in mobile-runner/App.tsx and mobile-runner/src/ names a method and address that test-runner/server.js answers; a made-up one is caught
+- **the app stays out of the Docker images and git, and calls only the runner on this PC**
+  - File: `tests/e2e/infra/mobile-app.spec.ts`
+  - Checks: The app's packages and its generated and built files never reach an image or git, and the app talks to the runner on this PC only.
+  - Expected: the root .dockerignore lists mobile-runner; mobile-runner/.gitignore lists /android and \*.apk; Appium's driver goes to mobile/.appium/, which git ignores; the app's only address is http://127.0.0.1:4300
 
 ### File: `tests/e2e/infra/no-flaky-waits.spec.ts`
 
@@ -3903,8 +3915,8 @@ What the file is about: Every spec must take `test` from the [RESULT] block, or 
   - Expected: every .spec.ts and .setup.ts under tests/ imports test from framework/fixtures/resultBlock or appTest
 - **every phone test file uses the phone's [RESULT] block**
   - File: `tests/e2e/infra/result-block.spec.ts`
-  - Checks: The phone tests (tests/mobile, WebdriverIO) print the phone's own block (framework/mobile/resultBlock.ts, printed by framework/mobile/wdio.conf.ts after each test): each file takes its helpers from there and says what each test expects (Part 7 of md/plans/mobile-app-plan.md).
-  - Expected: every .spec.ts in tests/mobile imports from framework/mobile/resultBlock and calls expected() once per test
+  - Checks: The phone tests (tests/mobile and tests/mobile-runner, WebdriverIO) print the phone's own block (framework/mobile/resultBlock.ts, printed by wdio.conf.ts and wdio.runner.conf.ts in framework/mobile/ after each test): each file takes its helpers from there and says what each test expects (Part 7 of md/plans/mobile-app-plan.md, and Part 4 of md/plans/runner-app-plan.md).
+  - Expected: every .spec.ts in tests/mobile and tests/mobile-runner imports from framework/mobile/resultBlock and calls expected() once per test
 - **tests/ holds only test files**
   - File: `tests/e2e/infra/result-block.spec.ts`
   - Checks: tests/ holds only tests: the shared code lives in framework/.

@@ -4,8 +4,8 @@
 // least), forms that move up for the keyboard, and pull-to-refresh where
 // asked. Text follows the size set in Android's settings.
 
-// React's types, the phone's screen parts, the safe area, and the icon type.
-import type { ReactNode, Ref } from "react";
+// React, the phone's screen parts, the safe area, and the icon type.
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -16,6 +16,8 @@ import {
   Text,
   TextInput,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type TextInputInstance,
   type TextInputProps,
 } from "react-native";
@@ -29,6 +31,62 @@ import {
 import { colors, fonts, MAX_WIDTH } from "../theme";
 
 // --- A whole screen ----------------------------------------------------------------
+
+// Pull to refresh, only when the screen was already resting at the top before
+// the finger touched it. Left alone, Android takes any swipe that brings a
+// screen back to its top as a pull, so every scroll down and up asked the bank
+// again (2026-12-20; the same fix as mobile-runner/src/components/ui.tsx). The
+// pull is off while the screen is scrolled, and comes back a moment after it has
+// stopped at the top.
+const REST_MS = 300;
+function usePull(refreshing: boolean, onRefresh?: () => void) {
+  const [resting, setResting] = useState(true);
+  const held = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  // Where the list is now: away from the top, or at it with no finger on it.
+  // Android reports the same stop twice; the first one counts.
+  const at = (y: number) => {
+    if (y > 0) {
+      stop();
+      setResting(false);
+    } else if (!held.current && !timer.current) {
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        setResting(true);
+      }, REST_MS);
+    }
+  };
+  type Scrolled = NativeSyntheticEvent<NativeScrollEvent>;
+  const where = (event: Scrolled) => event.nativeEvent.contentOffset.y;
+  if (!onRefresh) return {};
+  return {
+    refreshControl: (
+      <RefreshControl
+        enabled={resting || refreshing}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        colors={[colors.violet]}
+        progressBackgroundColor={colors.surfaceSolid}
+      />
+    ),
+    scrollEventThrottle: 16,
+    onScroll: (event: Scrolled) => at(where(event)),
+    onScrollBeginDrag: () => {
+      held.current = true;
+      stop();
+    },
+    onScrollEndDrag: (event: Scrolled) => {
+      held.current = false;
+      at(where(event));
+    },
+    onMomentumScrollEnd: (event: Scrolled) => at(where(event)),
+  };
+}
 
 // A screen: its header on top (clear of the clock bar), then content that
 // scrolls, moves up for the keyboard, and refreshes when pulled down.
@@ -46,6 +104,7 @@ export function Screen({
   onRefresh?: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const pull = usePull(!!refreshing, onRefresh);
   return (
     <KeyboardAvoidingView style={styles.fill} behavior="padding">
       <View style={[styles.top, { paddingTop: insets.top }]}>{header}</View>
@@ -54,16 +113,7 @@ export function Screen({
         style={styles.fill}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              refreshing={!!refreshing}
-              onRefresh={onRefresh}
-              colors={[colors.violet]}
-              progressBackgroundColor={colors.surfaceSolid}
-            />
-          ) : undefined
-        }
+        {...pull}
       >
         <View style={styles.column}>{children}</View>
       </ScrollView>

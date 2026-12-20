@@ -25,7 +25,7 @@ const OUT = path.join(ROOT, ".artifacts", "mobile");
 const START_TIMEOUT_MS = 60_000;
 
 // A port the system says is free, never a fixed one.
-async function freePort(): Promise<number> {
+export async function freePort(): Promise<number> {
   const probe = createServer();
   await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
   const { port } = probe.address() as AddressInfo;

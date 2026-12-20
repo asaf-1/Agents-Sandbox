@@ -9,12 +9,16 @@ import {
   test,
 } from "../../../framework/fixtures/resultBlock";
 
-// The phone app's quick guards on the PR gate (Part 7 of
-// md/plans/mobile-app-plan.md). They read files only, in seconds: no
+// The phone apps' quick guards on the PR gate: the bank's app, mobile/ (Part 7
+// of md/plans/mobile-app-plan.md), and the test runner's, mobile-runner/
+// (Part 4 of md/plans/runner-app-plan.md). They read files only, in seconds: no
 // emulator, no build, no phone run (his word, 2026-12-13: "i dont want mobile
 // to drag us fother with time on pre push and post merge so we just add few
 // quick tests insted nothing heavy"). The phone tests themselves run on his PC
-// (npm run test:mobile).
+// (npm run test:mobile and npm run test:mobile:runner).
+
+// An app's folder.
+type App = "mobile" | "mobile-runner";
 
 // A file's text.
 function read(file: string): string {
@@ -29,28 +33,31 @@ function entries(file: string): string[] {
     .filter((line) => line && !line.startsWith("#"));
 }
 
-// Every .ts and .tsx file of the app's own code: mobile/App.tsx and src/.
-function appFiles(): string[] {
+// Every .ts and .tsx file of an app's own code: its App.tsx and src/.
+function appFiles(app: App): string[] {
   const walk = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       const file = path.posix.join(dir, entry.name);
       if (entry.isDirectory()) return walk(file);
       return /\.tsx?$/.test(entry.name) ? [file] : [];
     });
-  return ["mobile/App.tsx", ...walk("mobile/src")];
+  return [`${app}/App.tsx`, ...walk(`${app}/src`)];
 }
 
-// One call the app makes to the bank: the method and the address as written
-// (a part built while the app runs is "${…}").
-type AppCall = { file: string; method: string; address: string };
+// One address a server answers, with its method.
+type Route = { method: string; address: string };
 
-// Every request(…) in the app's code (mobile/src/api.ts sends them all): the
+// One call an app makes: the method and the address as written (a part built
+// while the app runs is "${…}").
+type AppCall = Route & { file: string };
+
+// Every request(…) in an app's code (its src/api.ts sends them all): the
 // address, a quoted or `template` string, and the method after it (GET when
 // none is given).
-function appCalls(): AppCall[] {
+function appCalls(app: App): AppCall[] {
   const call =
     /\brequest(?:<[^>]*>)?\(\s*(["`])([^"`]*)\1\s*(?:,\s*"(GET|POST|PATCH|PUT|DELETE)")?/g;
-  return appFiles().flatMap((file) =>
+  return appFiles(app).flatMap((file) =>
     [...read(file).matchAll(call)].map((m) => ({
       file,
       method: m[3] ?? "GET",
@@ -60,7 +67,7 @@ function appCalls(): AppCall[] {
 }
 
 // An address's parts without its query: a part built while the app runs
-// ("${id}") or a bank parameter ("{id}") becomes "*", which matches any part.
+// ("${id}") or a server's parameter ("{id}") becomes "*", which matches any part.
 function parts(address: string): string[] {
   return address
     .split("?")[0]
@@ -69,25 +76,77 @@ function parts(address: string): string[] {
     .split("/");
 }
 
-// Whether the bank's API (bank/openapi.json's paths) answers this method at
-// this address.
-function bankAnswers(
-  paths: Record<string, Record<string, unknown>>,
-  method: string,
-  address: string,
-): boolean {
+// Whether one of these routes answers this method at this address.
+function answers(routes: Route[], method: string, address: string): boolean {
   const wanted = parts(address);
-  return Object.entries(paths).some(([bankPath, methods]) => {
-    const have = parts(bankPath);
+  return routes.some((route) => {
+    const have = parts(route.address);
     return (
+      route.method === method &&
       have.length === wanted.length &&
       have.every(
         (part, i) => part === "*" || wanted[i] === "*" || part === wanted[i],
-      ) &&
-      method.toLowerCase() in methods
+      )
     );
   });
 }
+
+// What the bank's API answers (bank/openapi.json).
+function bankRoutes(): Route[] {
+  const paths: Record<string, object> = JSON.parse(
+    read("bank/openapi.json"),
+  ).paths;
+  return Object.entries(paths).flatMap(([address, methods]) =>
+    Object.keys(methods).map((method) => ({
+      method: method.toUpperCase(),
+      address,
+    })),
+  );
+}
+
+// The part of test-runner/server.js that answers every /api/ call.
+function runnerApi(): string {
+  const server = read("test-runner/server.js").replace(/\r\n/g, "\n");
+  const start = server.indexOf("async function handleApi(");
+  return server.slice(start, server.indexOf("\n}\n", start));
+}
+
+// What the test runner answers. It has no OpenAPI file, so its routes are read
+// from its code, in the four ways it writes them.
+function runnerRoutes(): Route[] {
+  const code = runnerApi();
+  const found = (pattern: RegExp) => [...code.matchAll(pattern)];
+  // A run's and an account's own addresses are matched by a pattern each; the
+  // text before the id is the same for all of theirs.
+  const [run, account] = found(
+    /pathname\.match\(\s*\/\^(.+?)\(\[\^\/\]\+\)/g,
+  ).map((m) => `${m[1].replaceAll("\\/", "/")}*`);
+  return [
+    // GET "/api/flows": the whole address.
+    ...found(/method === "([A-Z]+)" && pathname === "([^"]+)"/g).map((m) => ({
+      method: m[1],
+      address: m[2],
+    })),
+    // GET, starting with "/api/runs/": one run.
+    ...found(/method === "([A-Z]+)" && pathname\.startsWith\("([^"]+)"\)/g).map(
+      (m) => ({ method: m[1], address: `${m[2]}*` }),
+    ),
+    // A run's cancel, logs and results.
+    ...found(/action === "(\w+)" && method === "([A-Z]+)"/g).map((m) => ({
+      method: m[2],
+      address: `${run}/${m[1]}`,
+    })),
+    // An account's password, or the account itself ("!isPassword").
+    ...found(/(!?)isPassword && method === "([A-Z]+)"/g).map((m) => ({
+      method: m[2],
+      address: m[1] ? account : `${account}/password`,
+    })),
+  ];
+}
+
+// The runner page's menu entries that stay on the website. A new entry gets a
+// screen in the app, or its id here with the reason. None today.
+const WEB_ONLY: string[] = [];
 
 test.describe("The phone app's quick guards", () => {
   // A new website page must end with a decision: a phone screen, or "web
@@ -127,22 +186,22 @@ test.describe("The phone app's quick guards", () => {
     expected(
       "each request(…) in mobile/App.tsx and mobile/src/ names a method and address that bank/openapi.json has; a made-up one is caught",
     );
-    const paths = JSON.parse(read("bank/openapi.json")).paths;
+    const routes = bankRoutes();
 
     // The check itself: a made-up address and a wrong method are caught, and
     // an address built while the app runs matches the bank's own parts.
-    expect(bankAnswers(paths, "GET", "/api/bank/no-such-page")).toBe(false);
-    expect(bankAnswers(paths, "DELETE", "/api/bank/register")).toBe(false);
-    expect(
-      bankAnswers(paths, "POST", "/api/bank/requests/${id}/${action}"),
-    ).toBe(true);
+    expect(answers(routes, "GET", "/api/bank/no-such-page")).toBe(false);
+    expect(answers(routes, "DELETE", "/api/bank/register")).toBe(false);
+    expect(answers(routes, "POST", "/api/bank/requests/${id}/${action}")).toBe(
+      true,
+    );
 
     // The app's own calls.
-    const calls = appCalls();
+    const calls = appCalls("mobile");
     fact("calls", calls.length);
     expect(calls.length, "the app's calls were read").toBeGreaterThan(40);
     const unanswered = calls
-      .filter((c) => !bankAnswers(paths, c.method, c.address))
+      .filter((c) => !answers(routes, c.method, c.address))
       .map((c) => `${c.file}: ${c.method} ${c.address}`);
     fact("unanswered", unanswered.length ? unanswered : "none");
     expect(
@@ -226,5 +285,149 @@ test.describe("The phone app's quick guards", () => {
     expect(api, "request() sends the header on every call").toContain(
       "[APP_VERSION_HEADER]: APP_VERSION,",
     );
+  });
+});
+
+test.describe("The test runner app's quick guards", () => {
+  // A new entry in the runner page's menu must end with a decision: a screen
+  // in the app, or "web only" (WEB_ONLY above).
+  test("every entry in the runner's menu is a screen in the app, or web only", () => {
+    expected(
+      "each id in TABS (test-runner/public/app.js) is a screen in mobile-runner/App.tsx or is in WEB_ONLY; WEB_ONLY holds nothing the menu lost or the app has",
+    );
+    // The menu's entries: dashboard, run, history and so on.
+    const page = read("test-runner/public/app.js");
+    const start = page.indexOf("var TABS = [");
+    const menu = [
+      ...page
+        .slice(start, page.indexOf("];", start))
+        .matchAll(/\bid: "([^"]+)"/g),
+    ].map((m) => m[1]);
+    // The app's screens: the tabs, and those that open over them.
+    const screens = [
+      ...read("mobile-runner/App.tsx").matchAll(
+        /<(?:Tab|Stack)\.Screen\s+name="(\w+)"/g,
+      ),
+    ].map((m) => m[1].toLowerCase());
+    fact("menu", menu);
+    fact("app's screens", screens);
+    expect(menu.length, "the runner's menu was read").toBeGreaterThan(5);
+    expect(screens.length, "the app's screens were read").toBeGreaterThan(5);
+
+    const missing = menu.filter(
+      (id) => !screens.includes(id) && !WEB_ONLY.includes(id),
+    );
+    const leftOver = WEB_ONLY.filter(
+      (id) => !menu.includes(id) || screens.includes(id),
+    );
+    fact("missing", missing.length ? missing : "none");
+    fact("left over", leftOver.length ? leftOver : "none");
+    expect(
+      missing,
+      "each new entry in the runner's menu gets a screen in mobile-runner/, or goes into WEB_ONLY in this file",
+    ).toEqual([]);
+    expect(
+      leftOver,
+      "WEB_ONLY holds only entries the menu has and the app does not",
+    ).toEqual([]);
+  });
+
+  // If the runner renames or removes an address, the gate fails before the
+  // app breaks.
+  test("every address the app calls is answered by the runner, with that method", () => {
+    expected(
+      "each request(…) in mobile-runner/App.tsx and mobile-runner/src/ names a method and address that test-runner/server.js answers; a made-up one is caught",
+    );
+    const routes = runnerRoutes();
+    fact("runner's addresses", routes.length);
+
+    // Every method the runner checks belongs to an address read above, so a
+    // route written in a new way fails here, with its reason.
+    expect(
+      routes.length,
+      "handleApi in test-runner/server.js has a route written in a new way: teach runnerRoutes() in this file to read it",
+    ).toBe(runnerApi().split('method === "').length - 1);
+
+    // The check itself: a made-up address and a wrong method are caught, and
+    // each way of writing a route is read.
+    const asked: [string, string, boolean][] = [
+      ["GET", "/api/no-such-page", false],
+      ["DELETE", "/api/flows", false],
+      ["GET", "/api/runs/${id}/cancel", false],
+      ["GET", "/api/runs?limit=50", true],
+      ["GET", "/api/runs/${id}", true],
+      ["POST", "/api/runs/${id}/cancel", true],
+      ["PATCH", "/api/users/${name}", true],
+      ["POST", "/api/users/${name}/password", true],
+    ];
+    for (const [method, address, answered] of asked) {
+      expect(
+        answers(routes, method, address),
+        `${method} ${address} is ${answered ? "" : "not "}answered`,
+      ).toBe(answered);
+    }
+
+    // The app's own calls. Only request() may send one, or it is not seen here.
+    const senders = appFiles("mobile-runner").filter((file) =>
+      /\bfetch\(/.test(read(file)),
+    );
+    expect(senders, "only request() in src/api.ts sends a call").toEqual([
+      "mobile-runner/src/api.ts",
+    ]);
+    const calls = appCalls("mobile-runner");
+    fact("calls", calls.length);
+    expect(calls.length, "the app's calls were read").toBeGreaterThan(15);
+    const unanswered = calls
+      .filter((c) => !answers(routes, c.method, c.address))
+      .map((c) => `${c.file}: ${c.method} ${c.address}`);
+    fact("unanswered", unanswered.length ? unanswered : "none");
+    expect(
+      unanswered,
+      "every call the app makes is answered in test-runner/server.js",
+    ).toEqual([]);
+  });
+
+  // The app's packages and its generated and built files never reach an image
+  // or git, and the app talks to the runner on this PC only.
+  test("the app stays out of the Docker images and git, and calls only the runner on this PC", () => {
+    expected(
+      "the root .dockerignore lists mobile-runner; mobile-runner/.gitignore lists /android and *.apk; Appium's driver goes to mobile/.appium/, which git ignores; the app's only address is http://127.0.0.1:4300",
+    );
+    expect(entries(".dockerignore"), "no image needs the app").toContain(
+      "mobile-runner",
+    );
+    const gitIgnore = entries("mobile-runner/.gitignore");
+    for (const entry of ["/android", "*.apk"]) {
+      expect(gitIgnore, `${entry} stays out of git`).toContain(entry);
+    }
+    // The test tools are in mobile/ and serve both apps.
+    expect(
+      read("scripts/mobile/test.js"),
+      "Appium's driver is kept in mobile/.appium/, for both apps",
+    ).toContain('APPIUM_HOME = path.join(MOBILE, ".appium")');
+    expect(
+      entries("mobile/.gitignore"),
+      "/.appium/ stays out of git",
+    ).toContain("/.appium/");
+
+    // Every address written in the app. example.com is in a message only, as
+    // an example of one.
+    const addresses = [...appFiles("mobile-runner"), "mobile-runner/app.json"]
+      .flatMap((file) =>
+        [
+          ...read(file).matchAll(/\b(?:https?|wss?):\/\/[\w.-]*\w(?::\d+)?/g),
+        ].map((m) => m[0]),
+      )
+      .filter((address) => !address.endsWith(".example.com"));
+    fact("addresses", addresses);
+    // The runner's own port, from its settings.
+    const port = /const DEFAULT_PORT = (\d+);/.exec(
+      read("test-runner/src/config.js"),
+    )?.[1];
+    expect(port, "the runner's port was read").toBe("4300");
+    expect(
+      addresses,
+      "the app's one address is the runner on this PC (RUNNER_URL in src/api.ts), never a live site",
+    ).toEqual([`http://127.0.0.1:${port}`]);
   });
 });

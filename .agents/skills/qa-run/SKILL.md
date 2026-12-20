@@ -16,10 +16,11 @@ Map the argument to the correct test path:
 - "scenarios" or "scenario" or "agentic" → tests/e2e/scenarios/
 - "non-functional" or "nonfunctional" or "perf" → tests/e2e/non-functional/
 - "all" or no argument → run all tests
-- "mobile" or "phone" or "appium" → not Playwright: `npm run test:mobile` (26 tests on the emulator; one file with `-- --spec tests/mobile/<file>.spec.ts`), and `npm run test:mobile:py` for the 3 Python phone tests
-  (the Android app on an emulator, with Appium and WebdriverIO; it starts its
-  own bank, so step 1 is not needed). Needs Android Studio and Java 17 on the
-  PC. Expect `1 passed`.
+- "mobile" or "phone" or "appium" → not Playwright: `npm run test:mobile` (the bank app's 27 tests on the emulator; one file with `-- --spec tests/mobile/<file>.spec.ts`), `npm run test:mobile:py` for its 3 Python tests, and `npm run test:mobile:runner` ("runner app": the Test Runner app's 29, each on a pretend runner of its own)
+  (Android apps on an emulator, with Appium and WebdriverIO; they start their
+  own bank or runner, so step 1 is not needed). Needs Android Studio and Java
+  17 on the PC. Expect `17 passed` spec files for the bank app, `13 passed` for
+  the runner app.
 
 Steps:
 

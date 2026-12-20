@@ -53,6 +53,14 @@ export async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
   return run();
 }
 
+// Checks a plain value (a number, a word the server answered), with what it means
+// when it is wrong. WebdriverIO's own expect() takes a message only for things
+// on the screen.
+export function expectSame<T>(actual: T, wanted: T, message: string): void {
+  if (Object.is(actual, wanted)) return;
+  throw new Error(`${message} (got ${text(actual)}, not ${text(wanted)})`);
+}
+
 // What WebdriverIO's afterTest hook knows about the test that just ended.
 export type EndedTest = {
   title: string;

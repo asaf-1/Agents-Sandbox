@@ -11,8 +11,10 @@
 //   npm run test:mobile:py       the Python phone tests (Part 6): Appium
 //                                started here, then pytest with
 //                                config/pytest-mobile.ini (and :headed)
-//   npm run mobile:runner:build  only builds the second app, Test Runner
-//                                (mobile-runner/, md/plans/runner-app-plan.md)
+//   npm run test:mobile:runner   the second app's tests, Test Runner's
+//                                (mobile-runner/, tests/mobile-runner/,
+//                                md/plans/runner-app-plan.md), and :headed
+//   npm run mobile:runner:build  only builds that app
 //
 // There are two apps: the bank's, in mobile/, and the test runner's, in
 // mobile-runner/ (--runner). The test tools (Appium, WebdriverIO) are in
@@ -24,7 +26,8 @@
 // 4. Builds the app (the APK) when its files changed since the last build.
 // 5. Starts the emulator when none is running, and waits until it has booted.
 // 6. Runs WebdriverIO (framework/mobile/wdio.conf.ts): the run's own bank,
-//    adb reverse, Appium, the tests and their [RESULT] blocks.
+//    adb reverse, Appium, the tests and their [RESULT] blocks. For --runner,
+//    wdio.runner.conf.ts: each test starts a test runner of its own.
 // 7. Stops what it started: the emulator (only if it started it) and adb's
 //    helper. Gradle runs with no daemon, so nothing of it stays behind.
 //
@@ -76,6 +79,8 @@ const isWindows = process.platform === "win32";
 const headed = process.argv.includes("--headed");
 // --py: the phone's Python tests (Part 6) instead of the TypeScript ones.
 const python = process.argv.includes("--py");
+// The settings file of the app's tests.
+const WDIO_CONFIG = runnerApp ? "wdio.runner.conf.ts" : "wdio.conf.ts";
 
 // The Python tests' interpreter (npm run py:setup makes .venv), their pinned
 // packages, and Appium's own program, which they need started for them.
@@ -188,6 +193,9 @@ function fail(text) {
   console.error(`[mobile] ${text}`);
   process.exit(1);
 }
+
+// The Python tests are the bank app's only.
+if (runnerApp && python) fail("The Test Runner app has no Python tests.");
 
 // Checks the tools are there before anything starts.
 if (!SDK || !fs.existsSync(ADB) || !fs.existsSync(EMULATOR)) {
@@ -325,12 +333,23 @@ if (buildOnly) {
 // 5. The emulator: one already running is used and left running; otherwise
 // this script starts one and stops it at the end.
 function runningEmulators() {
-  return adb(["devices"])
+  const emulators = adb(["devices"])
     .split("\n")
     .map((line) => line.trim().split(/\s+/))
-    .filter(
-      ([serial, state]) => serial.startsWith("emulator-") && state === "device",
-    )
+    .filter(([serial]) => serial.startsWith("emulator-"));
+  // One that is open but "offline" is answering adb's helper, which has only
+  // just started (the last run stopped it): wait for it, or a second emulator
+  // would be started over it and stop at once (found 2026-12-20). adb's own
+  // wait, which ends the moment the phone answers.
+  for (const device of emulators.filter(([, state]) => state === "offline")) {
+    spawnSync(ADB, ["-s", device[0], "wait-for-device"], {
+      env: ENV,
+      timeout: 60_000,
+    });
+    device[1] = adb(["-s", device[0], "get-state"]);
+  }
+  return emulators
+    .filter(([, state]) => state === "device")
     .map(([serial]) => serial);
 }
 
@@ -512,7 +531,7 @@ async function runPythonTests(passOn) {
   const testStart = Date.now();
   const passOn = process.argv
     .slice(2)
-    .filter((arg) => arg !== "--headed" && arg !== "--py");
+    .filter((arg) => !["--headed", "--py", "--runner"].includes(arg));
   const status = python
     ? await runPythonTests(passOn)
     : run(
@@ -520,7 +539,7 @@ async function runPythonTests(passOn) {
         [
           path.join(MOBILE, "node_modules", "@wdio", "cli", "bin", "wdio.js"),
           "run",
-          path.join(ROOT, "framework", "mobile", "wdio.conf.ts"),
+          path.join(ROOT, "framework", "mobile", WDIO_CONFIG),
           ...passOn,
         ],
         { cwd: ROOT, env: { ...ENV, MOBILE_UDID: serial } },

@@ -6,7 +6,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -30,6 +29,7 @@ import { ask, start, useRunner } from "../store";
 import { navigationRef } from "../navigation";
 import { Button, ErrorText, Facts, Field, Lede, RoundButton } from "./ui";
 import { useStyles } from "./styles";
+import { KeyboardScroll } from "./keyboard";
 
 // --- The plain sheet -----------------------------------------------------------
 
@@ -85,7 +85,7 @@ export function Sheet({
               onPress={onClose}
             />
           </View>
-          <ScrollView
+          <KeyboardScroll
             style={styles.sheetScroll}
             contentContainerStyle={{
               paddingHorizontal: 20,
@@ -94,7 +94,7 @@ export function Sheet({
             keyboardShouldPersistTaps="handled"
           >
             {children}
-          </ScrollView>
+          </KeyboardScroll>
           {footer ? (
             <View
               style={[styles.sheetFoot, { paddingBottom: 14 + insets.bottom }]}

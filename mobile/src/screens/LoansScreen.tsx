@@ -20,6 +20,8 @@ import {
   type LoanQuote,
 } from "../moneyApi";
 import { useLoad } from "../useLoad";
+// Whether the keyboard is up: the button then sits right above it.
+import { useKeyboardUp } from "../components/keyboard";
 import { longDay, money, parseAmount, percent } from "../money";
 import {
   Button,
@@ -113,9 +115,31 @@ export function LoansScreen() {
     }
   }
 
+  // The form is taller than the room above the keyboard, so while the keyboard
+  // is up, its message and button sit in the bar right above it.
+  const typing = useKeyboardUp();
+  const action = (
+    <>
+      <ErrorText testID="loan-error" message={problem} />
+      {sent ? (
+        <Text style={styles.sent} testID="loan-sent">
+          {sent}
+        </Text>
+      ) : null}
+      <Button
+        testID="loan-submit"
+        title="Ask for the loan"
+        icon={HandCoins}
+        busy={busy}
+        onPress={ask}
+      />
+    </>
+  );
+
   return (
     <Screen
       testID="loans-page"
+      bar={typing && data ? action : undefined}
       header={<Header title="Loans" onBack={() => navigation.goBack()} />}
       refreshing={refreshing}
       onRefresh={pull}
@@ -222,19 +246,7 @@ export function LoansScreen() {
             placeholder="A car, a kitchen…"
             maxLength={80}
           />
-          <ErrorText testID="loan-error" message={problem} />
-          {sent ? (
-            <Text style={styles.sent} testID="loan-sent">
-              {sent}
-            </Text>
-          ) : null}
-          <Button
-            testID="loan-submit"
-            title="Ask for the loan"
-            icon={HandCoins}
-            busy={busy}
-            onPress={ask}
-          />
+          {typing ? null : action}
 
           {/* The customer's loans. */}
           <Section>Your loans</Section>

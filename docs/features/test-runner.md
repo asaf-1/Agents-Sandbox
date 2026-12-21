@@ -10,7 +10,8 @@
 </p>
 
 The problem it solves: someone needs to run your test suite, and giving them
-repository access is the wrong answer.
+repository access is the wrong answer. It is also an Android app: see the
+[Test Runner app](test-runner-app.md).
 
 They get a username and a password on a separate web app. The app holds one
 fine-grained GitHub token server-side and dispatches
@@ -22,7 +23,7 @@ off.
 flowchart LR
   colleague["Colleague<br/>user + password"] --> runner["Test runner app<br/>one token, server-side"]
   runner --> gha["GitHub Actions<br/>your pipeline"]
-  gha --> tests["313 flows / 826 tests"]
+  gha --> tests["314 flows / 827 tests"]
 ```
 
 <p align="center">

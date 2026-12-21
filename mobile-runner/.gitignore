@@ -15,7 +15,9 @@ expo-env.d.ts
 *.apk
 /.build-hash
 
-# Signing keys and this PC's settings.
+# Signing keys and this PC's settings. /.phone-key holds the phone app's key and
+# its password (npm run mobile:runner:phone).
+/.phone-key
 *.jks
 *.p8
 *.p12

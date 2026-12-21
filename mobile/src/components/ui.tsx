@@ -11,7 +11,6 @@ import {
   KeyboardAvoidingView,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -20,6 +19,7 @@ import {
   type NativeSyntheticEvent,
   type TextInputInstance,
   type TextInputProps,
+  type ViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -29,6 +29,8 @@ import {
 } from "lucide-react-native";
 // The app's colours, fonts and widest column.
 import { colors, fonts, MAX_WIDTH } from "../theme";
+// The box in use and its form's button stay above the keyboard.
+import { KeyboardScroll, useFormButton, useTypingBox } from "./keyboard";
 
 // --- A whole screen ----------------------------------------------------------------
 
@@ -89,26 +91,29 @@ function usePull(refreshing: boolean, onRefresh?: () => void) {
 }
 
 // A screen: its header on top (clear of the clock bar), then content that
-// scrolls, moves up for the keyboard, and refreshes when pulled down.
+// scrolls, moves up for the keyboard, and refreshes when pulled down. `bar`
+// sits under the content, right above the keyboard while it is up.
 export function Screen({
   testID,
   header,
   children,
   refreshing,
   onRefresh,
+  bar,
 }: {
   testID: string;
   header?: ReactNode;
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
+  bar?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const pull = usePull(!!refreshing, onRefresh);
   return (
     <KeyboardAvoidingView style={styles.fill} behavior="padding">
       <View style={[styles.top, { paddingTop: insets.top }]}>{header}</View>
-      <ScrollView
+      <KeyboardScroll
         testID={testID}
         style={styles.fill}
         contentContainerStyle={styles.scroll}
@@ -116,7 +121,12 @@ export function Screen({
         {...pull}
       >
         <View style={styles.column}>{children}</View>
-      </ScrollView>
+      </KeyboardScroll>
+      {bar ? (
+        <View style={styles.bar} testID={`${testID}-bar`}>
+          <View style={styles.column}>{bar}</View>
+        </View>
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -277,8 +287,12 @@ export function Button({
   disabled?: boolean;
 }) {
   const color = kind === "danger" ? colors.down : colors.text;
+  // The button stays above the keyboard while the box over it is in use.
+  const self = useRef<ViewInstance>(null);
+  useFormButton(self, kind === "primary");
   return (
     <Pressable
+      ref={self}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={title}
@@ -358,6 +372,7 @@ export function Field({
   testID: string;
   ref?: Ref<TextInputInstance>;
 } & TextInputProps) {
+  const box = useTypingBox();
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -369,6 +384,14 @@ export function Field({
         placeholderTextColor={colors.text3}
         style={[styles.input, style]}
         {...input}
+        onFocus={(event) => {
+          box.typing();
+          input.onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          box.done();
+          input.onBlur?.(event);
+        }}
       />
     </View>
   );
@@ -595,6 +618,12 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
   top: { backgroundColor: colors.bg },
   scroll: { flexGrow: 1, paddingBottom: 28 },
+  bar: {
+    backgroundColor: colors.bg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+    paddingVertical: 10,
+  },
   column: {
     width: "100%",
     maxWidth: MAX_WIDTH,

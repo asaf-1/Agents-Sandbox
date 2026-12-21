@@ -102,15 +102,11 @@ Pipeline: `senior leader -> pod plan -> planner/generator or diagnostician -> (h
 
 ## 7. Codex and skill support
 
-The Claude custom-agent surface and Codex skill surface are both supported:
+| Surface             | Path                                              | Use                                                             |
+| ------------------- | ------------------------------------------------- | --------------------------------------------------------------- |
+| Claude custom agent | `.claude/agents/playwright-test-senior-leader.md` | Use from a Claude-compatible harness as the senior leader agent |
 
-| Surface             | Path                                              | Use                                                                                 |
-| ------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Claude custom agent | `.claude/agents/playwright-test-senior-leader.md` | Use from a Claude-compatible harness as the senior leader agent                     |
-| Codex skill         | `.agents/skills/senior-leader/SKILL.md`           | Use from Codex as the senior leader pod-orchestration workflow                      |
-| Claude skill mirror | `.claude/skills/senior-leader/SKILL.md`           | Use where Claude slash/skill workflows are preferred over the custom-agent registry |
-
-The skill files do not replace `.claude/agents/`; they give Codex and Claude a shared operator workflow for the same senior-leader pattern.
+The skills are private since 2026-12-21 (the user's word): the Codex and Claude skill copies of this workflow, like every skill but `/bug-hunt`, stay on the maintainer's PC and are not in git.
 
 ## Canonical source note
 

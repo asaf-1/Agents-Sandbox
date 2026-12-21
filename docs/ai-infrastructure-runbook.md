@@ -273,42 +273,11 @@ npm.cmd run review:claude:pull -- --pr <number>
 
 ## 10. Skills Catalog
 
-Codex skills live under `.agents/skills/`. Claude mirrors live under `.claude/skills/`.
-Three are Claude only, adapted from [mattpocock/skills](https://github.com/mattpocock/skills)
-(MIT; the credit is at the bottom of each file) and run only when typed:
-`diagnosing-bugs`, `grill-me` and `wait-what`.
-
-| skill             | use                                                                                                                                                |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `senior-leader`   | decompose mixed work into creation, recovery, reporting, and governance pods                                                                       |
-| `qa-run`          | run a named Playwright suite and report failures; "mobile" runs the phone apps' Appium tests (`npm run test:mobile`, `npm run test:mobile:runner`) |
-| `docker-runtime`  | maintain Dockerfiles, Compose, runner dependencies, and CI portability                                                                             |
-| `bug-report`      | confirm a defect and write local-only bug evidence                                                                                                 |
-| `incident-note`   | write an Obsidian incident/healing note                                                                                                            |
-| `new-page`        | scaffold page object, profile, contract, and fixture wiring                                                                                        |
-| `next-phase`      | advance the multi-agent orchestration roadmap                                                                                                      |
-| `snapshot`        | write cold-resume session state before handoff or stop                                                                                             |
-| `docs`            | save the session: rewrite `obsidian-vault/STATUS.md` + archive a snapshot                                                                          |
-| `recall`          | read `STATUS.md`, check it against live git/GitHub, report where to resume                                                                         |
-| `diagnosing-bugs` | a hard bug: a command that fails on it, shrink, ranked guesses, then fix + guard test on the user's word; planted bugs are never fixed             |
-| `grill-me`        | interview the user in rounds of numbered questions until every decision in a plan is made; changes nothing                                         |
-| `wait-what`       | re-explain the last message: the point first, short plain sentences                                                                                |
-
-Invocation examples:
-
-```text
-Use the senior-leader skill to plan <goal>.
-Use the qa-run skill to run all tests.
-Use the snapshot skill for <title>.
-```
-
-Claude slash/skill surfaces may use:
-
-```text
-/senior-leader <goal>
-/qa-run all
-/snapshot <title>
-```
+The skills are private since 2026-12-21: they stay on the maintainer's PC
+(`.gitignore`), and git keeps only one, `/bug-hunt`
+(`.claude/skills/bug-hunt/`, see [the bug hunt](features/bug-hunt.md)). The six
+agents in `.claude/agents/` stay in the repository (section 6 of
+`obsidian-vault/10 Agent Roster.md`).
 
 ### Review skills (Claude Code built-ins)
 

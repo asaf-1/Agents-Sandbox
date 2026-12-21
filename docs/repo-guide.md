@@ -13,7 +13,7 @@ flows are named.
 
 ## AI Agents
 
-This repo is wired for the official Playwright agents plus three custom siblings, addressable from a Claude Code / VS Code / OpenCode harness through the `playwright-test` MCP server (`.mcp.json`). The senior-leader workflow is also exposed to Codex through `.agents/skills/senior-leader/SKILL.md` and mirrored for Claude skills in `.claude/skills/senior-leader/SKILL.md`:
+This repo is wired for the official Playwright agents plus three custom siblings, addressable from a Claude Code / VS Code / OpenCode harness through the `playwright-test` MCP server (`.mcp.json`):
 
 - **senior leader** (custom) — flattens work into AI-native pods, writes specialist handoff briefs, and sets validation/closeout gates
 - **planner** — explores the app and writes a test plan to `specs/`
@@ -22,7 +22,7 @@ This repo is wired for the official Playwright agents plus three custom siblings
 - **diagnostician** (custom) — read-only RCA: evidence + classification → heal-vs-report verdict
 - **reporter** (custom) — persists a local bug record + Obsidian incident/healing note
 
-Pipeline: `senior leader → pod plan → planner/generator or diagnostician → (healer | reporter)`. Drift (a renamed control, slow/flaky data, a 4xx/5xx, a 401/403) is healed; by-design defects are reported. The agents fix the **tests**, never the app. Claude agent definitions live in `.claude/agents/`; Codex-facing reusable workflows live in `.agents/skills/`. For a complete, workspace-agnostic walkthrough (installation, terminology, seed, `storageState`, flag store, RBAC, and the full agent definitions) see **`md/PORTABLE_AGENT_ADOPTION_GUIDE.md`**; this repo's specifics are in `md/PLAYWRIGHT_AGENTS_ADOPTION_PLAN.md` and `md/PLAYGROUND_EXPANSION_DESIGN.md`.
+Pipeline: `senior leader → pod plan → planner/generator or diagnostician → (healer | reporter)`. Drift (a renamed control, slow/flaky data, a 4xx/5xx, a 401/403) is healed; by-design defects are reported. The agents fix the **tests**, never the app. Claude agent definitions live in `.claude/agents/`. For a complete, workspace-agnostic walkthrough (installation, terminology, seed, `storageState`, flag store, RBAC, and the full agent definitions) see **`md/PORTABLE_AGENT_ADOPTION_GUIDE.md`**; this repo's specifics are in `md/PLAYWRIGHT_AGENTS_ADOPTION_PLAN.md` and `md/PLAYGROUND_EXPANSION_DESIGN.md`.
 
 ## What Is In The Repo
 
@@ -253,7 +253,6 @@ Note the argument is the flow **id** (`group-sanity`), not the display name
   node scripts/bug-reporting/run-local-bug-report.js --manual-url /product/sku-123?state=broken --expect-text "Dynamic product output backed by the local validation API."
   ```
 
-- The `/bug-report` skill wraps the same runner through `.claude/skills/bug-report/SKILL.md`.
 - Local bug records are written under `obsidian-vault/Reports/Bug Reports/` and evidence is written under `.artifacts/bug-reports/`.
 - The tracker never opens external tickets in v1. It confirms the defect on the initial detection plus 3 reruns before creating or updating a local bug record.
 - The storage boundary is additive and future-ready: a later Jira adapter can be added without rewriting the core confirmation or dedupe flow.
@@ -292,7 +291,7 @@ npm run obsidian:closeout -- --title <title> --summary <summary>
 - Keep repo-wide rules in `AGENTS.md`
 - Keep shared project knowledge in `obsidian-vault/`
 - Keep scoped implementation notes in `obsidian-vault/Tasks/`
-- Use `.agents/skills/senior-leader/SKILL.md` for Codex-side pod orchestration; use `.claude/agents/playwright-test-senior-leader.md` for Claude custom-agent orchestration
+- Use `.claude/agents/playwright-test-senior-leader.md` for pod orchestration
 - The current source-of-truth task note is `obsidian-vault/Tasks/010 CSS Polish.md` for the CSS-only visual polish slice; the GitHub automation note remains `obsidian-vault/Tasks/009 GitHub Pre-Merge Review and Canary.md`, and the latest product expansion note remains `obsidian-vault/Tasks/008 Agents Playground Auth RBAC and Agent Roster.md`
 - The main operator guide is `obsidian-vault/06 Agents-Sandbox Guide.md`
 - The local/private bug-reporting reference note is `md/BUG_REPORTING_GUIDE.md` for bug lifecycle, severity, escalation, and future bug-reporting-agent workflow ideas
@@ -361,10 +360,6 @@ npm run obsidian:closeout -- --title <title> --summary <summary>
 - `framework/data/scenarioPayloads.ts`: reusable API payloads for positive and negative coverage
 - `framework/reporting/scenarioArtifacts.ts`: explicit scenario report, screenshot, and ownership-tracked trace writing
 - `scripts/bug-reporting/`: standalone local bug-report runner and additive validation script
-- `.agents/skills/senior-leader/SKILL.md`: Codex-side senior-leader pod orchestration workflow
-- `.claude/skills/senior-leader/SKILL.md`: Claude skill mirror for the senior-leader workflow
-- `.claude/skills/bug-report/SKILL.md`: local-only `/bug-report` workflow for confirmed bug tracking
-- `.claude/skills/{diagnosing-bugs,grill-me,wait-what}/SKILL.md`: Claude-only skills adapted from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, credit in each file): a strict bug-diagnosis loop, a question-by-question plan interview, and a plain re-explanation of the last message
 - `pipeline.config.json`: root pipeline policy; `preMerge.dockerEnabled` and `postMerge.dockerEnabled` independently restore Docker for each stage (both currently `false`)
 - `.claude/agents/`: the six QA agents — official `playwright-test-{planner,generator,healer}` + custom `playwright-test-{senior-leader,diagnostician,reporter}`
 - `tests/e2e/auth.setup.ts`: mints the back-office Admin session for real `storageState`, consumed by the `authenticated` Playwright project

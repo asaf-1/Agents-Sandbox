@@ -82,6 +82,15 @@ terraform/agents-playground-config
 # from this folder on the PC. Never pushed.
 /QA-CONTRACT.md
 
+# The skills are private (the user's word, 2026-12-21: "they are priovate to
+# our eyes only"): every Claude skill but /bug-hunt, every Codex copy, and the
+# /user-story agent's phone helper stay on this PC. /bug-hunt and the six agents
+# in .claude/agents/ stay public.
+/.claude/skills/*
+!/.claude/skills/bug-hunt/
+/.agents/skills/
+/scripts/user-story/
+
 # Local scratch folder, at the user's request 2026-10-16. Nothing in it is
 # shared; it stays on this machine.
 /tmp/

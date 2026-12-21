@@ -198,7 +198,7 @@ Their demos run on Sandbox Bank's own pages: the planted Refresh-to-Reload
 rename, a broken product page, an orders outage, and a price that breaks its
 API schema.
 
-Definitions live in `.claude/agents/` (Claude) and `.agents/skills/` (Codex).
+Definitions live in `.claude/agents/`.
 Details in [`docs/repo-guide.md`](docs/repo-guide.md#ai-agents).
 
 ## Remote test runner

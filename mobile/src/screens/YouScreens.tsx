@@ -27,6 +27,8 @@ import {
 } from "../youApi";
 import { useSession } from "../session";
 import { useLoad } from "../useLoad";
+// Whether the keyboard is up: Save then sits right above it.
+import { useKeyboardUp } from "../components/keyboard";
 import { longDay, money, setMoneyFormat } from "../money";
 import {
   Button,
@@ -108,12 +110,34 @@ export function EditProfileScreen() {
     }
   }
 
+  // Five boxes and Country are taller than the room above the keyboard, so
+  // while the keyboard is up, the message and Save sit in the bar right above it.
+  const typing = useKeyboardUp();
+  const action = (
+    <>
+      <ErrorText testID="profile-error" message={problem} />
+      {saved ? (
+        <Text style={styles.ok} testID="profile-saved">
+          Saved.
+        </Text>
+      ) : null}
+      <Button
+        testID="profile-save"
+        title="Save"
+        icon={Save}
+        busy={busy}
+        onPress={save}
+      />
+    </>
+  );
+
   return (
     <Screen
       testID="edit-profile-page"
       header={
         <Header title="Edit profile" onBack={() => navigation.goBack()} />
       }
+      bar={typing ? action : undefined}
     >
       <Field
         testID="profile-full-name"
@@ -175,19 +199,7 @@ export function EditProfileScreen() {
           ))
         : null}
 
-      <ErrorText testID="profile-error" message={problem} />
-      {saved ? (
-        <Text style={styles.ok} testID="profile-saved">
-          Saved.
-        </Text>
-      ) : null}
-      <Button
-        testID="profile-save"
-        title="Save"
-        icon={Save}
-        busy={busy}
-        onPress={save}
-      />
+      {typing ? null : action}
     </Screen>
   );
 }

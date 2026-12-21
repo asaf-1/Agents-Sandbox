@@ -31,7 +31,9 @@ German style and Home shows `34.840,00 €` and `13. Dez.`. Nothing is fixed in
 the app: every balance, rate, price and limit comes from the bank.
 
 On the transfer form, the keyboard's **Next** key moves to the next box and
-**Done** closes it. A link can open a screen:
+**Done** closes it. On every screen with boxes, the box in use and the button
+that sends its form stay above the keyboard; on the two forms taller than the
+screen, Loans and Edit profile, the button sits in a bar right above it. A link can open a screen:
 `sandboxbank://open?screen=cards` opens Cards (signed out, it asks for the
 sign-in first, then opens Cards); `mobile/src/links.ts` lists the screens a
 link may name.
@@ -86,7 +88,14 @@ npm run test:mobile
 - **No waiting by the clock:** a test waits for the element or the answer it
   needs, never for a fixed time.
 
-The 34 tests (`tests/mobile/*.spec.ts`) cover:
+<p align="center">
+  <img src="../assets/mobile-tests.gif" alt="The phone tests running on the emulator: signing in, the profile and Android's permission question, signing out, Home with its balances, the shop's products" width="280" />
+</p>
+<p align="center">
+  <sub>A real run of the tests on the emulator, at double speed.</sub>
+</p>
+
+The 37 tests (`tests/mobile/*.spec.ts`) cover:
 
 | Area             | What the tests check                                                                                                         |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -96,6 +105,7 @@ The 34 tests (`tests/mobile/*.spec.ts`) cover:
 | History          | The first of 30 deposits, found by scrolling and Show older                                                                  |
 | Scrolling        | Scrolling down and back never refreshes a long list; pulling down from the top does, once                                    |
 | Send money       | A transfer with its receipt and both new balances; more than the balance refused; Next, Done and Back                        |
+| The keyboard     | On each of the 13 forms, every box in turn: the box and its form's button are both above the keyboard                        |
 | Cards            | The Freeze switch freezes the card at the bank, and back                                                                     |
 | Android's Back   | Every screen behind More, Pay and Home; from a tab to Home; from Home out of the app and back, signed in                     |
 | The phone itself | Turning it sideways keeps the form; the Home button and back; closing and reopening (still signed in)                        |
@@ -134,7 +144,7 @@ Then:
 The first run installs the app's packages (in `mobile/`, never the root's) and
 Appium's Android driver, and builds the app: a few minutes. After that, a
 rebuild after an app change takes about a minute and a half (three when
-`app.json` changed), and all 34 tests about 14 minutes on a running emulator
+`app.json` changed), and all 37 tests about 15 minutes on a running emulator
 (measured 2026-12-20). The Python tests
 need the repo's Python set up once (`npm run py:setup`); the first run then
 installs their pinned packages (`config/python-mobile-requirements.txt`, every

@@ -11,7 +11,6 @@ import {
   KeyboardAvoidingView,
   Pressable,
   RefreshControl,
-  ScrollView,
   Text,
   TextInput,
   View,
@@ -20,6 +19,7 @@ import {
   type StyleProp,
   type TextInputInstance,
   type TextInputProps,
+  type ViewInstance,
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -33,6 +33,7 @@ import { useRunner, nameOf } from "../store";
 import { clock, isActive, OUTCOMES, secondsOf } from "../runs";
 import { useTick } from "../hooks";
 import { useStyles } from "./styles";
+import { KeyboardScroll, useFormButton, useTypingBox } from "./keyboard";
 
 // Moving between screens, typed.
 export const useNav = () => useNavigation<NativeStackNavigationProp<Root>>();
@@ -208,7 +209,7 @@ export function Page({
   const insets = useSafeAreaInsets();
   const pull = usePull(!!refreshing, onRefresh ?? (() => {}));
   return (
-    <ScrollView
+    <KeyboardScroll
       testID={testID}
       style={styles.fill}
       contentContainerStyle={{
@@ -218,7 +219,7 @@ export function Page({
       {...(onRefresh ? pull : {})}
     >
       <View style={styles.column}>{children}</View>
-    </ScrollView>
+    </KeyboardScroll>
   );
 }
 
@@ -543,6 +544,9 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors, styles } = useStyles();
+  // The button stays above the keyboard while the box over it is in use.
+  const self = useRef<ViewInstance>(null);
+  useFormButton(self, kind === "main");
   // The text on it, and its colour while a finger is on it.
   const ink = {
     main: colors.accentInk,
@@ -556,6 +560,7 @@ export function Button({
   }[kind];
   return (
     <Pressable
+      ref={self}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={title}
@@ -604,6 +609,7 @@ export function Field({
   const { colors, styles } = useStyles();
   const [on, setOn] = useState(false);
   const [seen, setSeen] = useState(false);
+  const box = useTypingBox();
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -625,9 +631,17 @@ export function Field({
           placeholderTextColor={colors.ink3}
           secureTextEntry={secret && !seen}
           style={styles.searchInput}
-          onFocus={() => setOn(true)}
-          onBlur={() => setOn(false)}
           {...input}
+          onFocus={(event) => {
+            setOn(true);
+            box.typing();
+            input.onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setOn(false);
+            box.done();
+            input.onBlur?.(event);
+          }}
         />
         {secret ? (
           <RoundButton

@@ -6,7 +6,7 @@
 // "Update required" and nothing else.
 
 // React, the phone's clock bar, the safe area, navigation, and the icons.
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -166,6 +166,32 @@ function TabsScreen() {
   );
 }
 
+// The live runner is on a free server that sleeps when nobody uses it, and its
+// first answer can take up to a minute while it wakes (Part 7 of
+// md/plans/runner-app-plan.md). A spinner alone looks broken, so after a few
+// seconds the first screen says what is going on.
+const WAKING_AFTER_MS = 3000;
+function Waking() {
+  const colors = useColors();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), WAKING_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!slow) return null;
+  return (
+    <View style={styles.waking} testID="boot-waking">
+      <Text style={[styles.wakingTitle, { color: colors.ink }]}>
+        Waking up the test runner
+      </Text>
+      <Text style={[styles.wakingText, { color: colors.ink2 }]}>
+        When nobody has used it for a while it goes to sleep, and the first
+        answer can take up to a minute.
+      </Text>
+    </View>
+  );
+}
+
 export default function App() {
   const colors = useColors();
   const dark = useIsDark();
@@ -202,6 +228,7 @@ export default function App() {
           testID="boot-screen"
         >
           <ActivityIndicator color={colors.ink2} />
+          <Waking />
         </View>
       ) : session === null ? (
         <AuthScreen />
@@ -228,6 +255,23 @@ export default function App() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  waking: {
+    marginTop: 20,
+    paddingHorizontal: 32,
+    alignItems: "center",
+    gap: 6,
+  },
+  wakingTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: 17,
+    textAlign: "center",
+  },
+  wakingText: {
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
+  },
   bar: { flexDirection: "row", borderTopWidth: 1 },
   tab: {
     flex: 1,

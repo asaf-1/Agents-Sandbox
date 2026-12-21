@@ -54,7 +54,7 @@ feature branch
 Daily Regression runs independently at 05:00 UTC.
 ```
 
-The suite is **827 Playwright tests (825 pass / 2 skip) + 18 Vitest**. A clean checkout is green because
+The suite is **828 Playwright tests (826 pass / 2 skip) + 18 Vitest**. A clean checkout is green because
 `obsidian-vault/Tasks/` is tracked (see [[08 Vault Dependency Map]] for the one HARD seam).
 
 ---

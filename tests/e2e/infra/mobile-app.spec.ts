@@ -365,7 +365,7 @@ test.describe("The phone app's quick guards", () => {
   // are real, and Start run in the runner's starts a real run on GitHub.
   test("no test and no workflow ever touches a live app", () => {
     expected(
-      "only scripts/mobile/test.js --live makes one, through npm run mobile:live and mobile:runner:live; nothing in .github/workflows, tests/ or framework/ names those, their files or their Android ids",
+      "only scripts/mobile/test.js --live makes one, through npm run mobile:live, mobile:runner:live and mobile:runner:phone; nothing in .github/workflows, tests/ or framework/ names those, their files or their Android ids",
     );
     const scripts: Record<string, string> = JSON.parse(
       read("package.json"),
@@ -374,12 +374,13 @@ test.describe("The phone app's quick guards", () => {
       scripts[name].includes("--live"),
     );
     fact("commands", makers);
-    expect(makers, "two commands make a live app").toEqual([
+    expect(makers, "three commands make a live app").toEqual([
       "mobile:live",
       "mobile:runner:live",
+      "mobile:runner:phone",
     ]);
     const live =
-      /mobile:(?:runner:)?live|APP_TARGET|artifacts\/live|(?:sandboxbank|testrunner)\.live/;
+      /mobile:(?:runner:)?live|mobile:runner:phone|APP_TARGET|artifacts\/live|phone-key|(?:sandboxbank|testrunner)\.live/;
     const self = "tests/e2e/infra/mobile-app.spec.ts";
     const named = filesUnder(".github/workflows", "tests", "framework")
       .filter((file) => /\.(?:ts|js|py|ya?ml|ini|json)$/.test(file))
@@ -491,13 +492,18 @@ test.describe("The test runner app's quick guards", () => {
   // or git, and the app talks to the runner on this PC only.
   test("the app stays out of the Docker images and git, and calls only the runner on this PC", () => {
     expected(
-      "the root .dockerignore lists mobile-runner; mobile-runner/.gitignore lists /android, /.android-local and *.apk; Appium's driver goes to mobile/.appium/, which git ignores; the app's only address is http://127.0.0.1:4300, and src/address.live.ts's is https://agents-playground-test-runner.onrender.com, read only when APP_TARGET is live",
+      "the root .dockerignore lists mobile-runner; mobile-runner/.gitignore lists /android, /.android-local, /.phone-key (the phone app's signing key) and *.apk; Appium's driver goes to mobile/.appium/, which git ignores; the app's only address is http://127.0.0.1:4300, and src/address.live.ts's is https://agents-playground-test-runner.onrender.com, read only when APP_TARGET is live",
     );
     expect(entries(".dockerignore"), "no image needs the app").toContain(
       "mobile-runner",
     );
     const gitIgnore = entries("mobile-runner/.gitignore");
-    for (const entry of ["/android", "/.android-local", "*.apk"]) {
+    for (const entry of [
+      "/android",
+      "/.android-local",
+      "/.phone-key",
+      "*.apk",
+    ]) {
       expect(gitIgnore, `${entry} stays out of git`).toContain(entry);
     }
     // The test tools are in mobile/ and serve both apps.
@@ -531,6 +537,52 @@ test.describe("The test runner app's quick guards", () => {
       "mobile-runner",
       "the runner",
       "test-runner/src/app-version.js",
+    );
+  });
+});
+
+test.describe("Both phone apps' typing screens", () => {
+  // The keyboard covered the boxes under the one in use and the form's button,
+  // in both apps (Asaf, 2026-12-20: "the kebord hide the buttons"). Each app's
+  // src/components/keyboard.tsx fixes it for every list that scrolls in a
+  // KeyboardScroll; the phone tests (keyboard.spec.ts in tests/mobile and
+  // tests/mobile-runner) check it on every typing screen. This keeps the fix in
+  // place between those runs: a text box in a plain ScrollView, a button or a
+  // box that no longer reports to it, or the two copies drifting apart.
+  test("every list with a text box keeps the box and its button above the keyboard", () => {
+    expected(
+      "in mobile/ and mobile-runner/, no text box is inside a plain ScrollView; Button and Field report to KeyboardScroll; the two keyboard.tsx are the same under their first lines",
+    );
+    const typing = /<(?:Field|TextInput|SearchBox)\b/;
+    for (const app of ["mobile", "mobile-runner"] as const) {
+      // A text box between <ScrollView and </ScrollView>; one above a list
+      // that scrolls (the console output's search) stays put and is fine.
+      const plain = appFiles(app).filter(
+        (file) =>
+          !file.endsWith("/keyboard.tsx") &&
+          (read(file).match(/<ScrollView\b[\s\S]*?<\/ScrollView>/g) ?? []).some(
+            (list) => typing.test(list),
+          ),
+      );
+      fact(`${app}: text boxes in a plain ScrollView`, plain);
+      expect(
+        plain,
+        `${app}: every list with a text box is a KeyboardScroll`,
+      ).toEqual([]);
+      const ui = read(`${app}/src/components/ui.tsx`);
+      expect(ui, `${app}: its buttons say where they are`).toMatch(
+        /useFormButton\(self, kind === "(?:primary|main)"\)/,
+      );
+      expect(ui, `${app}: its boxes say when they are in use`).toMatch(
+        /box\.typing\(\)/,
+      );
+    }
+    const code = (app: App) => {
+      const text = read(`${app}/src/components/keyboard.tsx`);
+      return text.slice(text.indexOf("\nimport"));
+    };
+    expect(code("mobile"), "the two apps' keyboard.tsx are the same").toBe(
+      code("mobile-runner"),
     );
   });
 });

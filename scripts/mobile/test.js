@@ -18,6 +18,12 @@
 //   npm run mobile:live, npm run mobile:runner:live
 //                                build the second version of either app, which
 //                                talks to the live site (Part 6c of that plan)
+//   npm run mobile:runner:phone  the same Test Runner Live for a real Android
+//                                phone (Part 7): its chip (arm64) and the
+//                                emulator's, to check it there first, signed with
+//                                a key of its own kept in mobile-runner/.phone-key/
+//                                (made on the first build, never in git), and
+//                                copied to the Desktop
 //
 // There are two apps: the bank's, in mobile/, and the test runner's, in
 // mobile-runner/ (--runner). The test tools (Appium, WebdriverIO) are in
@@ -50,6 +56,14 @@ const ROOT = path.resolve(__dirname, "..", "..");
 const MOBILE = path.join(ROOT, "mobile");
 const runnerApp = process.argv.includes("--runner");
 const live = process.argv.includes("--live");
+// --phone: the live app for a real phone (with --runner --live only).
+const phone = process.argv.includes("--phone");
+if (phone && !(live && process.argv.includes("--runner"))) {
+  console.error(
+    "--phone builds the Test Runner's live app: use npm run mobile:runner:phone",
+  );
+  process.exit(1);
+}
 const buildOnly = live || process.argv.includes("--build");
 const APP = runnerApp ? path.join(ROOT, "mobile-runner") : MOBILE;
 const ANDROID_DIR = path.join(APP, "android");
@@ -76,6 +90,18 @@ const LIVE_APK = path.join(
   runnerApp ? "TestRunnerLive.apk" : "SandboxBankLive.apk",
 );
 const PARKED_DIR = path.join(APP, ".android-local");
+// The phone app's signing key and its password, made once on this PC and kept
+// out of git (mobile-runner/.gitignore): every update must be signed with the
+// same key, or the phone refuses it. The signed app, and its copy on the Desktop.
+const KEY_DIR = path.join(APP, ".phone-key");
+const KEY_FILE = path.join(KEY_DIR, "test-runner.jks");
+const KEY_PASSWORD = path.join(KEY_DIR, "password.txt");
+const PHONE_APK = path.join(ROOT, ".artifacts", "live", "TestRunner-phone.apk");
+const DESKTOP_APK = path.join(
+  require("node:os").homedir(),
+  "Desktop",
+  "TestRunner.apk",
+);
 
 // What the last build was made from (gitignored), and where Appium keeps its
 // driver: in the project, not the user's own folder.
@@ -327,9 +353,11 @@ function assemble() {
   // Windows may be set not to run programs from the current folder
   // (NoDefaultCurrentDirectoryInExePath). Only the emulator's chip type
   // (x86_64): about four times faster than all four, and the tests never run
-  // on a real phone.
+  // on a real phone. --phone: a real phone's (arm64) as well, so the very file
+  // that goes to the phone can be opened on the emulator first (the emulator
+  // can't run the phone's chip alone: it looks for its own).
   say(
-    `building the ${live ? "live " : ""}app (gradlew assembleRelease, for the emulator)`,
+    `building the ${live ? "live " : ""}app (gradlew assembleRelease, for ${phone ? "a real phone" : "the emulator"})`,
   );
   return run(
     path.join(ANDROID_DIR, isWindows ? "gradlew.bat" : "gradlew"),
@@ -337,7 +365,7 @@ function assemble() {
       "assembleRelease",
       "--no-daemon",
       "-Pkotlin.compiler.execution.strategy=in-process",
-      "-PreactNativeArchitectures=x86_64",
+      `-PreactNativeArchitectures=${phone ? "arm64-v8a,x86_64" : "x86_64"}`,
       "--console=plain",
     ],
     { cwd: ANDROID_DIR, env: { ...ENV, NODE_ENV: "production" } },
@@ -365,15 +393,79 @@ if (!live && (!fs.existsSync(APK) || last.all !== now.all)) {
   buildMinutes = minutesSince(buildStart);
 }
 
+// --phone: the signing key, made the first time (Java's keytool), with a random
+// password in a file next to it. Neither is ever printed or passed on a command
+// line: both tools read the password from the file.
+function phoneKey() {
+  if (fs.existsSync(KEY_FILE) && fs.existsSync(KEY_PASSWORD)) return 0;
+  say(
+    "making the phone app's signing key (once, kept in mobile-runner/.phone-key/)",
+  );
+  fs.mkdirSync(KEY_DIR, { recursive: true });
+  fs.writeFileSync(KEY_PASSWORD, crypto.randomBytes(24).toString("base64url"));
+  return run(path.join(JAVA, "bin", isWindows ? "keytool.exe" : "keytool"), [
+    "-genkeypair",
+    "-keystore",
+    KEY_FILE,
+    "-storetype",
+    "PKCS12",
+    "-storepass:file",
+    KEY_PASSWORD,
+    "-alias",
+    "test-runner",
+    "-keyalg",
+    "RSA",
+    "-keysize",
+    "2048",
+    "-validity",
+    "10000",
+    "-dname",
+    "CN=Test Runner, O=Agents-Sandbox",
+  ]);
+}
+
+// --phone: signs the built app with that key (the Android tools' apksigner,
+// newest build-tools), then checks the signature.
+function signForPhone() {
+  const tools = path.join(SDK, "build-tools");
+  const newest = fs
+    .readdirSync(tools)
+    .filter((name) => /^\d/.test(name))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .pop();
+  const apksigner = path.join(
+    tools,
+    newest,
+    isWindows ? "apksigner.bat" : "apksigner",
+  );
+  fs.mkdirSync(path.dirname(PHONE_APK), { recursive: true });
+  const signed = run(apksigner, [
+    "sign",
+    "--ks",
+    KEY_FILE,
+    "--ks-pass",
+    `file:${KEY_PASSWORD}`,
+    "--out",
+    PHONE_APK,
+    APK,
+  ]);
+  if (signed !== 0) return signed;
+  return run(apksigner, ["verify", "--print-certs", PHONE_APK]);
+}
+
 // --live: the second version of the app. The tests' Android project is put aside
 // and comes back whatever happens, so their app is never the live one.
 if (live) {
   const buildStart = Date.now();
   let code = 1;
+  if (phone && phoneKey() !== 0) process.exit(1);
   if (fs.existsSync(ANDROID_DIR)) fs.renameSync(ANDROID_DIR, PARKED_DIR);
   try {
     code = prebuild() || assemble();
-    if (code === 0) {
+    if (code === 0 && phone) {
+      code = signForPhone();
+      if (code === 0) fs.copyFileSync(PHONE_APK, DESKTOP_APK);
+    } else if (code === 0) {
       fs.mkdirSync(path.dirname(LIVE_APK), { recursive: true });
       fs.copyFileSync(APK, LIVE_APK);
     }
@@ -383,7 +475,9 @@ if (live) {
   }
   if (code !== 0) process.exit(code);
   say(
-    `${path.relative(ROOT, LIVE_APK)} is ready, build ${minutesSince(buildStart)} min`,
+    phone
+      ? `${DESKTOP_APK} is ready for the phone, build ${minutesSince(buildStart)} min`
+      : `${path.relative(ROOT, LIVE_APK)} is ready, build ${minutesSince(buildStart)} min`,
   );
   process.exit(0);
 }

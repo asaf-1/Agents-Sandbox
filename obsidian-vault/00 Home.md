@@ -29,7 +29,7 @@ This vault is the shared **second brain** for every agent and human on this proj
 ## Project Notes
 
 - [[01 Project Map]] — canonical code layout
-- [[02 Test Map]] — canonical test inventory (827 Playwright: 825 pass / 2 skip, 18 Vitest, 15 Python, 93 test runner, 34 bank app Appium + 3 phone Python, 34 Test Runner app Appium) + per-suite commands
+- [[02 Test Map]] — canonical test inventory (828 Playwright: 826 pass / 2 skip, 18 Vitest, 15 Python, 93 test runner, 37 bank app Appium + 3 phone Python, 38 Test Runner app Appium) + per-suite commands
 - [[03 Agent and Obsidian Workflow]] — how agents and the vault work together
 - [[04 Daily Regression Automation]] — scheduled regression _(CI/merge policy superseded by [[09 Infrastructure and CI Map]])_
 - [[05 Enterprise Infrastructure Rules]] — infra rules _(merge-gate policy superseded by [[09 Infrastructure and CI Map]])_
@@ -67,9 +67,10 @@ This vault is the shared **second brain** for every agent and human on this proj
 - `npm run start`
 - `npm run dev:all` (the app with its Insights service on 4175)
 - `npm run test:sanity`
-- `npm run test:mobile` (the phone app's 34 Appium tests on an Android emulator, on this PC only; `test:mobile:headed` shows the emulator) and `npm run test:mobile:py` (its 3 Python tests)
-- `npm run test:mobile:runner` (the Test Runner app's 34 Appium tests on the same emulator, each on a pretend runner of its own)
+- `npm run test:mobile` (the phone app's 37 Appium tests on an Android emulator, on this PC only; `test:mobile:headed` shows the emulator) and `npm run test:mobile:py` (its 3 Python tests)
+- `npm run test:mobile:runner` (the Test Runner app's 38 Appium tests on the same emulator, each on a pretend runner of its own)
 - `npm run mobile:live`, `npm run mobile:runner:live` (the second version of each phone app, which talks to the live site; for a person only, never a test)
+- `npm run mobile:runner:phone` (the Test Runner app for a real Android phone, signed with the key in `mobile-runner/.phone-key/`, copied to the Desktop as `TestRunner.apk`)
 - `npm run mobile:runner:build` (builds the test runner's phone app, `mobile-runner/`, for the emulator)
 - `npm run test:canary` (the bank canary, run after a merge)
 - `npm run k6:baseline` (k6 load test on a fresh bank on this PC; also `load`, `stress`, `spike`, `soak`, `breakpoint`; the test runner's Performance (k6) suites run them on GitHub)

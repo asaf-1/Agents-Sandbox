@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 313,
+    "flows": 314,
     "specFiles": 153,
-    "e2eTests": 826,
+    "e2eTests": 827,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15,
-    "mobileTests": 37
+    "mobileTests": 40
   },
   "flows": [
     {
@@ -67,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 826,
+      "testCount": 827,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -302,7 +302,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 115,
+      "testCount": 116,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -477,6 +477,7 @@
         "tests/mobile/deep-link.spec.ts",
         "tests/mobile/history-scroll.spec.ts",
         "tests/mobile/home.spec.ts",
+        "tests/mobile/keyboard.spec.ts",
         "tests/mobile/new-user.spec.ts",
         "tests/mobile/no-network.spec.ts",
         "tests/mobile/permission.spec.ts",
@@ -491,8 +492,8 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 34,
-      "specFileCount": 19,
+      "testCount": 37,
+      "specFileCount": 20,
       "maxShards": 1,
       "needsApp": false,
       "tags": [
@@ -2945,7 +2946,7 @@
       "id": "spec-infra-mobile-app",
       "kind": "spec",
       "name": "infra:mobile-app",
-      "description": "10 checks in tests/e2e/infra/mobile-app.spec.ts; under a minute",
+      "description": "11 checks in tests/e2e/infra/mobile-app.spec.ts; under a minute",
       "summary": "The phone apps' quick guards on the PR gate: the bank's app, mobile/ (Part 7 of md/plans/mobile-app-plan.md), and the test runner's, mobile-runner/ (Part 4 of md/plans/runner-app-plan.md).",
       "area": "infra",
       "runner": "playwright",
@@ -2954,7 +2955,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/mobile-app.spec.ts",
-      "testCount": 10,
+      "testCount": 11,
       "maxShards": 2,
       "needsApp": true,
       "tags": [
@@ -6093,6 +6094,26 @@
       "grep": "The test runner app's quick guards",
       "path": "tests/e2e/infra/mobile-app.spec.ts",
       "testCount": 4,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "suite-infra-mobile-app-both-phone-apps-typing-screens",
+      "kind": "suite",
+      "name": "infra:mobile-app > both-phone",
+      "description": "1 check in \"Both phone apps' typing screens\"; seconds",
+      "title": "Both phone apps' typing screens",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/mobile-app.spec.ts"
+      ],
+      "grep": "Both phone apps' typing screens",
+      "path": "tests/e2e/infra/mobile-app.spec.ts",
+      "testCount": 1,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

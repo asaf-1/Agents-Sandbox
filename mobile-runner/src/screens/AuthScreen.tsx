@@ -4,7 +4,6 @@
 import { useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -16,6 +15,7 @@ import { signIn, signUp } from "../api";
 import { loadSession, useRunner } from "../store";
 import { fonts, MAX_WIDTH, useColors } from "../theme";
 import { Button, ErrorText, Field, Lede, Segments } from "../components/ui";
+import { KeyboardScroll } from "../components/keyboard";
 
 type Tab = "signin" | "signup";
 
@@ -66,7 +66,7 @@ export function AuthScreen() {
       style={[styles.screen, { backgroundColor: colors.bg }]}
       behavior="padding"
     >
-      <ScrollView
+      <KeyboardScroll
         testID="auth-screen"
         contentContainerStyle={[
           styles.content,
@@ -165,7 +165,7 @@ export function AuthScreen() {
             />
           </>
         )}
-      </ScrollView>
+      </KeyboardScroll>
     </KeyboardAvoidingView>
   );
 }

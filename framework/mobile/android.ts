@@ -4,8 +4,9 @@
 // in front. Every wait here is for the real thing (an element, an answer from
 // Android), never a pause (the iron rule against flaky tests, 2026-12-13).
 
-// The app's Android id.
+// The app's Android id, and adb, for where the keyboard is.
 import { APP_ID } from "./app";
+import { adb } from "./adb";
 
 // Scrolls the screen's scrolling part, down (or up) only, until the element
 // with this testID is on the screen, and returns it. Android only shows
@@ -159,6 +160,86 @@ export function keyboardShown(): Promise<boolean> {
 // it, and asking to hide a closed one is an error).
 export async function hideKeyboardIfShown(): Promise<void> {
   if (await driver.isKeyboardShown()) await driver.hideKeyboard();
+}
+
+// Where the keyboard's top edge is, in the screen's pixels; null while no
+// keyboard is open. Android tells it: the keyboard's window starts at `frame`,
+// and it covers everything from `mGivenContentInsets`' top down.
+export function keyboardTop(): number | null {
+  const window = adb("shell", "dumpsys", "window", "InputMethod");
+  const frame = /\bframe=\[\d+,(\d+)\]/.exec(window);
+  const covered = /mGivenContentInsets=\[\d+,(\d+)\]/.exec(window);
+  if (!frame || !covered || Number(covered[1]) === 0) return null;
+  return Number(frame[1]) + Number(covered[1]);
+}
+
+// Waits until the keyboard is open and every element named is whole and above
+// it, so a person sees it without scrolling. One the keyboard covers, even in
+// part, ends at the keyboard's top exactly (Android cuts it there), so it must
+// end above it. Fails with what it found.
+export async function seenOverKeyboard(
+  testIDs: string[],
+  why: string,
+): Promise<void> {
+  let found = "";
+  await driver
+    .waitUntil(
+      async () => {
+        const top = (await driver.isKeyboardShown()) ? keyboardTop() : null;
+        if (top === null) {
+          found = "no keyboard open";
+          return false;
+        }
+        const hidden: string[] = [];
+        for (const testID of testIDs) {
+          const element = $(`id=${testID}`);
+          const rect = (await element.isDisplayed())
+            ? await driver.getElementRect(await element.elementId)
+            : null;
+          if (!rect || rect.height <= 0 || rect.y + rect.height >= top)
+            hidden.push(
+              rect
+                ? `${testID} (${rect.y} to ${rect.y + rect.height})`
+                : `${testID} (not on the screen)`,
+            );
+        }
+        found = hidden.length
+          ? `the keyboard starts at ${top}; covered: ${hidden.join(", ")}`
+          : "";
+        return hidden.length === 0;
+      },
+      { timeout: 8000, interval: 250, timeoutMsg: "never" },
+    )
+    .catch(() => {
+      throw new Error(`${why}: ${found}`);
+    });
+}
+
+// Scrolls to the form, then taps each box in turn, the way a person moves down
+// a form, and checks the box and the form's button are both in sight above the
+// keyboard each time.
+// `tall`: a form taller than the screen (the bank's Loans, Edit profile), where
+// a person closes the keyboard and scrolls down to each next box first.
+export async function typeDownTheForm(
+  boxes: string[],
+  button: string,
+  { tall = false }: { tall?: boolean } = {},
+): Promise<void> {
+  // The form is scrolled to first, with the keyboard closed, as a person does;
+  // after that nothing is scrolled by hand, unless the form is tall.
+  await scrollTo(boxes[0]);
+  for (const box of boxes) {
+    if (tall) {
+      await hideKeyboardIfShown();
+      await scrollTo(box);
+    }
+    await $(`id=${box}`).click();
+    await seenOverKeyboard(
+      [box, button],
+      `typing in ${box}, the box and ${button} are both in sight`,
+    );
+  }
+  await hideKeyboardIfShown();
 }
 
 // Presses the keyboard's action key (Next, Done…) in the box that has the

@@ -11,14 +11,14 @@
   "dependencies": {
     "@expo-google-fonts/inter": "0.4.3",
     "@expo-google-fonts/space-grotesk": "0.4.1",
-    "@react-navigation/bottom-tabs": "7.22.1",
-    "@react-navigation/native": "7.5.3",
-    "@react-navigation/native-stack": "7.21.2",
-    "expo": "58.1.2",
+    "@react-navigation/bottom-tabs": "7.24.0",
+    "@react-navigation/native": "7.5.5",
+    "@react-navigation/native-stack": "7.22.0",
+    "expo": "58.1.5",
     "expo-build-properties": "58.0.12",
     "expo-font": "58.0.12",
     "expo-status-bar": "58.0.6",
-    "lucide-react-native": "1.90.0",
+    "lucide-react-native": "1.96.0",
     "react": "19.3.1",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "5.11.1",
@@ -26,16 +26,23 @@
     "react-native-svg": "15.16.0"
   },
   "devDependencies": {
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@wdio/appium-service": "10.2.0",
     "@wdio/cli": "10.2.0",
     "@wdio/local-runner": "10.2.0",
     "@wdio/mocha-framework": "10.2.0",
     "@wdio/spec-reporter": "10.2.0",
     "appium": "4.1.0",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   },
   "overrides": {
-    "@react-navigation/elements": "2.9.46"
+    "@react-navigation/elements": "2.9.49",
+    "css-what": "^8.1.0",
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.23",
+    "parse5": "^8.1.1",
+    "react-native-svg": {
+      "css-select": "^7.0.0"
+    }
   }
 }

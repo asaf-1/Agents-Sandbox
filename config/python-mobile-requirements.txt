@@ -9,22 +9,23 @@
 # updater's wait), except where the Python suite pins the same package: there
 # it is the suite's version, so installing these never moves one of its pins
 # (idna 3.20, not 3.21, on 2026-12-14; both files moved to 3.22 together on
-# 2026-12-18). The updater and Dependabot don't edit this file; a bump is done
-# by hand.
+# 2026-12-18). Appium-Python-Client, selenium and urllib3 moved to their newest
+# releases on 2026-12-25. The updater and Dependabot don't edit this file; a
+# bump is done by hand.
 
 # Appium's Python client (the Appium project, Apache 2.0), on Selenium (the
 # Software Freedom Conservancy, Apache 2.0).
-Appium-Python-Client==6.7.0 \
-    --hash=sha256:21f717b3beaf19966664432c2649d0414b5bc0b76950403047a1f8b2219a8dc3
-selenium==4.54.0 \
-    --hash=sha256:8345ac0da0f62171f234baf4e2f7b85a92a5aafa47f9a5be281e3a94137dcd7a
+Appium-Python-Client==6.7.12 \
+    --hash=sha256:3ed51c1721efc638ac8d4a48bee7189224b1019e8e2fa758ac2e212fce290493
+selenium==4.55.0 \
+    --hash=sha256:3fe8cd8ecf5412335ae3947d01f8dd304a1697871af2f09d0387ea614deb1844
 
 # What Selenium needs: certificates, HTTP (urllib3, with SOCKS proxies through
 # PySocks), WebSockets, and trio with its own parts.
 certifi==2026.11.20 \
     --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f
-urllib3==2.8.0 \
-    --hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3
+urllib3==2.8.1 \
+    --hash=sha256:12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435
 PySocks==1.7.1 \
     --hash=sha256:2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5
 websocket-client==1.9.2 \

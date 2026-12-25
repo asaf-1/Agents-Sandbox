@@ -255,10 +255,20 @@ export async function pressHome(): Promise<void> {
   await driver.execute("mobile: pressKey", { keycode: 3 });
 }
 
-// Brings the app back to the front, as tapping its icon does. The bank's app,
-// unless another id is given (the test runner's, framework/mobile/runnerApp.ts).
+// Brings the app back to the front, as tapping its icon does, and waits until
+// something of the app itself is on the screen. Android answers sooner: for
+// about half a second its own home screen is still there, and a test that
+// looked then took the home screen's lists for the app's (found 2026-12-25).
+// "In front" (appInFront) is not enough: Android says so before the app has
+// drawn anything. The bank's app, unless another id is given (the test
+// runner's, framework/mobile/runnerApp.ts).
 export async function bringAppBack(appId = APP_ID): Promise<void> {
   await driver.execute("mobile: activateApp", { appId });
+  const ofTheApp = `android=new UiSelector().packageName("${appId}")`;
+  await driver.waitUntil(async () => (await $$(ofTheApp).length) > 0, {
+    timeout: 30_000,
+    timeoutMsg: `${appId} was opened, but never came on the screen`,
+  });
 }
 
 // Closes the app completely, as swiping it away does.

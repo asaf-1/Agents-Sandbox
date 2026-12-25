@@ -68,7 +68,7 @@ fails if `mobile/app.json` would be refused by its own bank.
 ```
 npm run test:mobile
   → builds the app (only when its files changed)
-  → starts the emulator (only when none is running)
+  → starts the emulator (only when none is running), its Play Store off
   → WebdriverIO: starts a bank of the run's own on a free port
   → adb reverse: the phone's 127.0.0.1:4173 now reaches that bank
   → Appium (UiAutomator2) installs the app and drives it
@@ -86,7 +86,12 @@ npm run test:mobile
   again), and every run gets a fresh bank, the same rule as the website's
   tests.
 - **No waiting by the clock:** a test waits for the element or the answer it
-  needs, never for a fixed time.
+  needs, never for a fixed time. Opening the app is done when the app itself is
+  on the screen, not when Android says it was started.
+- **No surprise updates:** the emulator's Play Store updates the phone's own
+  apps about two minutes after every start, and when it updates Android's web
+  component, Android closes every app that uses it, in the middle of a test
+  too. So it is off while the tests run, and on again after them.
 
 <p align="center">
   <img src="../assets/mobile-tests.gif" alt="The phone tests running on the emulator: signing in, the profile and Android's permission question, signing out, Home with its balances, the shop's products" width="280" />

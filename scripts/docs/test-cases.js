@@ -19,8 +19,11 @@ const path = require("node:path");
 // Playwright's command line and the repository root, as the flow catalog uses
 // them.
 const { PLAYWRIGHT_CLI, REPO_ROOT } = require("../test-runner/catalog.js");
-// The TypeScript parser, to read each test's note and expected line.
-const ts = require("typescript");
+// The TypeScript parser, to read each test's note and expected line, and the
+// names of what it finds (since TypeScript 7 they are no longer in "typescript"
+// itself).
+const { API } = require("typescript/sync");
+const ts = require("typescript/ast");
 // Prettier, so the page is written already formatted and the check compares
 // like with like.
 const prettier = require("prettier");
@@ -80,15 +83,13 @@ function toPosix(value) {
   return String(value).replace(/\\/g, "/");
 }
 
-// Each spec file parsed once.
+// Each spec file parsed once, all by one parser, which ends with this program.
+const parser = new API();
 const parsed = new Map();
 function sourceOf(file) {
   if (!parsed.has(file)) {
     const text = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
-    parsed.set(
-      file,
-      ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true),
-    );
+    parsed.set(file, parser.createSourceFile(file, text).sourceFile);
   }
   return parsed.get(file);
 }
@@ -107,7 +108,7 @@ function testCall(source, line, column) {
         else if (!onLine) onLine = node;
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return exact || onLine;
@@ -160,7 +161,7 @@ function expectedIn(source, call) {
       text = textOf(source, node.arguments[0]);
       return;
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(call);
   return text.replace(/\s+/g, " ").trim();

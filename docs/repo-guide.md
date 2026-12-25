@@ -67,7 +67,7 @@ The AI agents' demos and the sanity, functional, non-functional and contract tes
 - **Phone app (`mobile/`):** Expo SDK 58, React Native 0.88, React Navigation 7; tested with Appium 4 (UiAutomator2 driver), WebdriverIO 10 and Mocha, on an Android emulator (Android Studio, Java 17).
 - **Test Runner app (`mobile-runner/`):** the same Expo, React Native and React Navigation, `react-native-svg` for its icons and charts, `expo-file-system` for the theme and run options it remembers.
 - **Formatting:** Prettier 3.
-- **CI/runtime:** GitHub Actions (PR validation, AI review gate, post-merge canary, main + daily regression, GHCR runner publish); Node 26 hosts, PR validation included; Docker runner image `Dockerfile.e2e` (Playwright 1.66.0) for containerized regression.
+- **CI/runtime:** GitHub Actions (PR validation, AI review gate, post-merge canary, main + daily regression, GHCR runner publish); Node 26 hosts, PR validation included; Docker runner image `Dockerfile.e2e` (Playwright 1.66.1) for containerized regression.
 
 ## Containerized with Docker
 

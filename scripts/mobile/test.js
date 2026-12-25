@@ -34,11 +34,13 @@
 // 3. Installs Appium's Android driver into mobile/.appium/ when missing.
 // 4. Builds the app (the APK) when its files changed since the last build.
 // 5. Starts the emulator when none is running, and waits until it has booted.
+//    The phone's Play Store is off while the tests run (its updates close apps).
 // 6. Runs WebdriverIO (framework/mobile/wdio.conf.ts): the run's own bank,
 //    adb reverse, Appium, the tests and their [RESULT] blocks. For --runner,
 //    wdio.runner.conf.ts: each test starts a test runner of its own.
-// 7. Stops what it started: the emulator (only if it started it) and adb's
-//    helper. Gradle runs with no daemon, so nothing of it stays behind.
+// 7. Turns the Play Store on again and stops what it started: the emulator
+//    (only if it started it) and adb's helper. Gradle runs with no daemon, so
+//    nothing of it stays behind.
 //
 // It prints how long each part took. This run's logs go to .artifacts/mobile/.
 
@@ -553,12 +555,39 @@ let emulatorMinutes = "0.0 (already running)";
 // Appium, when this script starts it for the Python tests.
 let appiumProcess = null;
 
-// Stops what this script started, once.
+// The phone's Play Store, off while the tests run and on again after them. About
+// two minutes after every start it updates the phone's own apps, and when it
+// updates Android's web component (WebView), Android closes every app that uses
+// it, the tested ones too: a sign-in was cut off in the middle and the phone's
+// home screen was there instead (found 2026-12-25). No test needs the store:
+// the apps are installed from this computer.
+const PLAY_STORE = "com.android.vending";
+let playStoreTurnedOff = false;
+function playStoreIsOn() {
+  return adb(["-s", serial, "shell", "pm", "list", "packages", "-e"])
+    .split(/\s+/)
+    .includes(`package:${PLAY_STORE}`);
+}
+function turnPlayStoreOff() {
+  // A phone without one, or with it off already, is left as it is.
+  if (!playStoreIsOn()) return;
+  playStoreTurnedOff = true;
+  adb(["-s", serial, "shell", "pm", "disable-user", "--user", "0", PLAY_STORE]);
+  if (!playStoreIsOn()) return;
+  cleanUp();
+  fail(
+    "the phone's Play Store could not be turned off: its updates close the app in the middle of a test",
+  );
+}
+
+// Stops what this script started, once, and turns the Play Store on again.
 let cleanedUp = false;
 function cleanUp() {
   if (cleanedUp) return;
   cleanedUp = true;
   if (appiumProcess) appiumProcess.kill();
+  if (playStoreTurnedOff)
+    adb(["-s", serial, "shell", "pm", "enable", PLAY_STORE]);
   if (emulatorProcess && serial) {
     say(`stopping the emulator ${serial}`);
     adb(["-s", serial, "emu", "kill"]);
@@ -679,6 +708,7 @@ async function runPythonTests(passOn) {
     }
     emulatorMinutes = minutesSince(emulatorStart);
   }
+  turnPlayStoreOff();
   say(`emulator ${serial} is ready`);
 
   // 6. The tests, after a fresh log folder: WebdriverIO, or with --py

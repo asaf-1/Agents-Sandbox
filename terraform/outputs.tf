@@ -4,13 +4,13 @@ output "url" {
 }
 
 output "image" {
-  description = "The image the Deployment runs."
-  value       = local.image
+  description = "The image the Deployment runs, built on this machine. Empty with ArgoCD: Git names the version (gitops/bank/kustomization.yaml)."
+  value       = var.argocd ? null : local.image
 }
 
 output "insights_image" {
-  description = "The image the Insights service's Deployment runs."
-  value       = local.insights_image
+  description = "The image the Insights service's Deployment runs, built on this machine. Empty with ArgoCD, like image."
+  value       = var.argocd ? null : local.insights_image
 }
 
 output "kube_context" {

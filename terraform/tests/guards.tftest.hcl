@@ -646,17 +646,17 @@ run "with_argocd_terraform_leaves_the_bank_to_git" {
   }
 }
 
-# The Application deploys this repository's main branch, the files directly in
-# k8s/, into the namespace those files use.
-run "argocd_reads_the_same_folder_everyone_else_does" {
+# The Application builds gitops/bank on this repository's main branch, into the
+# namespace those files use.
+run "argocd_deploys_the_same_manifests_everyone_else_does" {
   command = plan
 
   assert {
     condition = (
       yamldecode(local.gitops_application).spec.source.targetRevision == "main" &&
-      yamldecode(local.gitops_application).spec.source.path == "k8s"
+      yamldecode(local.gitops_application).spec.source.path == "gitops/bank"
     )
-    error_message = "gitops/application.yaml no longer points at k8s/ on main."
+    error_message = "gitops/application.yaml no longer points at gitops/bank on main."
   }
 
   assert {
@@ -672,8 +672,12 @@ run "argocd_reads_the_same_folder_everyone_else_does" {
   }
 
   assert {
-    # Recursing would apply k8s/tests/, the test Jobs, as part of the bank.
-    condition     = !try(yamldecode(local.gitops_application).spec.source.directory.recurse, false)
-    error_message = "gitops/application.yaml reads the folders inside k8s/, which would start the test Jobs with the bank."
+    # Kustomize takes no wildcard, so a manifest added to k8s/ and not to this
+    # list would reach every cluster but ArgoCD's, without a word.
+    condition = (
+      join(" ", sort([for r in yamldecode(file("${path.module}/../gitops/bank/kustomization.yaml")).resources : basename(r)])) == join(" ", sort(tolist(local.manifest_names))) &&
+      alltrue([for r in yamldecode(file("${path.module}/../gitops/bank/kustomization.yaml")).resources : startswith(r, "../../k8s/")])
+    )
+    error_message = "gitops/bank/kustomization.yaml does not list exactly the manifests in k8s/, so ArgoCD would deploy a different bank than everyone else."
   }
 }

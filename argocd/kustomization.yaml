@@ -1,5 +1,5 @@
 # What `kubectl apply -k argocd` applies: upstream's install.yaml untouched, with
-# our namespace, our one setting and the screen's address around it.
+# our namespace, our two settings and the screen's address around it.
 #
 # Kustomize is built into kubectl. It reads the files, lays the changes over
 # them in memory and applies the result, so upstream's file never has to be

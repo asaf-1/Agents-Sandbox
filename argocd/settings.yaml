@@ -1,5 +1,5 @@
-# The one setting we change, laid over upstream's empty ConfigMap of the same
-# name (kustomization.yaml), so install.yaml stays exactly as released.
+# The two settings we change, laid over upstream's own ConfigMaps of the same
+# names (kustomization.yaml), so install.yaml stays exactly as released.
 #
 # The screen speaks plain HTTP inside the cluster, and the front door
 # (ingress-nginx) hands it on: ArgoCD's documented setup behind an ingress.
@@ -15,3 +15,13 @@ metadata:
   name: argocd-cmd-params-cm
 data:
   server.insecure: "true"
+---
+# Kustomize refuses files outside its own folder unless told otherwise. ArgoCD builds
+# gitops/bank/, which takes the bank's manifests from k8s/, so that they keep one
+# home. It reads this repository only, and both folders are in it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+data:
+  kustomize.buildOptions: --load-restrictor LoadRestrictionsNone

@@ -25,7 +25,7 @@ the cluster is deleted. Nothing stays on the host:
 
 - `kustomization.yaml` puts everything together, in the namespace `argocd`.
 - `namespace.yaml` is that namespace.
-- `settings.yaml` is the one setting we change.
+- `settings.yaml` is the two settings we change.
 - `ingress.yaml` opens the screen at `http://argocd.localhost:4280`.
 
 `terraform/modules/argocd` applies the folder, and `npm run k8s:tf:up` is what

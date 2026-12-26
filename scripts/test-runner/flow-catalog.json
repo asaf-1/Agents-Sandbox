@@ -4,7 +4,7 @@
   "totals": {
     "flows": 319,
     "specFiles": 155,
-    "e2eTests": 838,
+    "e2eTests": 840,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15,
@@ -67,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 838,
+      "testCount": 840,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -302,7 +302,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 127,
+      "testCount": 129,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -2726,7 +2726,7 @@
       "id": "spec-infra-argocd",
       "kind": "spec",
       "name": "infra:argocd",
-      "description": "7 checks in tests/e2e/infra/argocd.spec.ts; under a minute",
+      "description": "9 checks in tests/e2e/infra/argocd.spec.ts; under a minute",
       "summary": "The guard on ArgoCD in the local cluster (2026-12-26): the vendored manifest is the release it says it is, the GitHub canary never installs it, and its first password is never printed.",
       "area": "infra",
       "runner": "playwright",
@@ -2735,8 +2735,8 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/argocd.spec.ts",
-      "testCount": 7,
-      "maxShards": 1,
+      "testCount": 9,
+      "maxShards": 2,
       "needsApp": true,
       "tags": [
         "infra"
@@ -5824,7 +5824,7 @@
       "id": "suite-infra-argocd-argocd-in-the-kind-cluster-guard",
       "kind": "suite",
       "name": "infra:argocd > argo-cd",
-      "description": "7 checks in \"ArgoCD in the kind cluster (guard)\"; under a minute",
+      "description": "9 checks in \"ArgoCD in the kind cluster (guard)\"; under a minute",
       "title": "ArgoCD in the kind cluster (guard)",
       "area": "infra",
       "runner": "playwright",
@@ -5833,7 +5833,7 @@
       ],
       "grep": "ArgoCD in the kind cluster \\(guard\\)",
       "path": "tests/e2e/infra/argocd.spec.ts",
-      "testCount": 7,
+      "testCount": 9,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

@@ -1,6 +1,7 @@
 # GitOps: hands ArgoCD the one object that says "this Git folder goes into this
 # cluster" (gitops/application.yaml). ArgoCD then deploys the bank and the
-# Insights service from Git, and Terraform applies neither.
+# Insights service from Git, in the version Git names, and Terraform applies
+# neither.
 
 # Only a lower bound: the exact version is pinned once, in terraform/versions.tf
 # and the lock file, so a Dependabot bump has no second copy to miss.
@@ -35,8 +36,9 @@ resource "kubectl_manifest" "application" {
     }
   }
 
+  # Room for the two images: 340 MB on a new cluster.
   timeouts {
-    create = "5m"
-    update = "5m"
+    create = "10m"
+    update = "10m"
   }
 }

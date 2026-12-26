@@ -136,9 +136,9 @@ module "cluster" {
   image          = local.image
   insights_image = local.insights_image
 
-  # The manifests in Git name the images :local, so with ArgoCD the node needs
-  # them under that name too.
-  also_as_local = var.argocd
+  # With ArgoCD the node downloads the version Git names (gitops/bank/), so
+  # there is nothing to build here and nothing to load.
+  load_images = !var.argocd
 }
 
 provider "kubectl" {
@@ -216,7 +216,7 @@ module "gitops" {
 
   application = local.gitops_application
 
-  # After ArgoCD runs (it brings the Application kind with it), after the images
-  # are on the node, and after the Secret both services read.
-  depends_on = [module.argocd, module.cluster, module.app]
+  # After ArgoCD runs (it brings the Application kind with it), and after the
+  # Secret both services read.
+  depends_on = [module.argocd, module.app]
 }

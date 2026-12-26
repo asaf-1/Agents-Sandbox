@@ -12,7 +12,8 @@
 // for watching: each part of the suite is a pod in k9s (npm run k8s:k9s), its
 // tests scrolling in its log.
 //
-// 1. The cluster must be up (npm run k8s:tf:up or k8s:up + k8s:deploy).
+// 1. The cluster must be up (npm run k8s:tf:local or k8s:up + k8s:deploy, so the
+//    bank is the one these tests belong to).
 // 2. Build the test image: Dockerfile.e2e's image (cached after the first
 //    time), then k8s/tests/Dockerfile copies the code on top, the files git
 //    tracks and nothing it ignores; tagged by its content, as
@@ -397,7 +398,7 @@ async function main(argv) {
   );
   if (ready.status !== 0) {
     throw new StepError(
-      "The website is not running in the cluster. Start it first:\n  npm run k8s:tf:up",
+      "The website is not running in the cluster. Start it first:\n  npm run k8s:tf:local   (the bank from this PC's files, which these tests belong to)",
     );
   }
 

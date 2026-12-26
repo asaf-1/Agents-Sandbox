@@ -68,7 +68,7 @@ npm run dev:all
 
 It also runs in Docker (`docker compose --profile services up --build
 sandbox-bank sandbox-insights`, the bank on port 4373) and in the local
-Kubernetes cluster (`npm run k8s:deploy`, or `npm run k8s:tf:up` with
+Kubernetes cluster (`npm run k8s:deploy`, or `npm run k8s:tf:local` with
 Terraform); see the [Kubernetes documentation](kubernetes.md).
 
 ## The Python SDK

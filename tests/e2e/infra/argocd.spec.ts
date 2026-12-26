@@ -16,6 +16,8 @@ import {
   clipboardCommand,
   clusterArgs,
 } from "../../../scripts/k8s-argocd.js";
+// Reading and writing the one line that names the bank's version.
+import { versionIn, withVersion } from "../../../scripts/bank-version.js";
 
 // The guard on ArgoCD in the local cluster (2026-12-26): the vendored manifest
 // is the release it says it is, the GitHub canary never installs it, and its
@@ -67,7 +69,7 @@ test.describe("ArgoCD in the kind cluster (guard)", () => {
     expect(
       readFileSync("scripts/k8s-tf.js", "utf8"),
       "the PC's command switches it on",
-    ).toContain("-var argocd=${argocd}");
+    ).toContain("-var argocd=true");
 
     const folder = ".github/workflows";
     const naming = readdirSync(folder).filter((file) =>
@@ -78,10 +80,10 @@ test.describe("ArgoCD in the kind cluster (guard)", () => {
   });
 
   // The one object that tells ArgoCD what to deploy: this repository, main, the
-  // files directly in k8s/.
-  test("ArgoCD deploys the bank from k8s/ on this repository's main branch", () => {
+  // folder that names the version.
+  test("ArgoCD deploys the bank from this repository's main branch", () => {
     expected(
-      "gitops/application.yaml: this repository over https with no sign-in, main, k8s, not its folders, into agents-playground, synced by itself",
+      "gitops/application.yaml: this repository over https with no sign-in, main, gitops/bank, into agents-playground, synced by itself",
     );
     const application = readFileSync("gitops/application.yaml", "utf8");
     const value = (key: string) =>
@@ -95,11 +97,9 @@ test.describe("ArgoCD in the kind cluster (guard)", () => {
       "https://github.com/asaf-1/Agents-Sandbox.git",
     );
     expect(value("targetRevision"), "main, what was merged").toBe("main");
-    expect(value("path"), "the only copy of the manifests").toBe("k8s");
-    expect(
-      application,
-      "k8s/tests/ holds the test Jobs, which must not start with the bank",
-    ).not.toMatch(/^\s*recurse:\s*true/m);
+    expect(value("path"), "the folder that names the version").toBe(
+      "gitops/bank",
+    );
     expect(application, "it deploys into the bank's namespace").toMatch(
       /^\s{4}namespace: agents-playground$/m,
     );
@@ -108,11 +108,83 @@ test.describe("ArgoCD in the kind cluster (guard)", () => {
     );
   });
 
+  // Kustomize takes no wildcard: a manifest added to k8s/ and not to this list
+  // would reach every cluster but ArgoCD's.
+  test("ArgoCD gets every manifest in k8s/, and one line names the version of both images", () => {
+    expected(
+      "gitops/bank/kustomization.yaml lists exactly k8s/*.yaml; one full commit id, used by the bank and by Insights; the images come from GitHub's store and are downloaded once",
+    );
+    const text = readFileSync("gitops/bank/kustomization.yaml", "utf8");
+    const listed = [...text.matchAll(/^ {2}- \.\.\/\.\.\/(k8s\/\S+)$/gm)].map(
+      (m) => m[1],
+    );
+    const present = readdirSync("k8s")
+      .filter((file) => file.endsWith(".yaml"))
+      .map((file) => `k8s/${file}`);
+    fact("manifests", listed.length);
+    fact("version", versionIn(text) ?? "none");
+    expect(listed, "every manifest, in the folder's own order").toEqual(
+      present.sort(),
+    );
+
+    // One place to change, one place to read.
+    expect(versionIn(text), "a full commit id").toMatch(/^[0-9a-f]{40}$/);
+    expect(
+      text.match(/^\s*newTag: .*$/gm)?.map((line) => line.trim()),
+      "the bank names the version, Insights repeats it",
+    ).toEqual([`newTag: &version "${versionIn(text)}"`, "newTag: *version"]);
+    expect(
+      text.match(/newName: (\S+)/g),
+      "the images publish-bank-images.yml saves",
+    ).toEqual([
+      "newName: ghcr.io/asaf-1/sandbox-bank",
+      "newName: ghcr.io/asaf-1/sandbox-insights",
+    ]);
+    expect(text, "k8s/ says Never; the node has to download these").toMatch(
+      /imagePullPolicy\s+value: IfNotPresent/,
+    );
+  });
+
+  // npm run k8s:version writes that line, for a newer version or an older one.
+  test("changing the version changes one line, and only to a full commit id", () => {
+    expected(
+      "withVersion() swaps the id, in quotes, and leaves every other line; a short id, a tag like latest, and a file without the line are refused",
+    );
+    const text = readFileSync("gitops/bank/kustomization.yaml", "utf8");
+    // Only digits: without its quotes ArgoCD reads it as a number and refuses the
+    // file (found in the rehearsal, 2026-12-26).
+    const other = "0123456789012345678901234567890123456789";
+    const changed = withVersion(text, other);
+    const lines = text.split("\n");
+    const different = changed
+      .split("\n")
+      .filter((line, index) => line !== lines[index]);
+    fact("lines changed", different.length);
+    expect(versionIn(changed), "the new version").toBe(other);
+    expect(different, "one line").toEqual([`    newTag: &version "${other}"`]);
+    expect(
+      withVersion(changed, versionIn(text) as string),
+      "going back gives the same file",
+    ).toBe(text);
+
+    for (const wrong of ["4b67087", "latest", "", `${other}0`]) {
+      expect(() => withVersion(text, wrong), `"${wrong}" is refused`).toThrow(
+        "Not a full commit id",
+      );
+    }
+    expect(
+      () => withVersion("images: []\n", other),
+      "a file without the line is refused",
+    ).toThrow("has no");
+  });
+
   // ArgoCD applies what is in Git, and this repository is public: a Secret in
   // these folders would be a secret everyone can read.
   test("no Secret is written in the folders ArgoCD deploys", () => {
-    expected("no file in k8s/, gitops/ or argocd/'s own files is a Secret");
-    const files = ["k8s", "gitops", "argocd"].flatMap((folder) =>
+    expected(
+      "no file in k8s/, gitops/, gitops/bank/ or argocd/'s own files is a Secret",
+    );
+    const files = ["k8s", "gitops", "gitops/bank", "argocd"].flatMap((folder) =>
       readdirSync(folder)
         // Upstream's manifest has two empty Secrets that ArgoCD fills by itself.
         .filter((file) => file.endsWith(".yaml") && file !== "install.yaml")
@@ -132,15 +204,21 @@ test.describe("ArgoCD in the kind cluster (guard)", () => {
   // it, or it would test the version before the change.
   test("the check before a push tests this PC's files, not GitHub's main", () => {
     expected(
-      "npm run k8s:tf:full builds without ArgoCD; npm run k8s:tf:up builds with it",
+      "npm run k8s:tf:full and k8s:tf:local apply this PC's files with images built here, and never name ArgoCD; only k8s:tf:up switches it on",
     );
     const code = readFileSync("scripts/k8s-tf.js", "utf8");
-    expect(code, "k8s:tf:full applies the files on this PC").toContain(
-      "up({ argocd: false })",
+    const body = (name: string) =>
+      code.match(
+        new RegExp(`^function ${name}\\(\\) \\{[\\s\\S]*?^\\}`, "m"),
+      )?.[0] ?? "";
+    expect(body("full"), "the check builds this PC's cluster").toContain(
+      "local();",
     );
-    expect(code, "k8s:tf:up goes through ArgoCD").toContain(
-      "function up({ argocd = true } = {})",
+    expect(body("local"), "the images are built here").toContain(
+      "buildTagged(IMAGE",
     );
+    expect(body("local"), "no ArgoCD in it").not.toContain("-var argocd");
+    expect(body("up"), "ArgoCD is in this one").toContain("-var argocd=true");
   });
 
   // The helper has the address from the files the cluster is built from.

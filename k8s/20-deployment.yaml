@@ -71,7 +71,8 @@ spec:
                 name: agents-playground-config
 
           # The secret the bank sends the Insights service, from the Secret
-          # that Terraform or the deploy script makes. Optional: without it the
+          # that Terraform or the deploy script makes, or that is opened from Git
+          # (sealed-secrets/). Optional: without it the
           # bank still starts, and Insights says it isn't set up.
           env:
             - name: INSIGHTS_SECRET

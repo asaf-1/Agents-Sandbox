@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**841 tests in 155 files · 59 planted bugs.**
+**847 tests in 156 files · 59 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,7 +15,7 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 841 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 847 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
 - **"What is a planted bug?"** A bug put in on purpose, 59 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
@@ -136,7 +136,7 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 129 tests
+- [infra](#infra): 135 tests
   - [`tests/e2e/infra/argocd.spec.ts`](#file-testse2einfraargocdspects): 9 tests
   - [`tests/e2e/infra/bank-images.spec.ts`](#file-testse2einfrabank-imagesspects): 3 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
@@ -159,6 +159,7 @@ a test.
   - [`tests/e2e/infra/runner-package.spec.ts`](#file-testse2einfrarunner-packagespects): 1 test
   - [`tests/e2e/infra/runner-start-code.spec.ts`](#file-testse2einfrarunner-start-codespects): 2 tests
   - [`tests/e2e/infra/runner-suites.spec.ts`](#file-testse2einfrarunner-suitesspects): 8 tests
+  - [`tests/e2e/infra/sealed-secrets.spec.ts`](#file-testse2einfrasealed-secretsspects): 6 tests
   - [`tests/e2e/infra/ui-only-specs.spec.ts`](#file-testse2einfraui-only-specsspects): 3 tests
 - [non-functional](#non-functional): 2 tests
   - [`tests/e2e/non-functional/non-functional-quality.spec.ts`](#file-testse2enon-functionalnon-functional-qualityspects): 2 tests
@@ -3498,7 +3499,7 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-129 tests in 23 files.
+135 tests in 24 files.
 
 ### File: `tests/e2e/infra/argocd.spec.ts`
 
@@ -3529,7 +3530,7 @@ What the file is about: A file's fingerprint, and reading files.
 - **no Secret is written in the folders ArgoCD deploys**
   - File: `tests/e2e/infra/argocd.spec.ts`
   - Checks: ArgoCD applies what is in Git, and this repository is public: a Secret in these folders would be a secret everyone can read.
-  - Expected: no file in k8s/, gitops/, gitops/bank/ or argocd/'s own files is a Secret
+  - Expected: no file in k8s/, gitops/, gitops/bank/, sealed-secrets/ or argocd/'s own files is a plain Secret
 - **the check before a push tests this PC's files, not GitHub's main**
   - File: `tests/e2e/infra/argocd.spec.ts`
   - Checks: ArgoCD deploys GitHub's main, so the check before a push has to go around it, or it would test the version before the change.
@@ -4150,6 +4151,37 @@ What the file is about: Reads the bank's test files and the runner's suites.
   - File: `tests/e2e/infra/runner-suites.spec.ts`
   - Checks: A run on GitHub prints each test's [RESULT] block in its log, which the runner app's console shows: "blob" alone prints nothing per test (Asaf, 2026-11-20: "can u make the result blocks there too?").
   - Expected: group-smoke's command ends --reporter=blob,list (the merged report's file, and each test's line and block in the log); a run asked for 'list' keeps list
+
+### File: `tests/e2e/infra/sealed-secrets.spec.ts`
+
+6 tests in this file.
+
+What the file is about: A file's fingerprint and a certificate, reading files, and asking git.
+
+- **the vendored controller is the release its notes name, and kubeseal is the same version**
+  - File: `tests/e2e/infra/sealed-secrets.spec.ts`
+  - Checks: Upstream's file, and the tool that locks, which has to be the same version.
+  - Expected: controller.yaml's SHA256 and image version are the ones in VERSION.md; scripts/seal-secret.js pins that version of kubeseal with a SHA256 for each system
+- **the private key is not in Git and cannot get there**
+  - File: `tests/e2e/infra/sealed-secrets.spec.ts`
+  - Checks: This repository is public: whoever has the private half has the secret.
+  - Expected: git tracks nothing in .sealing-key and ignores the folder; no tracked file of this feature holds a private key; the images leave it out
+- **the file in Git is sealed, for the Secret the bank and Insights read**
+  - File: `tests/e2e/infra/sealed-secrets.spec.ts`
+  - Checks: The file ArgoCD applies: a SealedSecret for the Secret both services read.
+  - Expected: one SealedSecret, sandbox-insights-secret in agents-playground, its only value encrypted; both Deployments read that name; ArgoCD's folder lists it
+- **the secret is opened before the bank starts**
+  - File: `tests/e2e/infra/sealed-secrets.spec.ts`
+  - Checks: The bank reads the secret once, when it starts: started first, it would go on without Insights and nothing would look wrong.
+  - Expected: sync waves: the namespace at -2, the sealed secret at -1, everything else after them
+- **the cluster uses our key, and a missing key is said before anything is built**
+  - File: `tests/e2e/infra/sealed-secrets.spec.ts`
+  - Checks: A cluster is rebuilt from nothing: a key it made itself would open nothing.
+  - Expected: the controller makes no new keys; the key is labelled active in kube-system; keyFits() is true only for the certificate's own key; k8s:tf:up checks it first
+- **the locking script shows the secret to nobody**
+  - File: `tests/e2e/infra/sealed-secrets.spec.ts`
+  - Checks: The value is made, locked and forgotten.
+  - Expected: no message holds the value or a key; the value goes to kubeseal on its input, never on a command line; only the locked text is written
 
 ### File: `tests/e2e/infra/ui-only-specs.spec.ts`
 

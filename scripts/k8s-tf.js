@@ -27,6 +27,8 @@ const { spawnSync } = require("node:child_process");
 // Finding the binary, with the winget fallback, lives in terraform-bin.js so
 // scripts/github-tf.js uses the same one.
 const { findTerraform, onPath } = require("./terraform-bin");
+// The key that opens the secret Git holds locked.
+const { CERT, keyFits, savedKeys } = require("./seal-secret");
 
 // Every Terraform command runs inside terraform/.
 const TF = `${findTerraform()} -chdir=terraform`;
@@ -196,6 +198,19 @@ function sayWhatArgoReads() {
   }
 }
 
+// The secret in Git is locked, and only the private key on the owner's machine opens
+// it. Without the key the bank would start and never reach Insights, so it is said
+// here, before anything is built.
+function haveKeyOrStop() {
+  if (keyFits(fs.readFileSync(CERT, "utf8"), savedKeys())) return;
+  throw new StepError(
+    "The secret in Git is locked, and the key that opens it is not on this machine\n(gitops/.sealing-key/key.json; Git never has it).\n" +
+      "A cluster from your own files needs no key: npm run k8s:tf:local\n" +
+      "The owner can make a new key and secret: npm run k8s:seal -- --new-key",
+    1,
+  );
+}
+
 // Why the bank is not running, in ArgoCD's own words. Terraform only says that it
 // waited: ArgoCD knows whether Git could not be read, a folder is missing, or an
 // image did not come.
@@ -207,16 +222,32 @@ function sayWhyNotRunning() {
   // No Application yet: the failure came earlier, and is already on the screen.
   if (result.status !== 0) return;
   const status = JSON.parse(result.stdout).status || {};
+
+  // ArgoCD says that something is not healthy; the thing itself says why: a secret
+  // no key opens, or a pod still waiting for its image or its secret.
+  const things = spawnSync(
+    `kubectl --kubeconfig "${KUBECONFIG_FILE}" -n agents-playground get sealedsecrets,pods -o json`,
+    { shell: true, encoding: "utf8" },
+  );
+  const items =
+    things.status === 0 ? JSON.parse(things.stdout || "{}").items || [] : [];
   const reasons = [
+    ...items.flatMap((item) =>
+      item.kind === "SealedSecret"
+        ? (item.status?.conditions || [])
+            .filter((c) => c.status === "False")
+            .map((c) => `${item.metadata.name}: ${c.message}`)
+        : (item.status?.containerStatuses || [])
+            .filter((c) => c.state?.waiting)
+            .map(
+              (c) =>
+                `${item.metadata.name}: ${c.state.waiting.reason} ${c.state.waiting.message || ""}`,
+            ),
+    ),
     ...(status.conditions || []).map((c) => c.message),
     ...(status.operationState && status.operationState.phase !== "Succeeded"
       ? [status.operationState.message]
       : []),
-    ...(status.resources || [])
-      .filter((r) => r.health && r.health.status !== "Healthy")
-      .map(
-        (r) => `${r.kind} ${r.name}: ${r.health.message || r.health.status}`,
-      ),
   ].filter(Boolean);
   console.error(
     `\nArgoCD says: ${status.sync?.status || "Unknown"}, ${status.health?.status || "Unknown"}\n` +
@@ -229,6 +260,7 @@ function sayWhyNotRunning() {
 // bank that Git names. Nothing is built here: the node downloads the images.
 function up() {
   sameModeOrStop("git");
+  haveKeyOrStop();
   run(`${TF} init -input=false`);
   // ArgoCD is switched on here and only here: the GitHub canary runs the same
   // terraform/ without it.

@@ -26,18 +26,33 @@ resources:
   - ../../k8s/45-insights-networkpolicy.yaml
   - ../../k8s/50-ingress.yaml
 
+  # The secret the bank and Insights share, locked (npm run k8s:seal).
+  - insights-secret.sealed.yaml
+
 images:
   - name: agents-playground
     newName: ghcr.io/asaf-1/sandbox-bank
     # In quotes: a commit id made only of digits would be read as a number, and
     # ArgoCD would refuse the whole file.
-    newTag: &version "4b67087f138510935834a5ce29ce1c6dd37a19c7"
+    newTag: &version "cabafbbe91c5c1c718ae5e9551af0ef818d0f056"
   # The Insights service is built from the same commit, so it takes the same line.
   - name: sandbox-insights
     newName: ghcr.io/asaf-1/sandbox-insights
     newTag: *version
 
 patches:
+  # The order things start in: the namespace, then the secret in it, opened, then
+  # the rest. The bank reads the secret once, when it starts, and would go on
+  # without Insights if it came first. The secret's own file carries its wave.
+  - target:
+      kind: Namespace
+    patch: |-
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: agents-playground
+        annotations:
+          argocd.argoproj.io/sync-wave: "-2"
   # k8s/ says Never, because there the image is put on the node by hand. Here the
   # node downloads it, once: a version's name never changes what it holds.
   - target:

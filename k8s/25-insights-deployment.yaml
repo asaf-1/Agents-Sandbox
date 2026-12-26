@@ -52,7 +52,8 @@ spec:
             - name: PORT
               value: "4175"
             # The secret the bank sends, from the Secret that Terraform or the
-            # deploy script makes; it is never written in this folder. Not
+            # deploy script makes, or that is opened from Git (sealed-secrets/); it
+            # is never written in this folder. Not
             # optional: the service refuses to start without one.
             - name: INSIGHTS_SECRET
               valueFrom:

@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 319,
-    "specFiles": 155,
-    "e2eTests": 840,
+    "flows": 321,
+    "specFiles": 156,
+    "e2eTests": 846,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15,
@@ -67,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 840,
+      "testCount": 846,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -302,7 +302,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 129,
+      "testCount": 135,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -3156,6 +3156,26 @@
       "grep": null,
       "path": "tests/e2e/infra/runner-suites.spec.ts",
       "testCount": 8,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "spec-infra-sealed-secrets",
+      "kind": "spec",
+      "name": "infra:sealed-secrets",
+      "description": "6 checks in tests/e2e/infra/sealed-secrets.spec.ts; under a minute",
+      "summary": "The guard on the secret Git holds locked (Sealed Secrets, 2026-12-27): what is in Git can only lock or is locked, the key that opens it never gets there, and the cluster opens it before the bank…",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/sealed-secrets.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/infra/sealed-secrets.spec.ts",
+      "testCount": 6,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -6354,6 +6374,26 @@
       "grep": "Test runner suites \\(guard\\)",
       "path": "tests/e2e/infra/runner-suites.spec.ts",
       "testCount": 8,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "suite-infra-sealed-secrets-the-secret-in-git-is-locked-guard",
+      "kind": "suite",
+      "name": "infra:sealed-secrets > secret-git",
+      "description": "6 checks in \"The secret in Git is locked (guard)\"; under a minute",
+      "title": "The secret in Git is locked (guard)",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/sealed-secrets.spec.ts"
+      ],
+      "grep": "The secret in Git is locked \\(guard\\)",
+      "path": "tests/e2e/infra/sealed-secrets.spec.ts",
+      "testCount": 6,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

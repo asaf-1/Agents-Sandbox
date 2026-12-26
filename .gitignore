@@ -102,3 +102,7 @@ terraform-github/.terraform/
 terraform-github/*.tfstate
 terraform-github/*.tfstate.*
 terraform-github/*.tfplan
+
+# The private key that opens the sealed secrets in gitops/ (scripts/seal-secret.js).
+# It lives on the owner's machine only.
+/gitops/.sealing-key/

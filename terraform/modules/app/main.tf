@@ -74,11 +74,19 @@ variable "namespace" {
   type        = string
 }
 
+variable "make_secret" {
+  description = "Whether to make the secret the bank and the Insights service share. Off with ArgoCD: Git holds it, sealed."
+  type        = bool
+  default     = true
+}
+
 # The secret the bank and the Insights service share (the bank sends it, the
 # service checks it). Made here, so it is never written in this repository;
 # it lives only in the state, on the machine that ran apply, and in the cluster.
 # Letters and digits only, as it travels in a header.
 resource "random_password" "insights_secret" {
+  count = var.make_secret ? 1 : 0
+
   length  = 48
   special = false
 }
@@ -88,6 +96,8 @@ resource "random_password" "insights_secret" {
 # sensitive in the provider, so a plan shows "(sensitive value)", never the
 # secret.
 resource "kubectl_manifest" "insights_secret" {
+  count = var.make_secret ? 1 : 0
+
   yaml_body = yamlencode({
     apiVersion = "v1"
     kind       = "Secret"
@@ -97,7 +107,7 @@ resource "kubectl_manifest" "insights_secret" {
       namespace = var.namespace
       labels    = { app = "sandbox-insights" }
     }
-    data = { secret = base64encode(random_password.insights_secret.result) }
+    data = { secret = base64encode(random_password.insights_secret[0].result) }
   })
 
   depends_on = [kubectl_manifest.first]

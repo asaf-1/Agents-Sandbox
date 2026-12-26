@@ -32,3 +32,8 @@ ingress-nginx/deploy.yaml
 
 # ArgoCD's own manifest, vendored the same way (argocd/VERSION.md).
 argocd/install.yaml
+
+# The Sealed Secrets controller's manifest, vendored too (sealed-secrets/VERSION.md),
+# and what kubeseal writes.
+sealed-secrets/controller.yaml
+gitops/bank/insights-secret.sealed.yaml

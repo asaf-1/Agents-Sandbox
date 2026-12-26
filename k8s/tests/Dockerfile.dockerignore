@@ -19,6 +19,7 @@ obsidian-vault/.obsidian
 obsidian-vault/11 IaC and Kubernetes Glossary.md
 **/.env
 **/.env.*
+**/.sealing-key
 .claude
 .agents
 .mcp.json

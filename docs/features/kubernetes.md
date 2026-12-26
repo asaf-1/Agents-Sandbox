@@ -21,8 +21,8 @@ flowchart LR
   installs the ingress controller and ArgoCD, which deploys every manifest in
   `k8s/` from Git (see [GitOps](#gitops-with-argocd) below). Without ArgoCD, as in
   `k8s:tf:local`, `k8s:tf:full` and the canary, Terraform loads images built on the
-  spot and applies those manifests itself, unchanged. It is five modules — `cluster`, `ingress`,
-  `argocd`, `app` and `gitops` — under one short root that reads the files, so a
+  spot and applies those manifests itself, unchanged. It is six modules — `cluster`, `ingress`,
+  `argocd`, `sealed-secrets`, `app` and `gitops` — under one short root that reads the files, so a
   managed cluster would swap only `cluster`. Run it
   again with nothing changed and the app is left alone (only ingress-nginx's
   two one-shot setup Jobs, which Kubernetes deletes once they finish, are
@@ -35,9 +35,10 @@ flowchart LR
   `services/insights/` alone), Deployment, ClusterIP Service and NetworkPolicy,
   all named `sandbox-insights`, with the same security settings as the bank.
   Only the bank's pods may call it, on its one port, and it may call nothing.
-  The secret the two share is a Kubernetes Secret made at deploy time
-  (Terraform's `random_password`, or a random value from `npm run
-k8s:deploy`), never written down or printed. `npm run k8s:test` checks the
+  The secret the two share is a Kubernetes Secret, never written down or printed.
+  With ArgoCD it comes from Git, [sealed](#the-secret-in-git); otherwise it is made at
+  deploy time (Terraform's `random_password`, or a random value from
+  `npm run k8s:deploy`). `npm run k8s:test` checks the
   bank's pod reaches it before any test. See the
   [Insights documentation](insights.md).
 - **Two ways in.** `127.0.0.1:4273` goes straight to the app, which is what the
@@ -128,6 +129,32 @@ flowchart LR
   bank's and Insights' images and puts them in GitHub's image store, named by their
   commit and never replaced. It takes under a minute, never runs on a pull request,
   and no check waits for it.
+- **A failed sync tries again with the newest commit,** so a fix is not stuck behind the
+  mistake it fixes. In a rehearsal the cluster was healthy 13 seconds after the fix.
+
+### The secret in Git
+
+Everything the app needs is in Git, and Git is public. The secret the bank and Insights
+share is there **sealed**, with
+[Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets) (free, open source).
+
+```mermaid
+flowchart LR
+  value["A new random secret"] -- "npm run k8s:seal<br/>locks it with the certificate" --> git["Git<br/>everyone sees it, nobody can read it"]
+  git -- "ArgoCD" --> controller["The controller in the cluster<br/>opens it with the private key"]
+  key["The private key<br/>on the owner's machine only"] --> controller
+  controller --> secret["An ordinary Secret,<br/>before the bank starts"]
+```
+
+- **Two halves.** `sealed-secrets/cert.pem` only locks, and is in Git. The private key
+  opens; Git ignores it, and a test on every pull request checks that it stays out.
+- **A cluster rebuilt from nothing opens the same secret,** because `npm run k8s:tf:up`
+  gives it that key. Without the key the command says so before it builds anything, so on
+  your own machine use `npm run k8s:tf:local`, which needs none.
+- **Nobody sees the value.** `npm run k8s:seal` makes it, locks it, proves that the key
+  opens it, and forgets it. With `-- --new-key` it makes a new pair too.
+- **The order is part of it.** Sync waves bring the namespace, then the secret, then the
+  bank, which reads the secret once, when it starts.
 
 ## The canary and the bots
 
@@ -190,6 +217,7 @@ npm run k8s:tf:full      # build the cluster from your own files, run the whole 
 npm run k8s:tf:up        # the cluster with ArgoCD, which deploys the version main names
 npm run k8s:tf:local     # a cluster from your own files, code and manifests, without ArgoCD
 npm run k8s:version      # the version Git names, and the saved ones; add a commit to change it
+npm run k8s:seal         # a new secret for the bank and Insights, sealed for Git
 npm run k8s:argocd       # ArgoCD's address, and its first password in your clipboard
 npm run k8s:test         # the bank canary against the cluster
 npm run k8s:test:full    # the whole suite against the cluster

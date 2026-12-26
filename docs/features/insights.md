@@ -49,7 +49,8 @@ note. "This month" is the calendar month in UTC.
   it uses no npm packages, only Node's own modules.
 - **In Kubernetes** it runs as its own Deployment, Service and NetworkPolicy
   (`sandbox-insights`): only the bank's pods may call it, it may call
-  nothing, and its Secret is made at deploy time, never written down.
+  nothing, and its Secret is made at deploy time, or opened from Git
+  where it is sealed, and never written down.
 - **On Render** it is a third free service, `agents-sandbox-insights`. Free
   services sleep after 15 minutes, so the first Insights of the day may say
   "waking up, try again in a minute".

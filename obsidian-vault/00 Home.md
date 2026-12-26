@@ -29,7 +29,7 @@ This vault is the shared **second brain** for every agent and human on this proj
 ## Project Notes
 
 - [[01 Project Map]] — canonical code layout
-- [[02 Test Map]] — canonical test inventory (841 Playwright: 839 pass / 2 skip, 18 Vitest, 15 Python, 93 test runner, 37 bank app Appium + 3 phone Python, 38 Test Runner app Appium) + per-suite commands
+- [[02 Test Map]] — canonical test inventory (847 Playwright: 845 pass / 2 skip, 18 Vitest, 15 Python, 93 test runner, 37 bank app Appium + 3 phone Python, 38 Test Runner app Appium) + per-suite commands
 - [[03 Agent and Obsidian Workflow]] — how agents and the vault work together
 - [[04 Daily Regression Automation]] — scheduled regression _(CI/merge policy superseded by [[09 Infrastructure and CI Map]])_
 - [[05 Enterprise Infrastructure Rules]] — infra rules _(merge-gate policy superseded by [[09 Infrastructure and CI Map]])_

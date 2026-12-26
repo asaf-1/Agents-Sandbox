@@ -20,7 +20,7 @@
 //
 // Never changed, only reported: .github/workflows/pr-validation.yml (kept by
 // hand), @axe-core/playwright (pinned on purpose), npm major versions, GitHub
-// Actions versions, the vendored ingress-nginx and ArgoCD manifests, the Jaeger image in
+// Actions versions, the vendored ingress-nginx, ArgoCD and Sealed Secrets manifests, the Jaeger image in
 // docker-compose.yml, the Python packages in config/python-requirements.txt,
 // and the tools on this PC. Terraform providers stay with Dependabot; this
 // script only checks that the kind CLI still matches the provider.
@@ -61,6 +61,8 @@ const FILES = {
   ingress: "ingress-nginx/VERSION.md",
   // ArgoCD's vendored manifest (report only).
   argocd: "argocd/VERSION.md",
+  // The Sealed Secrets controller's vendored manifest (report only).
+  sealedSecrets: "sealed-secrets/VERSION.md",
   // Jaeger, the trace viewer, pinned by version and digest (report only).
   compose: "docker-compose.yml",
   // The Python suite's packages, each with its hashes (report only).
@@ -337,6 +339,11 @@ function readPins() {
     ? read(FILES.argocd).match(/\| Version\s+\| `v(\d+\.\d+\.\d+)`/)
     : null;
 
+  // The Sealed Secrets version named in its notes file, when there is one.
+  const sealedSecrets = fs.existsSync(path.join(ROOT, FILES.sealedSecrets))
+    ? read(FILES.sealedSecrets).match(/\| Version\s+\| `v(\d+\.\d+\.\d+)`/)
+    : null;
+
   // Jaeger's image in docker-compose.yml: its version and digest.
   const jaeger = read(FILES.compose).match(
     /^\s*image:\s*jaegertracing\/jaeger:(\d+\.\d+\.\d+)@(sha256:[0-9a-f]{64})/m,
@@ -398,6 +405,7 @@ function readPins() {
     actions: [...actions.values()],
     ingress: ingress ? ingress[1] : null,
     argocd: argocd ? argocd[1] : null,
+    sealedSecrets: sealedSecrets ? sealedSecrets[1] : null,
     // Report only: Jaeger's image, and each Python package with its version.
     jaeger: jaeger ? { version: jaeger[1], digest: jaeger[2] } : null,
     python: pythonRequirements(read(FILES.pythonRequirements)),
@@ -1370,6 +1378,25 @@ async function planUpdates(pins, { now = Date.now() } = {}) {
       );
     } else {
       current.push(`ArgoCD ${pins.argocd}`);
+    }
+  });
+  // Sealed Secrets, from its own GitHub releases, for a person like ArgoCD: no run
+  // on GitHub starts it, and kubeseal moves with it. Its Helm chart has releases of
+  // its own there (helm-v…), which are not the controller's.
+  await step("Sealed Secrets", async () => {
+    // No vendored copy: nothing to check.
+    if (!pins.sealedSecrets) return;
+    const releases = (
+      await githubReleases("bitnami-labs/sealed-secrets")
+    ).filter((r) => /^v\d/.test(r.tag));
+    const pick = pickNewest(releases, cooldown);
+    // A newer release is out: for a person; otherwise current.
+    if (pick && compareVersions(pick.version, pins.sealedSecrets) > 0) {
+      reportOnly.push(
+        `Sealed Secrets ${pins.sealedSecrets}: ${pick.version} is out; ${FILES.sealedSecrets} says how to move the controller and kubeseal together.`,
+      );
+    } else {
+      current.push(`Sealed Secrets ${pins.sealedSecrets}`);
     }
   });
   // Jaeger, the trace viewer, from its own GitHub releases. A person moves the

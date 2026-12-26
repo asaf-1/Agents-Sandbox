@@ -1,9 +1,10 @@
-# The root: reads the repo's files and hands them to five modules.
+# The root: reads the repo's files and hands them to six modules.
 #
 #   modules/cluster  the kind cluster and the image load onto its node
 #   modules/ingress  ingress-nginx, the front door, applied namespace-first
 #   modules/argocd   ArgoCD, only when var.argocd says so
 #   modules/app      every manifest in k8s/, namespace and ConfigMap first
+#   modules/sealed-secrets  with ArgoCD: opens the secrets Git holds locked
 #   modules/gitops   with ArgoCD: the bank comes from Git, not from modules/app
 #
 # Everything that touches the filesystem stays here - yamldecode, fileset,
@@ -29,6 +30,16 @@ locals {
     for name in sort(tolist(local.argocd_files)) :
     "${name}:${filesha1("${path.module}/${local.argocd_dir}/${name}")}"
   ]))
+
+  # The controller that opens the secrets in Git, and the private key it needs.
+  # Git ignores the key; scripts/k8s-tf.js checks that it is there.
+  sealed_dir   = "../sealed-secrets" # see sealed-secrets/VERSION.md
+  sealed_files = setunion(fileset("${path.module}/${local.sealed_dir}", "*.yaml"), ["cert.pem"])
+  sealed_hash = sha1(join("", [
+    for name in sort(tolist(local.sealed_files)) :
+    "${name}:${filesha1("${path.module}/${local.sealed_dir}/${name}")}"
+  ]))
+  sealing_key = "../gitops/.sealing-key/key.json"
 
   # The object that tells ArgoCD which Git folder to keep the cluster equal to.
   gitops_application = file("${path.module}/../gitops/application.yaml")
@@ -88,10 +99,6 @@ locals {
   # Terraform does not rely on the names - it applies these two first and the
   # rest afterwards - but one order for every path is easier to trust.
   first_names = ["00-namespace.yaml", "10-configmap.yaml"]
-
-  # With ArgoCD, Terraform applies only the namespace, for the Secret it makes in
-  # it; everything else in k8s/ is ArgoCD's, from Git.
-  namespace_name = "00-namespace.yaml"
 
   config_name   = "10-configmap.yaml"
   config_source = contains(local.manifest_names, local.config_name) ? file("${local.manifest_dir}/${local.config_name}") : ""
@@ -190,8 +197,11 @@ module "argocd" {
 module "app" {
   source = "./modules/app"
 
-  first_manifests    = { for name, body in local.first_manifests : name => body if !var.argocd || name == local.namespace_name }
+  # With ArgoCD nothing of the bank is Terraform's: the manifests and the sealed
+  # secret come from Git.
+  first_manifests    = { for name, body in local.first_manifests : name => body if !var.argocd }
   manifests          = { for name, body in local.manifests : name => body if !var.argocd }
+  make_secret        = !var.argocd
   deployment_name    = local.deployment_name
   deployment_source  = local.deployment_source
   source_image_line  = local.source_image_line
@@ -210,6 +220,17 @@ module "app" {
   depends_on = [module.cluster, module.ingress]
 }
 
+module "sealed_secrets" {
+  source = "./modules/sealed-secrets"
+  count  = var.argocd ? 1 : 0
+
+  folder          = local.sealed_dir
+  files_hash      = local.sealed_hash
+  key_file        = local.sealing_key
+  cluster_id      = module.cluster.id
+  kubeconfig_path = module.cluster.kubeconfig_path
+}
+
 module "gitops" {
   source = "./modules/gitops"
   count  = var.argocd ? 1 : 0
@@ -217,6 +238,6 @@ module "gitops" {
   application = local.gitops_application
 
   # After ArgoCD runs (it brings the Application kind with it), and after the
-  # Secret both services read.
-  depends_on = [module.argocd, module.app]
+  # controller that opens the sealed secret (it brings that kind).
+  depends_on = [module.argocd, module.sealed_secrets, module.app]
 }

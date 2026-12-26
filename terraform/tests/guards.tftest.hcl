@@ -566,7 +566,7 @@ run "argocd_is_not_installed_unless_asked_for" {
   command = plan
 
   assert {
-    condition     = length(module.argocd) == 0
+    condition     = length(module.argocd) == 0 && length(module.sealed_secrets) == 0
     error_message = "ArgoCD is installed by default, so every Kubernetes canary run would download and start it. Keep var.argocd false by default; npm run k8s:tf:up switches it on."
   }
 
@@ -634,15 +634,14 @@ run "with_argocd_terraform_leaves_the_bank_to_git" {
   }
 
   assert {
-    # The namespace stays: the Secret the bank and Insights share is made in it,
-    # and that Secret is not in Git.
-    condition     = join(", ", nonsensitive(keys(module.app.applied_first))) == "00-namespace.yaml"
-    error_message = "With ArgoCD, Terraform applies the namespace and nothing else of k8s/."
+    # Not even the namespace: Git has it, and the secret in it is sealed there.
+    condition     = length(module.app.applied_first) == 0
+    error_message = "With ArgoCD, Terraform applies nothing of k8s/."
   }
 
   assert {
-    condition     = length(module.gitops) == 1
-    error_message = "ArgoCD is installed and nobody tells it which Git folder to deploy."
+    condition     = length(module.gitops) == 1 && length(module.sealed_secrets) == 1
+    error_message = "ArgoCD is installed, and either nobody tells it which Git folder to deploy, or nothing in the cluster can open the secret in that folder."
   }
 }
 
@@ -672,11 +671,15 @@ run "argocd_deploys_the_same_manifests_everyone_else_does" {
   }
 
   assert {
+    condition     = try(yamldecode(local.gitops_application).spec.syncPolicy.retry.refresh, false)
+    error_message = "gitops/application.yaml retries a failed sync with the commit that failed, so the commit that fixes it waits behind it. Keep retry.refresh true."
+  }
+
+  assert {
     # Kustomize takes no wildcard, so a manifest added to k8s/ and not to this
     # list would reach every cluster but ArgoCD's, without a word.
     condition = (
-      join(" ", sort([for r in yamldecode(file("${path.module}/../gitops/bank/kustomization.yaml")).resources : basename(r)])) == join(" ", sort(tolist(local.manifest_names))) &&
-      alltrue([for r in yamldecode(file("${path.module}/../gitops/bank/kustomization.yaml")).resources : startswith(r, "../../k8s/")])
+      join(" ", sort([for r in yamldecode(file("${path.module}/../gitops/bank/kustomization.yaml")).resources : basename(r) if startswith(r, "../../k8s/")])) == join(" ", sort(tolist(local.manifest_names)))
     )
     error_message = "gitops/bank/kustomization.yaml does not list exactly the manifests in k8s/, so ArgoCD would deploy a different bank than everyone else."
   }

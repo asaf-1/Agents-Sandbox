@@ -37,3 +37,14 @@ spec:
     automated:
       prune: false
       selfHeal: false
+
+    # A sync that failed is tried again, with what main says by then. Without refresh
+    # ArgoCD goes on trying the commit that failed, and the commit that fixes it
+    # waits behind it for minutes (found with a wrongly sealed secret, 2026-12-27).
+    retry:
+      limit: 5
+      refresh: true
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 1m

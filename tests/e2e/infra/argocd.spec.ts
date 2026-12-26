@@ -182,9 +182,15 @@ test.describe("ArgoCD in the kind cluster (guard)", () => {
   // these folders would be a secret everyone can read.
   test("no Secret is written in the folders ArgoCD deploys", () => {
     expected(
-      "no file in k8s/, gitops/, gitops/bank/ or argocd/'s own files is a Secret",
+      "no file in k8s/, gitops/, gitops/bank/, sealed-secrets/ or argocd/'s own files is a plain Secret",
     );
-    const files = ["k8s", "gitops", "gitops/bank", "argocd"].flatMap((folder) =>
+    const files = [
+      "k8s",
+      "gitops",
+      "gitops/bank",
+      "argocd",
+      "sealed-secrets",
+    ].flatMap((folder) =>
       readdirSync(folder)
         // Upstream's manifest has two empty Secrets that ArgoCD fills by itself.
         .filter((file) => file.endsWith(".yaml") && file !== "install.yaml")

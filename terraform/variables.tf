@@ -25,8 +25,18 @@ variable "insights_image_tag" {
   }
 }
 
-# These two are the only inputs. The files the root reads - kind/kind-config.yaml,
-# k8s/, ingress-nginx/deploy.yaml - are fixed paths in main.tf. They used to be
+variable "argocd" {
+  description = "Whether to install ArgoCD in the cluster. npm run k8s:tf:up switches it on; the GitHub canary leaves it off."
+  type        = bool
+
+  # Off unless asked for. The canary (k8s-canary.yml) runs this same code after
+  # every merge, and ArgoCD would add its 318 MB of images to each of those
+  # runs before anyone has timed it there.
+  default = false
+}
+
+# These three are the only inputs. The files the root reads - kind/kind-config.yaml,
+# k8s/, ingress-nginx/deploy.yaml, argocd/ - are fixed paths in main.tf. They used to be
 # variables so terraform/tests/ could hand the guards a deliberately broken
 # copy; since the split into modules the tests hand the broken copy to the
 # module itself, and nothing sets them any more.

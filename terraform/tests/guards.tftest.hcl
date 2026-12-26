@@ -558,3 +558,122 @@ run "every_manifest_in_the_folder_is_applied" {
     error_message = "The Deployment and the Service are not both applied: ${nonsensitive(join(", ", keys(module.app.applied)))}."
   }
 }
+
+# The GitHub canary applies this same code after every merge and names no
+# argocd variable, so the default decides what each merge costs. Off, until it
+# has been timed on a runner and switched on there on purpose.
+run "argocd_is_not_installed_unless_asked_for" {
+  command = plan
+
+  assert {
+    condition     = length(module.argocd) == 0
+    error_message = "ArgoCD is installed by default, so every Kubernetes canary run would download and start it. Keep var.argocd false by default; npm run k8s:tf:up switches it on."
+  }
+
+  assert {
+    condition     = output.argocd_url == null
+    error_message = "The outputs give an address for ArgoCD's screen although it is not installed."
+  }
+}
+
+# Asked for, it is installed once, and its screen answers through the front door
+# the cluster already publishes.
+run "argocd_is_installed_when_asked_for" {
+  command = plan
+
+  variables {
+    argocd = true
+  }
+
+  assert {
+    condition     = length(module.argocd) == 1
+    error_message = "var.argocd is true and ArgoCD is not installed."
+  }
+
+  assert {
+    # .localhost: browsers send it to this PC with no line in the hosts file.
+    # 4280: the front door's host port, already published.
+    condition     = output.argocd_url == "http://argocd.localhost:4280"
+    error_message = "The address of ArgoCD's screen changed. Expected http://argocd.localhost:4280, got ${coalesce(output.argocd_url, "none")}."
+  }
+}
+
+# The folder is applied in the order kustomization.yaml lists it, so the
+# namespace has to be first, and the three files around upstream's manifest have
+# to be named there or they are quietly left out.
+run "argocd_folder_applies_its_namespace_first_and_leaves_nothing_out" {
+  command = plan
+
+  assert {
+    condition     = yamldecode(file("${path.module}/${local.argocd_dir}/kustomization.yaml")).resources[0] == "namespace.yaml"
+    error_message = "argocd/kustomization.yaml no longer lists namespace.yaml first. Everything else in it lives in that namespace."
+  }
+
+  assert {
+    condition = length(setsubtract(local.argocd_files, concat(
+      ["kustomization.yaml"],
+      yamldecode(file("${path.module}/${local.argocd_dir}/kustomization.yaml")).resources,
+      [for p in yamldecode(file("${path.module}/${local.argocd_dir}/kustomization.yaml")).patches : p.path],
+    ))) == 0
+    error_message = "A file in argocd/ is not named in its kustomization.yaml, so kubectl never applies it."
+  }
+}
+
+# With ArgoCD the bank has one owner: ArgoCD. If Terraform applied the same
+# objects too, each would keep undoing the other.
+run "with_argocd_terraform_leaves_the_bank_to_git" {
+  command = plan
+
+  variables {
+    argocd = true
+  }
+
+  assert {
+    condition     = length(module.app.applied) == 0
+    error_message = "Terraform still applies manifests of the bank although ArgoCD deploys them."
+  }
+
+  assert {
+    # The namespace stays: the Secret the bank and Insights share is made in it,
+    # and that Secret is not in Git.
+    condition     = join(", ", nonsensitive(keys(module.app.applied_first))) == "00-namespace.yaml"
+    error_message = "With ArgoCD, Terraform applies the namespace and nothing else of k8s/."
+  }
+
+  assert {
+    condition     = length(module.gitops) == 1
+    error_message = "ArgoCD is installed and nobody tells it which Git folder to deploy."
+  }
+}
+
+# The Application deploys this repository's main branch, the files directly in
+# k8s/, into the namespace those files use.
+run "argocd_reads_the_same_folder_everyone_else_does" {
+  command = plan
+
+  assert {
+    condition = (
+      yamldecode(local.gitops_application).spec.source.targetRevision == "main" &&
+      yamldecode(local.gitops_application).spec.source.path == "k8s"
+    )
+    error_message = "gitops/application.yaml no longer points at k8s/ on main."
+  }
+
+  assert {
+    condition     = yamldecode(local.gitops_application).spec.destination.namespace == local.namespace
+    error_message = "gitops/application.yaml deploys into another namespace than k8s/00-namespace.yaml creates."
+  }
+
+  assert {
+    # Terraform waits for Synced and Healthy, which would never come if a person
+    # had to press the button first.
+    condition     = can(yamldecode(local.gitops_application).spec.syncPolicy.automated.prune)
+    error_message = "gitops/application.yaml no longer syncs by itself, so npm run k8s:tf:up would wait for a sync nobody starts."
+  }
+
+  assert {
+    # Recursing would apply k8s/tests/, the test Jobs, as part of the bank.
+    condition     = !try(yamldecode(local.gitops_application).spec.source.directory.recurse, false)
+    error_message = "gitops/application.yaml reads the folders inside k8s/, which would start the test Jobs with the bank."
+  }
+}

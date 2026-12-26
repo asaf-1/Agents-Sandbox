@@ -36,6 +36,19 @@ variable "insights_image" {
   type        = string
 }
 
+variable "also_as_local" {
+  description = "Whether the node also gets both images under the name the manifests in Git use, name:local. Needed when ArgoCD deploys them, because it applies those files as written."
+  type        = bool
+  default     = false
+}
+
+locals {
+  # name:tag => " name:local", added to the load command when asked for. Both
+  # names are the same image, so nothing is copied twice.
+  local_name          = var.also_as_local ? " ${split(":", var.image)[0]}:local" : ""
+  insights_local_name = var.also_as_local ? " ${split(":", var.insights_image)[0]}:local" : ""
+}
+
 resource "kind_cluster" "this" {
   name = var.kind_config.name
 
@@ -101,20 +114,20 @@ resource "kind_cluster" "this" {
 resource "terraform_data" "image_load" {
   # Re-run on a new image tag, or when the cluster itself is replaced, since a
   # new cluster starts with no images on its node.
-  triggers_replace = [kind_cluster.this.id, var.image]
+  triggers_replace = [kind_cluster.this.id, var.image, var.also_as_local]
 
   provisioner "local-exec" {
-    command = "kind load docker-image ${var.image} --name ${kind_cluster.this.name}"
+    command = "kind load docker-image ${var.image}${local.local_name} --name ${kind_cluster.this.name}"
   }
 }
 
 # The Insights service's image, loaded the same way. A resource of its own, so a
 # change to one image loads only that one: the bank's is about 950 MB.
 resource "terraform_data" "insights_image_load" {
-  triggers_replace = [kind_cluster.this.id, var.insights_image]
+  triggers_replace = [kind_cluster.this.id, var.insights_image, var.also_as_local]
 
   provisioner "local-exec" {
-    command = "kind load docker-image ${var.insights_image} --name ${kind_cluster.this.name}"
+    command = "kind load docker-image ${var.insights_image}${local.insights_local_name} --name ${kind_cluster.this.name}"
   }
 }
 

@@ -6,8 +6,8 @@
 // The Terraform path to the local kind cluster: npm run k8s:tf:up, k8s:tf:down,
 // and k8s:tf:full (up, the whole suite, then down).
 //
-// Terraform (terraform/) owns the cluster, the image loads, the manifests and
-// the secret the bank and the Insights service share. Building the two images
+// Terraform (terraform/) owns the cluster, the image loads, the manifests,
+// ArgoCD, and the secret the bank and the Insights service share. Building the two images
 // (the app, and services/insights) stays out here, because Terraform can only
 // learn an image's identity after the build, and it needs that identity at
 // plan time to decide whether anything changed.
@@ -34,6 +34,8 @@ const IMAGE = "agents-playground";
 // The Insights service's image, built from its own folder (services/insights).
 const INSIGHTS_IMAGE = "sandbox-insights";
 const INSIGHTS_CONTEXT = "services/insights";
+// The bank's namespace (k8s/00-namespace.yaml).
+const NAMESPACE = "agents-playground";
 
 // The kind provider writes the cluster's admin kubeconfig here on apply and
 // leaves it behind on destroy. It is gitignored, but credentials for a cluster
@@ -152,17 +154,67 @@ function buildTagged(image, context) {
   return tag;
 }
 
+// The image the cluster's Deployment was last given, or null with no cluster.
+function deployedImage(output) {
+  const result = spawnSync(`${TF} output -raw ${output}`, {
+    shell: true,
+    encoding: "utf8",
+  });
+  const image = (result.stdout || "").trim();
+  return result.status === 0 && /^[a-z-]+:[0-9a-f]{12}$/.test(image)
+    ? image
+    : null;
+}
+
+// Says when k8s/ on this PC is not what ArgoCD deploys. It reads GitHub's main,
+// so a change not merged yet is not in the cluster, and that is easy to miss.
+function sayWhatArgoReads() {
+  const changed = spawnSync("git diff --quiet origin/main -- k8s", {
+    shell: true,
+  });
+  const untracked = spawnSync("git ls-files --others --exclude-standard k8s", {
+    shell: true,
+    encoding: "utf8",
+  });
+  if (changed.status === 1 || (untracked.stdout || "").trim()) {
+    console.log(
+      "\nk8s/ on this PC differs from GitHub's main. ArgoCD deploys main, so your\n" +
+        "change is not in this cluster. Test it before the merge with:\n" +
+        "  npm run k8s:tf:full\n",
+    );
+  }
+}
+
 // Build the two images (the app and the Insights service), tag each by its
-// content, and apply Terraform with those tags.
-function up() {
+// content, and apply Terraform with those tags. With ArgoCD the bank comes from
+// Git; without it (full, below) Terraform applies the files on this PC.
+function up({ argocd = true } = {}) {
   const tag = buildTagged(IMAGE, ".");
   const insightsTag = buildTagged(INSIGHTS_IMAGE, INSIGHTS_CONTEXT);
 
-  // Let Terraform create or update the cluster with them.
+  // What runs now, to know afterwards whether an image is new.
+  const before = [deployedImage("image"), deployedImage("insights_image")];
+
+  // Let Terraform create or update the cluster with them. ArgoCD is switched on
+  // here and only here: the GitHub canary runs the same terraform/ without it.
   run(`${TF} init -input=false`);
   run(
-    `${TF} apply -input=false -auto-approve -var image_tag=${tag} -var insights_image_tag=${insightsTag}`,
+    `${TF} apply -input=false -auto-approve -var image_tag=${tag} -var insights_image_tag=${insightsTag} -var argocd=${argocd}`,
   );
+
+  // ArgoCD applies the manifests as they are in Git, where the image is always
+  // named :local, so a new image changes nothing it can see. Restart the pods of
+  // the one that is new, and wait for it.
+  if (argocd) {
+    const now = [`${IMAGE}:${tag}`, `${INSIGHTS_IMAGE}:${insightsTag}`];
+    [IMAGE, INSIGHTS_IMAGE].forEach((deployment, i) => {
+      if (before[i] === null || before[i] === now[i]) return;
+      const kubectl = `kubectl --kubeconfig "${KUBECONFIG_FILE}" -n ${NAMESPACE}`;
+      run(`${kubectl} rollout restart deployment/${deployment}`);
+      run(`${kubectl} rollout status deployment/${deployment} --timeout=180s`);
+    });
+    sayWhatArgoReads();
+  }
 
   // Keep only the images the cluster now runs (the same images as :local).
   removeImages(IMAGE, [tag, "local"]);
@@ -229,7 +281,8 @@ function down() {
   fs.rmSync(KUBECONFIG_FILE, { force: true });
 }
 
-// npm run k8s:tf:full: up, the whole Playwright suite, then down. Teardown runs
+// npm run k8s:tf:full: up, the whole Playwright suite, then down. Without ArgoCD,
+// so it tests the k8s/ files on this PC, before they are merged. Teardown runs
 // however the first two end - a failed test, or an up that broke halfway - so
 // nothing is ever left running, and the command still fails if anything did.
 function full() {
@@ -238,7 +291,7 @@ function full() {
 
   // Build and test; an error is kept for later.
   try {
-    up();
+    up({ argocd: false });
     run("npm run k8s:test:full");
   } catch (error) {
     failure = error;

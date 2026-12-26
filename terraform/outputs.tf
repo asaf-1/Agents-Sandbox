@@ -17,3 +17,8 @@ output "kube_context" {
   description = "The kubectl context for this cluster."
   value       = "kind-${module.cluster.name}"
 }
+
+output "argocd_url" {
+  description = "Where ArgoCD's screen answers in the browser, when it is installed (var.argocd). npm run k8s:argocd gives the first password."
+  value       = var.argocd ? "http://${local.argocd_host}:${local.front_door_port}" : null
+}

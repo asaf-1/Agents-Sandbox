@@ -24,6 +24,9 @@
 // local kind cluster, which must be up (`npm run k8s:tf:up`), and photographs
 // a real k9s window in Windows Terminal while it runs.
 //
+// The argocd story deletes the bank from that same cluster and brings it back
+// with ArgoCD's own screen; it needs the cluster up too.
+//
 // Frames go to .artifacts/media/<story>/ (gitignored); the finished files go
 // to docs/assets/.
 //
@@ -1454,6 +1457,145 @@ async function mobileApp(page) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// GitOps (argocd)
+// ---------------------------------------------------------------------------
+
+// kubectl on the kind cluster; its answer, or an error with kubectl's words.
+function kubectl(...args) {
+  const result = spawnSync(
+    "kubectl",
+    ["--context", "kind-agents-playground", ...args],
+    { encoding: "utf8" },
+  );
+  if (result.error || result.status !== 0) {
+    throw new Error(
+      `kubectl ${args[0]} failed: ${result.error ? result.error.message : result.stderr.trim()}\nThe argocd story needs the cluster: start Docker Desktop, then npm run k8s:tf:up`,
+    );
+  }
+  return result.stdout.trim();
+}
+
+// Waits until ArgoCD itself gives this answer about the bank.
+function argoSays(field, value) {
+  kubectl(
+    "wait",
+    "application/sandbox-bank",
+    "-n",
+    "argocd",
+    `--for=jsonpath={.status.${field}.status}=${value}`,
+    "--timeout=120s",
+  );
+}
+
+// GitOps: the bank runs from Git, someone deletes it from the cluster, ArgoCD
+// shows what is missing, and one Sync brings it back. Real from end to end, on
+// the local kind cluster, which ends as it began.
+async function argocd(page) {
+  // The address and user, as npm run k8s:argocd gives them. The password goes
+  // from the cluster into the sign-in form: never printed, never in a frame.
+  const { FIRST_PASSWORD_SECRET, NAMESPACE, URL } = require("../k8s-argocd");
+  argoSays("sync", "Synced");
+  argoSays("health", "Healthy");
+  const password = Buffer.from(
+    kubectl(
+      "get",
+      "secret",
+      FIRST_PASSWORD_SECRET,
+      "-n",
+      NAMESPACE,
+      "-o",
+      "jsonpath={.data.password}",
+    ),
+    "base64",
+  ).toString("utf8");
+  const story = new Story("argocd", page);
+
+  await page.goto(URL);
+  await page.locator('input[name="username"]').fill("admin");
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('button[type="submit"]').click();
+  await page.waitForURL(/\/applications/);
+
+  // ArgoCD fills its screens in a moment later; a frame waits until nothing on
+  // the page says "Loading..." any more.
+  const loaded = () =>
+    page.waitForFunction(() => !/Loading/.test(document.body.innerText));
+
+  // The bank's tile.
+  await page.getByText("sandbox-bank").first().waitFor();
+  await loaded();
+  await story.frame(
+    "ArgoCD runs in the cluster and keeps the bank the same as Git",
+  );
+
+  // Everything the bank is made of.
+  await page.goto(`${URL}/applications/argocd/sandbox-bank`);
+  const status = page.locator(".application-status-panel");
+  await status.getByText("Synced", { exact: true }).waitFor();
+  await page.getByText("sandbox-insights").first().waitFor();
+  await loaded();
+  await story.frame("Synced: the cluster runs what k8s/ on main says", {
+    hold: 2,
+  });
+
+  // Someone deletes the bank by hand.
+  const remove = [
+    "delete",
+    "deployment",
+    "agents-playground",
+    "-n",
+    "agents-playground",
+  ];
+  const answer = kubectl(...remove);
+  // An empty page first: ArgoCD's own would go on drawing behind the terminal.
+  await page.goto("about:blank");
+  await page.setContent(
+    terminalHtml("A change by hand", [`$ kubectl ${remove.join(" ")}`, answer]),
+  );
+  await story.frame("Someone deletes the bank from the cluster, by hand");
+  argoSays("sync", "OutOfSync");
+  await page.goto(`${URL}/applications/argocd/sandbox-bank`);
+  await status.getByText("OutOfSync", { exact: true }).waitFor();
+  await loaded();
+  await story.frame(
+    "ArgoCD sees it: OutOfSync, and it shows exactly what is missing",
+    { hold: 2, key: "argocd-out-of-sync" },
+  );
+  // The button, and its panel.
+  await page
+    .getByText(/^\s*sync\s*$/i)
+    .first()
+    .click();
+  const go = page.getByText(/^\s*synchronize\s*$/i).first();
+  await go.waitFor();
+  await page.locator(".sliding-panel--opened").first().waitFor();
+  await story.frame("One press on Synchronize brings back what Git says");
+  await go.click();
+
+  // Back as it was.
+  argoSays("sync", "Synced");
+  kubectl(
+    "wait",
+    "deployment/agents-playground",
+    "-n",
+    "agents-playground",
+    "--for=condition=Available",
+    "--timeout=120s",
+  );
+  argoSays("health", "Healthy");
+  await status.getByText("Synced", { exact: true }).waitFor();
+  await status.getByText("Healthy", { exact: true }).waitFor();
+  await loaded();
+  await story.frame("The bank is back: Synced and Healthy", { hold: 2 });
+
+  // And it opens.
+  await page.goto("http://127.0.0.1:4273/app");
+  await page.getByTestId("app-home").waitFor();
+  await story.frame("The same bank, from the same files in Git");
+  story.save();
+}
+
 // Every story, the server it needs, and what records it.
 const STORIES = {
   runner: { server: "runner", run: runner },
@@ -1472,6 +1614,9 @@ const STORIES = {
   // Windows only: needs Docker, the cluster up (npm run k8s:tf:up) and k9s;
   // runs a real npm run k8s:test:jobs (about six minutes) in a k9s window.
   "k8s-jobs": { server: null, run: k8sJobs },
+  // Needs Docker and the cluster up (npm run k8s:tf:up). Its GIF goes on the
+  // Kubernetes page, not in the README's (make-gifs.py, COMBINED_ORDER).
+  argocd: { server: null, run: argocd },
 };
 
 // ---------------------------------------------------------------------------

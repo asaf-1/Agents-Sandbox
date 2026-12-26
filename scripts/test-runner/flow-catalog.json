@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 314,
-    "specFiles": 153,
-    "e2eTests": 827,
+    "flows": 319,
+    "specFiles": 155,
+    "e2eTests": 838,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15,
@@ -67,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 827,
+      "testCount": 838,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -302,7 +302,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 116,
+      "testCount": 127,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -2723,6 +2723,46 @@
       ]
     },
     {
+      "id": "spec-infra-argocd",
+      "kind": "spec",
+      "name": "infra:argocd",
+      "description": "7 checks in tests/e2e/infra/argocd.spec.ts; under a minute",
+      "summary": "The guard on ArgoCD in the local cluster (2026-12-26): the vendored manifest is the release it says it is, the GitHub canary never installs it, and its first password is never printed.",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/argocd.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/infra/argocd.spec.ts",
+      "testCount": 7,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "spec-infra-bank-images",
+      "kind": "spec",
+      "name": "infra:bank-images",
+      "description": "3 checks in tests/e2e/infra/bank-images.spec.ts; seconds",
+      "summary": "The guard on publish-bank-images.yml (2026-12-26), which puts the bank's image and the Insights service's in GitHub's image store, named by their commit.",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/bank-images.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/infra/bank-images.spec.ts",
+      "testCount": 3,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
       "id": "spec-infra-clear-leftovers",
       "kind": "spec",
       "name": "infra:clear-leftovers",
@@ -2826,7 +2866,7 @@
       "id": "spec-infra-infra-versions",
       "kind": "spec",
       "name": "infra:versions",
-      "description": "20 checks in tests/e2e/infra/infra-versions.spec.ts; under a minute",
+      "description": "21 checks in tests/e2e/infra/infra-versions.spec.ts; 1-2 minutes",
       "summary": "The logic of scripts/infra-versions.js, which keeps the pinned infra tools current and in line with each other.",
       "area": "infra",
       "runner": "playwright",
@@ -2835,7 +2875,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/infra-versions.spec.ts",
-      "testCount": 20,
+      "testCount": 21,
       "maxShards": 2,
       "needsApp": true,
       "tags": [
@@ -5781,6 +5821,46 @@
       ]
     },
     {
+      "id": "suite-infra-argocd-argocd-in-the-kind-cluster-guard",
+      "kind": "suite",
+      "name": "infra:argocd > argo-cd",
+      "description": "7 checks in \"ArgoCD in the kind cluster (guard)\"; under a minute",
+      "title": "ArgoCD in the kind cluster (guard)",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/argocd.spec.ts"
+      ],
+      "grep": "ArgoCD in the kind cluster \\(guard\\)",
+      "path": "tests/e2e/infra/argocd.spec.ts",
+      "testCount": 7,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "suite-infra-bank-images-the-bank-s-images-in-github-s-store-guard",
+      "kind": "suite",
+      "name": "infra:bank-images > s-git",
+      "description": "3 checks in \"The bank's images in GitHub's store (guard)\"; seconds",
+      "title": "The bank's images in GitHub's store (guard)",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/bank-images.spec.ts"
+      ],
+      "grep": "The bank's images in GitHub's store \\(guard\\)",
+      "path": "tests/e2e/infra/bank-images.spec.ts",
+      "testCount": 3,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
       "id": "suite-infra-dependabot-auto-merge-bot-auto-merge-workflow-guard",
       "kind": "suite",
       "name": "infra:dependabot-auto-merge > bot-workflow",
@@ -5914,6 +5994,26 @@
       "grep": "Infra versions: k6",
       "path": "tests/e2e/infra/infra-versions.spec.ts",
       "testCount": 2,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "suite-infra-infra-versions-infra-versions-argocd-report-only",
+      "kind": "suite",
+      "name": "infra:versions > argo-cd",
+      "description": "1 check in \"Infra versions: ArgoCD (report only)\"; seconds",
+      "title": "Infra versions: ArgoCD (report only)",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/infra-versions.spec.ts"
+      ],
+      "grep": "Infra versions: ArgoCD \\(report only\\)",
+      "path": "tests/e2e/infra/infra-versions.spec.ts",
+      "testCount": 1,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

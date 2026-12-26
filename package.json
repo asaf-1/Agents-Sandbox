@@ -97,6 +97,7 @@
     "k8s:tf:full": "node scripts/k8s-tf.js full",
     "k8s:tf:check": "node scripts/k8s-tf.js check",
     "k8s:k9s": "node scripts/k8s-k9s.js",
+    "k8s:argocd": "node scripts/k8s-argocd.js",
     "k8s:test:jobs": "node scripts/k8s-jobs.js",
     "github:tf:check": "node scripts/github-tf.js check",
     "github:tf:plan": "node scripts/github-tf.js plan",

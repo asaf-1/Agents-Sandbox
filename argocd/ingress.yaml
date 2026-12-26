@@ -1,0 +1,30 @@
+# ArgoCD's screen, through the front door the cluster already has:
+#   http://argocd.localhost:4280
+#
+# The bank's rule (k8s/50-ingress.yaml) answers bank.local on the same port, and
+# this one answers argocd.localhost: one door, two names.
+#
+# .localhost and not .local: browsers send every name ending in .localhost to
+# this PC by themselves, so no line in the hosts file is needed.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argocd-server
+  labels:
+    app.kubernetes.io/name: argocd-server
+    app.kubernetes.io/part-of: argocd
+spec:
+  ingressClassName: nginx
+
+  rules:
+    - host: argocd.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: argocd-server
+                port:
+                  # By name: upstream's Service calls its port 80 "http".
+                  name: http

@@ -4,15 +4,18 @@ name: Publish Bank Images
 # named by the commit, so a cluster can be told exactly which version to run and
 # can go back to an older one, code included.
 #
-# Started by hand only. It has not been timed on a runner yet, and running it
-# after every merge is a separate decision. Nothing waits for it: it is not a
-# check, and a failure here blocks no merge and touches no running bank. Render
-# builds the live bank itself and never uses these images.
+# After every merge to main, so no version is forgotten (Asaf's word, 2026-12-26),
+# and by hand. Timed on a runner first: 51 seconds (run 52000872991). Never on a
+# pull request. Nothing waits for it: it is not a check, and a failure here blocks no
+# merge and touches no running bank. Render builds the live bank itself and never
+# uses these images.
 #
 # The images are for everyone to download, like the code. They are built from a
 # clean checkout, so nothing private is in them.
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

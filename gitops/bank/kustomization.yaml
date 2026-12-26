@@ -1,0 +1,48 @@
+# What ArgoCD deploys: the bank's own manifests from k8s/, and the exact version of
+# its code.
+#
+# THE VERSION IS THE ONE LINE THAT SAYS newTag: &version. It is a commit of main,
+# and publish-bank-images.yml saves both images under that name after each merge.
+# Change it with
+#   npm run k8s:version -- <commit>
+# which checks first that both are really there. Going back is the same line with an
+# older commit: the settings and the code go back together.
+#
+# k8s/ stays as it is, because the canary and npm run k8s:tf:local use the same files
+# with an image built on the spot. What differs here is laid over them in memory.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Every manifest in k8s/, named one by one: Kustomize takes no wildcard. A test
+# fails when a file is missing here (tests/e2e/infra/argocd.spec.ts).
+resources:
+  - ../../k8s/00-namespace.yaml
+  - ../../k8s/10-configmap.yaml
+  - ../../k8s/20-deployment.yaml
+  - ../../k8s/25-insights-deployment.yaml
+  - ../../k8s/30-service.yaml
+  - ../../k8s/35-insights-service.yaml
+  - ../../k8s/40-networkpolicy.yaml
+  - ../../k8s/45-insights-networkpolicy.yaml
+  - ../../k8s/50-ingress.yaml
+
+images:
+  - name: agents-playground
+    newName: ghcr.io/asaf-1/sandbox-bank
+    # In quotes: a commit id made only of digits would be read as a number, and
+    # ArgoCD would refuse the whole file.
+    newTag: &version "4b67087f138510935834a5ce29ce1c6dd37a19c7"
+  # The Insights service is built from the same commit, so it takes the same line.
+  - name: sandbox-insights
+    newName: ghcr.io/asaf-1/sandbox-insights
+    newTag: *version
+
+patches:
+  # k8s/ says Never, because there the image is put on the node by hand. Here the
+  # node downloads it, once: a version's name never changes what it holds.
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent

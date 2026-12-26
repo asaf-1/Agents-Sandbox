@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**839 tests in 155 files · 59 planted bugs.**
+**841 tests in 155 files · 59 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,7 +15,7 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 839 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 841 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
 - **"What is a planted bug?"** A bug put in on purpose, 59 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
@@ -136,8 +136,8 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 127 tests
-  - [`tests/e2e/infra/argocd.spec.ts`](#file-testse2einfraargocdspects): 7 tests
+- [infra](#infra): 129 tests
+  - [`tests/e2e/infra/argocd.spec.ts`](#file-testse2einfraargocdspects): 9 tests
   - [`tests/e2e/infra/bank-images.spec.ts`](#file-testse2einfrabank-imagesspects): 3 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
   - [`tests/e2e/infra/dependabot-auto-merge.spec.ts`](#file-testse2einfradependabot-auto-mergespects): 7 tests
@@ -3498,11 +3498,11 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-127 tests in 23 files.
+129 tests in 23 files.
 
 ### File: `tests/e2e/infra/argocd.spec.ts`
 
-7 tests in this file.
+9 tests in this file.
 
 What the file is about: A file's fingerprint, and reading files.
 
@@ -3514,18 +3514,26 @@ What the file is about: A file's fingerprint, and reading files.
   - File: `tests/e2e/infra/argocd.spec.ts`
   - Checks: The canary runs the same terraform/ after every merge. ArgoCD there would make each merge slower, so only the PC's command switches it on.
   - Expected: var.argocd is false by default, scripts/k8s-tf.js switches it on, and no workflow names it
-- **ArgoCD deploys the bank from k8s/ on this repository's main branch**
+- **ArgoCD deploys the bank from this repository's main branch**
   - File: `tests/e2e/infra/argocd.spec.ts`
-  - Checks: The one object that tells ArgoCD what to deploy: this repository, main, the files directly in k8s/.
-  - Expected: gitops/application.yaml: this repository over https with no sign-in, main, k8s, not its folders, into agents-playground, synced by itself
+  - Checks: The one object that tells ArgoCD what to deploy: this repository, main, the folder that names the version.
+  - Expected: gitops/application.yaml: this repository over https with no sign-in, main, gitops/bank, into agents-playground, synced by itself
+- **ArgoCD gets every manifest in k8s/, and one line names the version of both images**
+  - File: `tests/e2e/infra/argocd.spec.ts`
+  - Checks: Kustomize takes no wildcard: a manifest added to k8s/ and not to this list would reach every cluster but ArgoCD's.
+  - Expected: gitops/bank/kustomization.yaml lists exactly k8s/\*.yaml; one full commit id, used by the bank and by Insights; the images come from GitHub's store and are downloaded once
+- **changing the version changes one line, and only to a full commit id**
+  - File: `tests/e2e/infra/argocd.spec.ts`
+  - Checks: npm run k8s:version writes that line, for a newer version or an older one.
+  - Expected: withVersion() swaps the id, in quotes, and leaves every other line; a short id, a tag like latest, and a file without the line are refused
 - **no Secret is written in the folders ArgoCD deploys**
   - File: `tests/e2e/infra/argocd.spec.ts`
   - Checks: ArgoCD applies what is in Git, and this repository is public: a Secret in these folders would be a secret everyone can read.
-  - Expected: no file in k8s/, gitops/ or argocd/'s own files is a Secret
+  - Expected: no file in k8s/, gitops/, gitops/bank/ or argocd/'s own files is a Secret
 - **the check before a push tests this PC's files, not GitHub's main**
   - File: `tests/e2e/infra/argocd.spec.ts`
   - Checks: ArgoCD deploys GitHub's main, so the check before a push has to go around it, or it would test the version before the change.
-  - Expected: npm run k8s:tf:full builds without ArgoCD; npm run k8s:tf:up builds with it
+  - Expected: npm run k8s:tf:full and k8s:tf:local apply this PC's files with images built here, and never name ArgoCD; only k8s:tf:up switches it on
 - **the sign-in helper opens the address the cluster publishes**
   - File: `tests/e2e/infra/argocd.spec.ts`
   - Checks: The helper has the address from the files the cluster is built from.
@@ -3541,10 +3549,10 @@ What the file is about: A file's fingerprint, and reading files.
 
 What the file is about: Reading the workflow and its script.
 
-- **it starts only by hand, on main, and nothing else starts or waits for it**
+- **it runs after a merge to main or by hand, never on a pull request, and nothing waits for it**
   - File: `tests/e2e/infra/bank-images.spec.ts`
   - Checks: Asked by name before it was built: it must not touch the gates.
-  - Expected: the only trigger is workflow_dispatch; the job runs on main only; no other workflow names it
+  - Expected: the triggers are a push to main and workflow_dispatch; the job runs on main only; no other workflow names it
 - **it has only the rights and secrets it needs**
   - File: `tests/e2e/infra/bank-images.spec.ts`
   - Checks: It can put images in the store and read the code: nothing more.

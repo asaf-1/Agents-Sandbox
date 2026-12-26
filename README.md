@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Playwright-1.66-2EAD33?logo=playwright&logoColor=white" alt="Playwright 1.66" />
   <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white" alt="OpenAPI 3.1" />
   <img src="https://img.shields.io/badge/Vitest-5-6E9F18?logo=vitest&logoColor=white" alt="Vitest 5" />
-  <img src="https://img.shields.io/badge/tests-839%20passing-brightgreen" alt="839 tests passing" />
+  <img src="https://img.shields.io/badge/tests-841%20passing-brightgreen" alt="841 tests passing" />
   <img src="https://img.shields.io/badge/Python-pytest%20%2B%20Playwright-3776AB?logo=python&logoColor=white" alt="Python: pytest and Playwright" />
   <img src="https://img.shields.io/badge/Appium-Android%20app-662D91?logo=appium&logoColor=white" alt="Appium: the Android app" />
   <img src="https://img.shields.io/badge/CI-4x4%20sharded-1f6feb" alt="CI 4x4 sharded" />
@@ -69,7 +69,7 @@ npm start
 | `npm run dev:all`                                                          | Serve the app with its Insights service beside it               |
 | `npm run build`                                                            | Build the React surface to `public/app`                         |
 | `npm run dev:web`                                                          | Vite dev server for the React surface                           |
-| `npm test`                                                                 | Full Playwright suite — 839 tests                               |
+| `npm test`                                                                 | Full Playwright suite — 841 tests                               |
 | `npm run test:ui-only` (or `test:ui-only:headed`)                          | The 43 UI-only tests, hidden or in a visible Chrome             |
 | `npm run py:setup`, then `npm run test:py` (or `test:py:headed`)           | The Python suite: pytest and Playwright for Python              |
 | `npm run test:mobile` (or `test:mobile:headed`)                            | The phone app's Appium tests, on an Android emulator            |
@@ -83,6 +83,7 @@ npm start
 | `npm run k6:stress` (or `baseline`, `load`, `spike`, `soak`, `breakpoint`) | A k6 load test on a fresh bank on your PC                       |
 | `npm run k8s:k9s`                                                          | k9s: watch the local Kubernetes cluster live                    |
 | `npm run k8s:argocd`                                                       | ArgoCD's address, and its first password in your clipboard      |
+| `npm run k8s:version`                                                      | The bank's version Git names, and the ones you can go back to   |
 | `npm run k8s:test:jobs`                                                    | The website's tests inside the cluster, as seven Jobs           |
 | `npm run test:contract`                                                    | The bank's core API replies and their fields                    |
 | `npm run test:visual`                                                      | Screenshot comparison (opt-in)                                  |
@@ -184,8 +185,9 @@ can run inside the same cluster as Kubernetes Jobs, one per part of the site,
 watched live in k9s.
 
 On your machine the cluster works the GitOps way: ArgoCD runs inside it, reads
-the `k8s/` folder on `main` and deploys the app from there by itself. Change the
-cluster by hand and its screen shows exactly what differs from Git.
+`main` and deploys the app from there by itself. One line in Git names the exact
+version that runs, so going back is undoing one line. Change the cluster by hand
+and its screen shows exactly what differs from Git.
 
 A version checker keeps Playwright, Node, Terraform, kind and the scanners
 current and in line with each other, reading each from its own official source.

@@ -3,24 +3,25 @@
 [← Back to the README](../../README.md)
 
 The app also runs inside a real Kubernetes cluster. kind runs the cluster as a
-Docker container on your machine, and Terraform builds it. No cloud account and
-no registry; the one secret on GitHub is a read-only Docker Hub token, so the
+Docker container on your machine, and Terraform builds it. No cloud account; the
+one secret on GitHub is a read-only Docker Hub token, so the
 canary's image downloads are not rate-limited as anonymous ones are.
 
 ```mermaid
 flowchart LR
-  up["npm run k8s:tf:up"] --> tf["Terraform<br/>cluster, images,<br/>ingress controller, ArgoCD"]
+  up["npm run k8s:tf:up"] --> tf["Terraform<br/>cluster, ingress<br/>controller, ArgoCD"]
   tf --> kind["kind cluster"]
-  git["k8s/ on main"] -- "ArgoCD deploys it" --> kind
+  git["main on GitHub<br/>k8s/ and one version line"] -- "ArgoCD deploys it" --> kind
+  store["GitHub's image store<br/>every version of the bank"] --> kind
   kind --> direct["127.0.0.1:4273<br/>the bank"]
   kind --> host["127.0.0.1:4280<br/>bank.local and<br/>argocd.localhost"]
 ```
 
-- **Terraform** (`terraform/`) builds the cluster from `kind/kind-config.yaml`,
-  loads the app image, and installs the ingress controller and ArgoCD, which
-  deploys every manifest in `k8s/` from Git (see [GitOps](#gitops-with-argocd)
-  below). Without ArgoCD, as in `k8s:tf:full` and the canary, Terraform applies
-  those manifests itself, unchanged. It is five modules — `cluster`, `ingress`,
+- **Terraform** (`terraform/`) builds the cluster from `kind/kind-config.yaml` and
+  installs the ingress controller and ArgoCD, which deploys every manifest in
+  `k8s/` from Git (see [GitOps](#gitops-with-argocd) below). Without ArgoCD, as in
+  `k8s:tf:local`, `k8s:tf:full` and the canary, Terraform loads images built on the
+  spot and applies those manifests itself, unchanged. It is five modules — `cluster`, `ingress`,
   `argocd`, `app` and `gitops` — under one short root that reads the files, so a
   managed cluster would swap only `cluster`. Run it
   again with nothing changed and the app is left alone (only ingress-nginx's
@@ -84,12 +85,13 @@ k8s:deploy`), never written down or printed. `npm run k8s:test` checks the
 
 GitOps means Git holds what should run, and the cluster follows Git.
 [ArgoCD](https://argo-cd.readthedocs.io) (free, open source) does that here. It
-runs inside the cluster, compares it with the `k8s/` folder on `main`, and
-deploys the difference.
+runs inside the cluster, compares it with `main` on GitHub, and deploys the
+difference: the manifests in `k8s/`, and the exact version of the app that one line
+in [`gitops/bank/kustomization.yaml`](../../gitops/bank/kustomization.yaml) names.
 
 ```mermaid
 flowchart LR
-  you["You merge a change"] --> git["k8s/ on main<br/>what should run"]
+  you["You merge a change"] --> git["main on GitHub<br/>what should run"]
   git --> argo{"ArgoCD:<br/>the same?"}
   argo -- "no: OutOfSync, then sync" --> cluster["The cluster<br/>what really runs"]
   cluster -- "compared again" --> argo
@@ -109,16 +111,23 @@ flowchart LR
 - **A merge deploys itself.** Syncing is automatic. A change made by hand in the
   cluster is shown and waits for you: putting it back by itself (self-heal) and
   deleting what left Git (prune) are switched off in `gitops/application.yaml`.
-- **It deploys `main`, not your working files.** Test a change to `k8s/` before
-  the merge with `npm run k8s:tf:full`, which goes around ArgoCD.
+- **Going forward and going back are one line.** `npm run k8s:version` shows which
+  version Git names and which ones are saved. With a commit after it, newer or
+  older, it changes that line, and refuses a version that isn't there. After the
+  merge ArgoCD downloads it and swaps the app, settings and code together; in a
+  rehearsal each way took about six seconds.
+- **It deploys `main`, not your working files.** `npm run k8s:tf:full` tests a change
+  before the merge, and `npm run k8s:tf:local` keeps a cluster up from your own
+  files. Both go around ArgoCD.
 - **Pinned like everything else.** `argocd/install.yaml` is ArgoCD's own manifest,
   unchanged, with its version and SHA256 in `argocd/VERSION.md`; Kustomize lays our
-  one setting over it. The weekly version check lists it for a person.
+  two settings over it. The weekly version check lists it for a person.
 - **Only on your machine.** The canary runs the same Terraform with ArgoCD off, and
   the live bank on Render has nothing to do with it.
-- **The images, by version.** `publish-bank-images.yml`, started by hand only, builds
-  the bank's and Insights' images and puts them in GitHub's image store, named by
-  their commit and never replaced. No check waits for it.
+- **Every version is saved.** After each merge `publish-bank-images.yml` builds the
+  bank's and Insights' images and puts them in GitHub's image store, named by their
+  commit and never replaced. It takes under a minute, never runs on a pull request,
+  and no check waits for it.
 
 ## The canary and the bots
 
@@ -178,7 +187,9 @@ flowchart LR
 
 ```bash
 npm run k8s:tf:full      # build the cluster from your own files, run the whole suite, tear it down
-npm run k8s:tf:up        # build or update the cluster, with ArgoCD deploying the app from main
+npm run k8s:tf:up        # the cluster with ArgoCD, which deploys the version main names
+npm run k8s:tf:local     # a cluster from your own files, code and manifests, without ArgoCD
+npm run k8s:version      # the version Git names, and the saved ones; add a commit to change it
 npm run k8s:argocd       # ArgoCD's address, and its first password in your clipboard
 npm run k8s:test         # the bank canary against the cluster
 npm run k8s:test:full    # the whole suite against the cluster
@@ -193,7 +204,8 @@ npm run github:tf:apply  # make GitHub match the file, after you type yes
 
 Needs Docker, kind, kubectl and Terraform 1.16+ (`winget install Hashicorp.Terraform`);
 k9s for `k8s:k9s` (`winget install --id Derailed.k9s --exact`). A new cluster
-downloads ArgoCD's images, about 320 MB. The first
+downloads ArgoCD's images, about 320 MB, and with `k8s:tf:up` the app's, about
+340 MB. The first
 `k8s:test:jobs` builds the Playwright image once (4.22 GB, kept as a cache).
 The GitHub settings need only Terraform, an HCP Terraform login and a
 fine-grained token in `TF_VAR_github_token`.

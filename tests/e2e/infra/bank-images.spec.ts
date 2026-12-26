@@ -24,15 +24,15 @@ const code = (file: string) =>
 
 test.describe("The bank's images in GitHub's store (guard)", () => {
   // Asked by name before it was built: it must not touch the gates.
-  test("it starts only by hand, on main, and nothing else starts or waits for it", () => {
+  test("it runs after a merge to main or by hand, never on a pull request, and nothing waits for it", () => {
     expected(
-      "the only trigger is workflow_dispatch; the job runs on main only; no other workflow names it",
+      "the triggers are a push to main and workflow_dispatch; the job runs on main only; no other workflow names it",
     );
     const workflow = code(WORKFLOW);
     const triggers = workflow.match(/^on:\n((?: {2}.*\n)+)/m)?.[1].trim();
     fact("triggers", triggers ?? "none");
-    expect(triggers, "started by hand, by nothing else").toBe(
-      "workflow_dispatch:",
+    expect(triggers, "after a merge, or by hand").toBe(
+      "push:\n    branches: [main]\n  workflow_dispatch:",
     );
     expect(workflow, "a version is something that was merged").toContain(
       "if: github.ref == 'refs/heads/main'",

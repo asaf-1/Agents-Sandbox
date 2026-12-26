@@ -96,6 +96,7 @@
     "k8s:tf:local": "node scripts/k8s-tf.js local",
     "k8s:version": "node scripts/bank-version.js",
     "k8s:seal": "node scripts/seal-secret.js",
+    "k8s:checksums": "node scripts/gitops-checksums.js",
     "k8s:tf:down": "node scripts/k8s-tf.js down",
     "k8s:tf:full": "node scripts/k8s-tf.js full",
     "k8s:tf:check": "node scripts/k8s-tf.js check",

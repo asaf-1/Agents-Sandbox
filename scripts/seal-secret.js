@@ -23,6 +23,8 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+// The fingerprint that restarts the pods when the secret changes.
+const { update: updateChecksums } = require("./gitops-checksums");
 
 // The repo's root, and the files this script reads and writes.
 const ROOT = path.resolve(__dirname, "..");
@@ -279,8 +281,9 @@ async function main(args) {
     );
   }
   await seal();
+  updateChecksums();
   console.log(
-    "\nA new secret was made, locked, and checked with the key.\n  gitops/bank/insights-secret.sealed.yaml (goes into Git)\n\nThe cluster gets it after it is merged to main.\n",
+    "\nA new secret was made, locked, and checked with the key.\n  gitops/bank/insights-secret.sealed.yaml (goes into Git)\n  gitops/bank/kustomization.yaml: its fingerprint, so the bank and Insights restart with it\n\nThe cluster gets it after it is merged to main.\n",
   );
 }
 

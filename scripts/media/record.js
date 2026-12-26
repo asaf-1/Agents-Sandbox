@@ -187,7 +187,7 @@ async function bankTour(page) {
   await page.goto(`${SITE}/app`);
   await page.getByTestId("app-home").waitFor();
   await story.frame(
-    "Sandbox Bank: a practice bank with a crypto exchange, and bugs planted on purpose",
+    "Sandbox Bank: a banking and crypto-exchange application with seeded defects",
     {
       key: "bank-home",
     },
@@ -196,14 +196,12 @@ async function bankTour(page) {
   // The markets.
   await page.goto(`${SITE}/app/markets`);
   await page.getByTestId("market-list").waitFor();
-  await story.frame(
-    "Eight coins with live practice prices that belong to each visitor alone",
-  );
+  await story.frame("Simulated live market data, generated per user");
 
   // One coin's page.
   await page.goto(`${SITE}/app/markets/BTC`);
   await page.getByTestId("coin-price").waitFor();
-  await story.frame("Each coin has its own page and chart", {
+  await story.frame("Asset detail page with price history", {
     key: "bank-coin",
   });
 
@@ -211,18 +209,15 @@ async function bankTour(page) {
   await signUp(page, "Maya Media");
   await page.goto(`${SITE}/app/bank`);
   await page.getByTestId("bank-total").waitFor();
-  await story.frame(
-    "Sign up and the bank opens real accounts in Postgres, funded with your own amounts",
-    {
-      key: "bank-accounts",
-    },
-  );
+  await story.frame("Customer accounts persisted in PostgreSQL", {
+    key: "bank-accounts",
+  });
 
   // The transfer page.
   await page.goto(`${SITE}/app/bank/transfer`);
-  await page.getByTestId("app-main").waitFor();
+  await page.getByTestId("transfer-amount").waitFor();
   await story.frame(
-    "Send money, pay bills, ask for a loan: every door also has an API",
+    "Transfers, bill payments and loans, also available through REST and GraphQL",
   );
 
   // Write the story's frames.json.
@@ -237,15 +232,13 @@ async function practiceMode(page) {
   await signUp(page, "Practice Media");
   await page.goto(`${SITE}/app/practice/progress`);
   await page.getByTestId("practice-tracker").waitFor();
-  await story.frame(
-    "Your progress lists every planted fault on one line each, ticked as you find them",
-  );
+  await story.frame("Seeded defects, tracked by difficulty level");
 
   // Turn the faults on.
   await page.getByTestId("practice-switch").click();
   await page.waitForLoadState("load");
   await page.locator('[data-testid="practice-state"].is-on').waitFor();
-  await story.frame("One switch turns every fault on, for you alone");
+  await story.frame("Defects are activated for the current session only");
 
   // The rounding fault shows on about every second amount, so the amount is
   // found first, through the same quote the page asks for: with practice on,
@@ -280,7 +273,7 @@ async function practiceMode(page) {
     .fill((picked.amountCents / 100).toFixed(2));
   await page.getByTestId("loan-term").selectOption(String(picked.termMonths));
   await page.getByTestId("loan-quote").waitFor();
-  await story.frame("Ask for a loan quote, as a customer would");
+  await story.frame("A loan quote, requested as a customer");
 
   // Open the schedule, and outline its last row.
   await page.getByTestId("quote-toggle-schedule").click();
@@ -292,7 +285,7 @@ async function practiceMode(page) {
     node.closest("tr").style.outline = "2px solid #fb7185";
   });
   await story.frame(
-    "The last payment leaves money owing: the schedule never pays the loan off",
+    "Defect reproduced: the repayment schedule leaves an outstanding balance",
     {
       key: "practice-caught",
       hold: 2,
@@ -306,7 +299,7 @@ async function practiceMode(page) {
   await page.getByTestId("bug-reveal-bankLoanRounding").click();
   await page.getByTestId("bug-answer-bankLoanRounding").waitFor();
   await story.frame(
-    "Check yourself: reveal the answer. Most faults are REPORT; one is HEAL",
+    "Expected result and verdict: product defect or test maintenance",
     { hold: 2 },
   );
 
@@ -327,35 +320,30 @@ async function cards(page) {
   await signUp(page, "Cards Media");
   await page.goto(`${SITE}/app/bank/cards`);
   await page.getByTestId("cards-issue").waitFor();
-  await story.frame("Cards: one virtual debit card per account");
+  await story.frame("Virtual debit cards, one per account");
 
   // Get a card, and read its id.
   await page.locator('[data-testid^="card-get-"]').first().click();
   const card = page.locator('[data-testid^="card-"][data-status]').first();
   await card.waitFor();
   const id = (await card.getAttribute("data-testid")).replace("card-", "");
-  await story.frame(
-    "A card arrives with a daily limit drawn from the account's own balance",
-  );
+  await story.frame("Card issued with a limit based on the account balance");
 
   // Open its details and type an amount.
   await page.getByTestId(`card-details-${id}`).click();
   await page.getByTestId(`spend-form-${id}`).waitFor();
   await page.getByTestId(`spend-amount-${id}`).fill("24.50");
-  await story.frame("Pay a shop with it");
+  await story.frame("Card payment at a merchant");
 
   // Pay, and show the result.
   await page.getByTestId(`spend-submit-${id}`).click();
   await page.getByTestId(`spend-result-${id}`).waitFor();
   await page.getByTestId(`spend-result-${id}`).scrollIntoViewIfNeeded();
   await page.mouse.wheel(0, 260);
-  await story.frame(
-    "Approved, and the purchase lands in the account's history",
-    {
-      key: "bank-cards",
-      hold: 2,
-    },
-  );
+  await story.frame("Payment approved and posted to the transaction history", {
+    key: "bank-cards",
+    hold: 2,
+  });
 
   // Write the story's frames.json.
   story.save();
@@ -371,14 +359,12 @@ async function developerKeys(page) {
   await page.goto(`${SITE}/app/developer`);
   await page.getByTestId("key-form").waitFor();
   await page.getByTestId("key-name").fill("Postman on my laptop");
-  await story.frame(
-    "The Developer page: make an API key with a name and a scope",
-  );
+  await story.frame("API keys with a name and a scope");
 
   // Make it.
   await page.getByTestId("key-create").click();
   await page.getByTestId("key-fresh").waitFor();
-  await story.frame("The key is shown once, with a curl line that uses it", {
+  await story.frame("The key is displayed once, with a cURL example", {
     key: "developer-keys",
     hold: 2,
   });
@@ -386,9 +372,7 @@ async function developerKeys(page) {
   // Close it: only its first characters stay in the list.
   await page.getByTestId("key-token-done").click();
   await page.getByTestId("keys-list").waitFor();
-  await story.frame(
-    "After that the site keeps only its first characters, and it can be revoked",
-  );
+  await story.frame("Stored keys are identified by prefix and can be revoked");
 
   // Write the story's frames.json.
   story.save();
@@ -420,34 +404,28 @@ async function runner(page) {
   await page.getByTestId("signin-username").fill("maya");
   await page.getByTestId("signin-password").fill("maya-runner-pass-1");
   await story.frame(
-    "A colleague signs in. No GitHub account, no repository access",
+    "Authentication without a GitHub account or repository access",
   );
 
   // Sign in: the dashboard.
   await page.getByTestId("signin-submit").click();
   await page.getByTestId("quick-row").first().waitFor();
   await page.getByTestId("tile-total").filter({ hasNotText: "—" }).waitFor();
-  await story.frame(
-    "The usual suites are one click away, with how each went last time",
-    {
-      key: "test-runner-dashboard",
-    },
-  );
+  await story.frame("Dashboard: test suites with their latest results", {
+    key: "test-runner-dashboard",
+  });
 
   // The Run tab.
   await page.getByTestId("tab-run").click();
   await page.getByTestId("flow-row").first().waitFor();
-  await story.frame(
-    "Pick a level: suites, pages of the site, or single checks",
-    {
-      key: "runner-picker",
-    },
-  );
+  await story.frame("Selection by suite, page or individual check", {
+    key: "runner-picker",
+  });
 
   // Search the single checks.
   await page.getByTestId("picker-level-spec").click();
   await page.getByTestId("flow-filter").fill("cards");
-  await story.frame("Search finds every page about a feature, in plain words");
+  await story.frame("Search across suites, pages and checks");
 
   // Pick a suite, and fill in the reason.
   await page.getByTestId("flow-filter").fill("");
@@ -457,12 +435,9 @@ async function runner(page) {
     .click();
   await page.getByTestId("run-confirm").waitFor();
   await page.getByTestId("run-confirm-reason").fill("before the release");
-  await story.frame(
-    "One question first: what runs, where, and about how long",
-    {
-      key: "runner-confirm",
-    },
-  );
+  await story.frame("Confirmation: scope, target and estimated duration", {
+    key: "runner-confirm",
+  });
 
   // Start it, and show it running.
   await page.getByTestId("run-confirm-start").click();
@@ -471,14 +446,14 @@ async function runner(page) {
   await page
     .locator('[data-testid="rail-step"][data-stage="tests"][data-state="run"]')
     .waitFor({ timeout: 20_000 });
-  await story.frame("The run, live: Plan, then the tests, then the report");
+  await story.frame("Live execution status: plan, tests and report");
 
   // Wait for the failure.
   await page
     .getByTestId("run-view-failure")
     .first()
     .waitFor({ timeout: 30_000 });
-  await story.frame("When something fails, it names the test and says why", {
+  await story.frame("Failed tests with their assertion messages", {
     key: "runner-run-page",
     hold: 2,
   });
@@ -486,7 +461,7 @@ async function runner(page) {
   // Back to the history.
   await page.getByTestId("run-view-back").click();
   await page.getByTestId("history-row").first().waitFor();
-  await story.frame("Every run, with who started it and how it went", {
+  await story.frame("Execution history by user and outcome", {
     hold: 2,
   });
 
@@ -518,19 +493,19 @@ async function runnerReports(page) {
   // The Reports tab.
   await page.getByTestId("tab-reports").click();
   await page.getByTestId("report-runs").filter({ hasNotText: "—" }).waitFor();
-  await story.frame("Reports: two weeks of runs, as pass rates and charts", {
+  await story.frame("Reports: pass rate and trends over 14 days", {
     key: "runner-reports",
   });
 
   // The pass-rate chart.
   await page.getByTestId("chart-pass-rate").scrollIntoViewIfNeeded();
-  await story.frame("Every run's pass rate and size, drawn in plain SVG");
+  await story.frame("Pass rate and volume per execution");
 
   // Back to the top, filtered to one flow.
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.getByTestId("reports-flow").selectOption("group-regression");
   await page.getByTestId("report-runs").filter({ hasNotText: "—" }).waitFor();
-  await story.frame("Filter by flow, person, period or outcome");
+  await story.frame("Filters by flow, user, period and outcome");
 
   // The Triage tab, for every flow.
   await page.getByTestId("tab-triage").click();
@@ -540,25 +515,22 @@ async function runnerReports(page) {
     .catch(() => {});
   await page.getByTestId("triage-flow").selectOption("");
   await page.getByTestId("triage-test").first().waitFor();
-  await story.frame("Triage: what fails most, what is flaky, and why");
+  await story.frame("Triage: recurring failures, flaky tests and root causes");
 
   // Open the first failure.
   const first = page.getByTestId("triage-test").first();
   await first.locator("summary").click();
   await first.getByTestId("triage-similar").waitFor();
-  await story.frame(
-    "Each failure: its kind, where to look, and similar known problems",
-    { key: "runner-triage", hold: 2 },
-  );
+  await story.frame("Failure classification with similar known issues", {
+    key: "runner-triage",
+    hold: 2,
+  });
 
   // The failures grouped by error.
   await page.getByTestId("triage-groups").scrollIntoViewIfNeeded();
-  await story.frame(
-    "The same error, grouped; the whole page downloads as HTML or CSV",
-    {
-      hold: 2,
-    },
-  );
+  await story.frame("Grouped errors, with HTML and CSV export", {
+    hold: 2,
+  });
 
   // Write the story's frames.json.
   story.save();
@@ -688,9 +660,7 @@ async function tracing(page) {
   // The trace list.
   await page.goto(`${JAEGER}/search?service=sandbox-bank&lookback=5m&limit=20`);
   await page.getByRole("heading", { name: /\d+ traces?/ }).waitFor();
-  await story.frame(
-    "Tracing on: every request the bank answers lands in Jaeger, on your PC",
-  );
+  await story.frame("Distributed tracing: every request is recorded in Jaeger");
 
   // One request and its queries.
   await page.goto(`${JAEGER}/trace/${signInTrace}`);
@@ -698,21 +668,19 @@ async function tracing(page) {
     .getByRole("switch", { name: /SELECT bank_users/ })
     .first()
     .waitFor();
-  await story.frame(
-    "One sign-in: the request on top, and every database query it ran, each timed",
-  );
+  await story.frame("Login request with its database queries as child spans");
 
   // The delete with practice mode off: the query checks the owner.
   await openPayeeQuery(page, refusedTrace);
   await story.frame(
-    "Bob deletes Alice's payee and gets 404: the query checks the owner (user_id = $2)",
+    "Authorized behavior: the query verifies ownership and returns 404",
     { hold: 2 },
   );
 
   // The same delete with practice mode on: the owner check is gone.
   await openPayeeQuery(page, allowedTrace);
   await story.frame(
-    "Practice mode on: 200, and the trace shows why. The owner check is gone",
+    "Seeded defect: the ownership check is missing, and the request returns 200",
     { hold: 2, key: "tracing-payee-trace" },
   );
 
@@ -743,10 +711,9 @@ async function tracing(page) {
     .getByRole("switch", { name: /POST \/api\/bank\/register/ })
     .first()
     .waitFor();
-  await story.frame(
-    "From the test itself: its steps (blue) and the bank's spans (orange) on one timeline",
-    { hold: 2 },
-  );
+  await story.frame("Test steps and application spans on a single timeline", {
+    hold: 2,
+  });
 
   // Close the two customers' cookie jars, and write the story's frames.json.
   await alice.api.dispose();
@@ -834,9 +801,7 @@ async function loadTests(page) {
   await performance.evaluate((section) =>
     section.scrollIntoView({ block: "center" }),
   );
-  await story.frame(
-    "The test runner's suites: six k6 load tests under Performance (k6)",
-  );
+  await story.frame("Performance suites in the test runner: six k6 profiles");
 
   // Pick the Load test: one question first.
   await page
@@ -844,9 +809,7 @@ async function loadTests(page) {
     .click();
   await page.getByTestId("run-confirm").waitFor();
   await page.getByTestId("run-confirm-reason").fill("before the release");
-  await story.frame(
-    "It runs on a GitHub machine against a fresh bank started there, never a deployed site",
-  );
+  await story.frame("Executed on a GitHub runner against an isolated instance");
   await page.getByTestId("run-confirm-cancel").click();
 
   // The real run on this PC. Its database is in memory: DATABASE_URL is
@@ -911,9 +874,7 @@ async function loadTests(page) {
       ...out.slice(banner, scenarioEnd),
     ]),
   );
-  await story.frame(
-    "Or on this PC: npm run k6:stress starts its own fresh bank, then k6",
-  );
+  await story.frame("Local execution: npm run k6:stress");
 
   // Frame: the run past half way.
   await page.setContent(
@@ -927,7 +888,7 @@ async function loadTests(page) {
     ]),
   );
   await story.frame(
-    "k6's virtual users shop, sign in and move money at the same time",
+    "Concurrent virtual users: purchases, logins and transfers",
   );
 
   // Frame: the end and the [RESULT] block.
@@ -941,7 +902,7 @@ async function loadTests(page) {
     ]),
   );
   await story.frame(
-    "The [RESULT] block: speed against its limit, refusals by code, and the money still adds up",
+    "Result: latency against thresholds, errors by code and data integrity",
     { hold: 3, key: "load-tests-result" },
   );
 
@@ -1120,9 +1081,7 @@ async function k8sJobs(page) {
   };
 
   try {
-    await shot(
-      "npm run k8s:k9s: k9s watches the local cluster, the website's pod alone",
-    );
+    await shot("k9s: live view of the local cluster");
 
     // The real run, its output kept.
     let output = "";
@@ -1148,9 +1107,7 @@ async function k8sJobs(page) {
       "three test pods running",
     );
     await sleep(8000);
-    await shot(
-      "npm run k8s:test:jobs: the website's tests run inside the cluster, one pod per part",
-    );
+    await shot("Test suite executed in-cluster as Kubernetes Jobs");
 
     // Two parts done, the next ones started.
     await waitUntil(
@@ -1160,12 +1117,12 @@ async function k8sJobs(page) {
       "two parts finished",
     );
     await sleep(4000);
-    await shot("Parts finish and the next ones start, three at a time");
+    await shot("Jobs scheduled with a parallelism of three");
 
     // The longest part's log, live: filter to it, then `l`.
     await keys("/bank-screens{ENTER}", 1500);
     await keys("l", 7000);
-    await shot("Each part's log shows its tests passing, live");
+    await shot("Live log of a test Job");
 
     // Back to the pods, the filter off, once a third part has passed.
     await keys("{ESC}", 1000);
@@ -1177,7 +1134,7 @@ async function k8sJobs(page) {
       "three parts finished",
     );
     await sleep(3000);
-    await shot("More parts pass, and the next one starts in their place");
+    await shot("Completed Jobs are replaced by the next in the queue");
 
     // The run's end, and its own summary.
     const code = await finished;
@@ -1216,7 +1173,7 @@ async function k8sJobs(page) {
       ]),
     );
     await story.frame(
-      `All ${passes.length} parts pass: ${passed} tests inside the cluster, in ${took}`,
+      `All ${passes.length} Jobs passed: ${passed} tests in ${took}`,
       { hold: 3, key: "k8s-jobs-result" },
     );
   } finally {
@@ -1404,27 +1361,24 @@ async function mobileApp(page) {
     // Sign in by typing.
     await (await shown("login-email")).setValue(email);
     await (await shown("login-password")).setValue(PASSWORD);
-    await shot("The same Sandbox Bank as an Android app, tested with Appium");
+    await shot("Sandbox Bank for Android, tested with Appium");
     await (await shown("login-submit")).click();
     await shown("home-greeting");
     await shown(`account-balance-${checking.id}`);
-    await shot(
-      "Home on the phone: every account and the total, from the same bank",
-      {
-        key: "mobile-home",
-      },
-    );
+    await shot("Account overview, synchronized with the backend", {
+      key: "mobile-home",
+    });
 
     // Send money to Savings: the form, then the receipt.
     await (await shown("tab-pay")).click();
     await (await shown("pay-transfer")).click();
     await (await shown("transfer-to-number")).setValue(savings.number);
     await (await shown("transfer-amount")).setValue("25");
-    await shot("Send money: $25 from Checking to the customer's own Savings");
+    await shot("Transfer between the customer's accounts");
     await (await shown("transfer-review")).click();
     await (await shown("transfer-confirm")).click();
     await shown("receipt-from-balance");
-    await shot("Sent: the receipt shows Checking's new balance", { hold: 2 });
+    await shot("Transfer confirmation with the updated balance", { hold: 2 });
 
     // Freeze the card with its switch.
     await (await shown("transfer-done")).click();
@@ -1438,12 +1392,12 @@ async function mobileApp(page) {
         timeoutMsg: "the card's switch never showed frozen",
       },
     );
-    await shot("Cards: one switch freezes the card at the bank");
+    await shot("Card management: freezing a card");
 
     // Practice mode, on the phone too.
     await (await shown("tab-practice")).click();
     await shown("practice-count");
-    await shot("Practice mode: the same planted bugs, on the phone", {
+    await shot("Seeded defects, available in the mobile app", {
       hold: 2,
     });
     story.save();
@@ -1525,9 +1479,7 @@ async function argocd(page) {
   // The bank's tile.
   await page.getByText("sandbox-bank").first().waitFor();
   await loaded();
-  await story.frame(
-    "ArgoCD runs in the cluster and keeps the bank the same as Git",
-  );
+  await story.frame("Argo CD keeps the cluster in sync with Git");
 
   // Everything the bank is made of.
   await page.goto(`${URL}/applications/argocd/sandbox-bank`);
@@ -1535,7 +1487,7 @@ async function argocd(page) {
   await status.getByText("Synced", { exact: true }).waitFor();
   await page.getByText("sandbox-insights").first().waitFor();
   await loaded();
-  await story.frame("Synced: the cluster runs what k8s/ on main says", {
+  await story.frame("Synced: the live state matches the desired state in Git", {
     hold: 2,
   });
 
@@ -1553,13 +1505,15 @@ async function argocd(page) {
   await page.setContent(
     terminalHtml("A change by hand", [`$ kubectl ${remove.join(" ")}`, answer]),
   );
-  await story.frame("Someone deletes the bank from the cluster, by hand");
+  await story.frame(
+    "A manual change: the Deployment is deleted from the cluster",
+  );
   argoSays("sync", "OutOfSync");
   await page.goto(`${URL}/applications/argocd/sandbox-bank`);
   await status.getByText("OutOfSync", { exact: true }).waitFor();
   await loaded();
   await story.frame(
-    "ArgoCD sees it: OutOfSync, and it shows exactly what is missing",
+    "Drift detected: OutOfSync, with the missing resource identified",
     { hold: 2, key: "argocd-out-of-sync" },
   );
   // The button, and its panel.
@@ -1570,7 +1524,7 @@ async function argocd(page) {
   const go = page.getByText(/^\s*synchronize\s*$/i).first();
   await go.waitFor();
   await page.locator(".sliding-panel--opened").first().waitFor();
-  await story.frame("One press on Synchronize brings back what Git says");
+  await story.frame("Synchronize restores the desired state from Git");
   await go.click();
 
   // Back as it was.
@@ -1587,12 +1541,7 @@ async function argocd(page) {
   await status.getByText("Synced", { exact: true }).waitFor();
   await status.getByText("Healthy", { exact: true }).waitFor();
   await loaded();
-  await story.frame("The bank is back: Synced and Healthy", { hold: 2 });
-
-  // And it opens.
-  await page.goto("http://127.0.0.1:4273/app");
-  await page.getByTestId("app-home").waitFor();
-  await story.frame("The same bank, from the same files in Git");
+  await story.frame("Restored: Synced and Healthy", { hold: 2 });
   story.save();
 }
 

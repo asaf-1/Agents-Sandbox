@@ -1,14 +1,12 @@
-# Insights: the bank's first microservice
+# Insights microservice
 
 [← Back to the README](../../README.md)
 
-Where a customer's money went this month, next to last month: spending by
-type, money in against money out, and the top payees, on Sandbox Bank's
-Insights page (`/app/insights`, in the sidebar's Money group). The numbers come
-from a second service, **Insights**: a small Node program of its own, with its
-own folder, port, image, Kubernetes pod and Render service. The bank does the
-security; the service only counts. If the service is slow or down, the bank
-still works and Insights says so.
+Insights provides monthly spending analytics for Sandbox Bank: spending by category, cash flow
+and top payees, compared with the previous month (`/app/insights`). The statistics are computed
+by a separate, stateless Node.js service with its own image, Kubernetes workload and Render
+service. The bank handles authentication and authorization, and degrades gracefully when the
+service is unavailable.
 
 ```mermaid
 flowchart LR
@@ -19,7 +17,7 @@ flowchart LR
   bank -. "no answer in 2 s" .-> fallback["available: false<br/>'try again in a minute'"]
 ```
 
-## What the page shows
+## Functionality
 
 - **Spending this month** by type, with bars and each type's share: Bills,
   Shop (less its refunds), Cards, Coins, and Transfers to other people.
@@ -31,16 +29,16 @@ flowchart LR
   same").
 - **Top payees:** where the money went, biggest first.
 
-All accounts together, or Checking or Savings alone. Each person sees only
-their own numbers. A move between your own Checking and Savings isn't
+The view covers all accounts, or Checking or Savings individually. Users see only their own
+data. A move between your own Checking and Savings isn't
 spending, and your opening balance isn't money in; the page says so in a short
 note. "This month" is the calendar month in UTC.
 
-## How it works
+## Architecture
 
 - **The bank** checks who is signed in, reads only that customer's history
   for this month and the one before, and sends it to the service. It waits 2
-  seconds at most. Not set up, slow, down or broken, the bank still answers,
+  seconds at most. If the service is not configured, slow or unavailable, the bank still responds,
   with `available: false` and the reason, and nothing else in the bank
   depends on the service; its ready check never asks it.
 - **The service** (`services/insights/`) is stateless: no database, no
@@ -49,13 +47,13 @@ note. "This month" is the calendar month in UTC.
   it uses no npm packages, only Node's own modules.
 - **In Kubernetes** it runs as its own Deployment, Service and NetworkPolicy
   (`sandbox-insights`): only the bank's pods may call it, it may call
-  nothing, and its Secret is made at deploy time, or opened from Git
-  where it is sealed, and never written down.
+  nothing, and its Secret is generated at deploy time or decrypted from Git, and never stored in
+  plain text.
 - **On Render** it is a third free service, `agents-sandbox-insights`. Free
   services sleep after 15 minutes, so the first Insights of the day may say
   "waking up, try again in a minute".
 
-## Try it
+## Getting started
 
 ```bash
 npm run build
@@ -74,7 +72,7 @@ Terraform); see the [Kubernetes documentation](kubernetes.md).
 
 ## The Python SDK
 
-The Python API tests drive the bank through a small SDK written by hand with
+The Python API tests use a typed SDK built on
 [httpx](https://www.python-httpx.org) (Encode's free HTTP client):
 `framework/python/bank_sdk/`. One method per call (`register`, `transfer`,
 `pay_bill`, `checkout`, `refund_order`, `insights` and the rest), plain values
@@ -95,9 +93,9 @@ customer's own history added up by hand, a move between your own accounts is
 spending only when one account is shown, and someone else's account is
 refused. See the [UI-only and Python tests documentation](ui-only-and-python-tests.md).
 
-## Its planted bugs
+## Seeded defects
 
-Five of the bank's 59 planted bugs live in Insights, off for everyone and
+Five of the bank's 59 seeded defects live in Insights, off for everyone and
 armed per run key only, like the rest:
 
 | Bug                          | Level  | What goes wrong                                                   |
@@ -111,7 +109,7 @@ armed per run key only, like the rest:
 The service holds no run keys, so the bank sends the ones armed for its caller
 with each call; the service takes only its own three names, behind the secret.
 
-## How it is tested
+## Test coverage
 
 - `tests/e2e/app/api-insights-service.spec.ts`: the service alone (every
   figure is the sum of the rows the test sent; the secret; the limits).
@@ -120,16 +118,16 @@ with each call; the service takes only its own three names, behind the secret.
 - `react-bank-insights.spec.ts` and `react-bank-insights-flow.spec.ts`: the
   page, its links, its fallback and its accessibility; the second only
   through the forms.
-- `bank-insights-bugs.spec.ts`: each planted bug on with its run key, and off
+- `bank-insights-bugs.spec.ts`: each seeded defect on with its run key, and off
   without it.
 - Guards: `tests/e2e/infra/insights-service.spec.ts` (no packages, 127.0.0.1
   by default, the faults agree), `render-blueprint.spec.ts`, and the
   Terraform guards for its pod's security settings and network rules.
 
-## What it never does
+## Security and constraints
 
 - Never reads the database or a session, and never keeps a customer's data.
 - Never answers without the secret, and never listens beyond the machine
   unless a deploy says so.
-- Never takes the bank down: a slow or broken service costs Insights only.
+- Never affects the bank's availability: a slow or failed service affects Insights only.
 - The tests never point at the Render site.

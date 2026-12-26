@@ -1,18 +1,17 @@
-# Tracing
+# Distributed tracing
 
 [← Back to the README](../../README.md)
 
-Sandbox Bank can record what it does with each request, step by step, and
-show it as one timeline: the request on top, and every database query it ran
-underneath, each with its own time. It runs on your PC only, built from free,
-open-source parts: OpenTelemetry to record, Jaeger to show. It is off unless
-you switch it on.
+Sandbox Bank is instrumented with OpenTelemetry. Each request is recorded as a trace with its
+database queries as child spans, and visualized in Jaeger. Test executions join the same trace,
+which correlates a failed assertion with the request and queries behind it. Tracing runs
+locally and is disabled by default.
 
 <p align="center">
   <img src="../assets/tracing.gif" alt="Jaeger's list of Sandbox Bank traces, one sign-in with its database queries, the same payee delete refused and then allowed, and a test's own trace with its steps and the bank's spans" width="900" />
 </p>
 <p align="center">
-  <sub>The trace list, one sign-in and its queries, then a planted bug: the same delete with practice mode off (404, the query checks the owner) and on (200, the check is gone). Last, the same bug from its own test: the test's steps (blue) and the bank's spans (orange) in one trace. Recorded by <code>npm run media:record -- tracing</code>.</sub>
+  <sub>The trace list, one sign-in and its queries, then a seeded defect: the same delete with practice mode off (404, the query checks the owner) and on (200, the check is gone). Last, the same bug from its own test: the test's steps (blue) and the bank's spans (orange) in one trace. Recorded by <code>npm run media:record -- tracing</code>.</sub>
 </p>
 
 ```mermaid
@@ -28,10 +27,10 @@ flowchart LR
   <img src="../assets/tracing-payee-trace.png" alt="Jaeger showing one DELETE /api/bank/payees request with its seven database queries on a timeline, and the last query's text opened" width="900" />
 </p>
 <p align="center">
-  <sub>A planted bug, caught by its trace. With practice mode on, one customer deletes another customer's saved payee and gets 200. The trace shows why: the query is <code>WHERE id = $1</code>, with no <code>AND user_id = $2</code>, so it never checks who owns the payee.</sub>
+  <sub>A seeded defect, caught by its trace. With practice mode on, one customer deletes another customer's saved payee and gets 200. The trace shows why: the query is <code>WHERE id = $1</code>, with no <code>AND user_id = $2</code>, so it never checks who owns the payee.</sub>
 </p>
 
-## Words
+## Terminology
 
 - **Span:** one timed piece of work: a name, a start, an end, ok or error.
 - **Trace:** the spans of one action, sharing one trace id, nested into a
@@ -41,9 +40,9 @@ flowchart LR
 - **OTLP:** OpenTelemetry's format for sending spans. The bank sends it as
   JSON over HTTP.
 
-## Try it
+## Getting started
 
-You need Docker Desktop running.
+Requires Docker Desktop.
 
 1. Start Jaeger:
 
@@ -71,7 +70,7 @@ You need Docker Desktop running.
    npm run trace:down
    ```
 
-## From the tests
+## Test correlation
 
 `npm run test:traced` runs Playwright tests with tracing on. It takes the same
 arguments as `npx playwright test`, and needs Jaeger up and port 4173 free (it
@@ -104,12 +103,12 @@ npm run test:traced -- tests/e2e/app/bank-money-bugs.spec.ts -g bankPayeeIdor
 Run any other way (`npm test`, CI), the fixture adds nothing and the reporter
 is not loaded.
 
-## What a span keeps, and what it never keeps
+## Recorded and excluded data
 
-- **Kept:** the route (`DELETE /api/bank/payees/:id`), the status code, the
+- **Recorded:** the route (`DELETE /api/bank/payees/:id`), the status code, the
   bank's request id (the same one the audit log keeps), each query's SQL text
   with its `$1` placeholders, the table, and which database answered.
-- **Never kept:** the values sent with a query, cookies, headers, request
+- **Excluded:** the values sent with a query, cookies, headers, request
   bodies, or an error's message, because a message can quote a value. An error
   is labelled by its code instead (Postgres gives one, like `23505`).
 - **Errors:** a 5xx answer marks the request's span as an error. A 4xx shows
@@ -118,7 +117,7 @@ is not loaded.
 - **Only requests:** queries the bank runs while starting up (migrations, demo
   data) get no span, so Jaeger shows request traces only.
 
-## When it is on
+## Activation
 
 Only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, which is OpenTelemetry's own
 standard switch; `npm run trace:start` and `npm run test:traced` are what set
@@ -129,14 +128,14 @@ Jaeger keeps traces in memory only, at most 10,000, and stopping it wipes
 them. It listens on `127.0.0.1` only, so nothing outside your PC can reach it,
 and it never runs in CI.
 
-## Its test
+## Test suite
 
 ```bash
 npm run test:tracing
 ```
 
 Twelve tests, no Docker: the spec starts its own server with tracing on and
-points it at a pretend trace viewer inside the test. For the bank, they check
+directs its spans to a mock OTLP receiver inside the test. For the bank, they check
 that the caller's trace is kept, that each query sits under its request and
 within its time, that no value reaches a span, that a 4xx is not an error,
 that a broken `traceparent` starts a fresh trace, the off switch, the route
@@ -146,7 +145,7 @@ covering every step, failures marked) and safe step names. The normal suite
 and CI don't run it; the normal suite already proves that tracing switched off
 changes nothing.
 
-## Built from
+## Components
 
 All free and open source, with no AI and no paid service:
 
@@ -171,5 +170,5 @@ All free and open source, with no AI and no paid service:
 | `framework/reporting/otelReporter.ts` | Sends each test and its steps as spans                |
 | `playwright.config.ts`                | Loads that reporter only with tracing on              |
 | `tests/tracing/bank-tracing.spec.ts`  | The twelve tests                                      |
-| `framework/helpers/otlpReceiver.ts`   | The pretend trace viewer the tests send to            |
+| `framework/helpers/otlpReceiver.ts`   | The mock OTLP receiver used by the tests              |
 | `config/playwright.tracing.config.ts` | Keeps the tests out of the normal suite and CI        |

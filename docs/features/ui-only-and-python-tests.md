@@ -1,15 +1,13 @@
-# UI-only tests and the Python suite
+# UI-only and Python suites
 
 [← Back to the README](../../README.md)
 
-Two more ways the bank is tested, next to the fast browser tests that set up
-their data through the API.
+Two suites that complement the main Playwright suite, whose tests prepare their data through
+the API.
 
-- **UI-only tests (TypeScript):** 43 Playwright tests that do everything a
-  person does, through the page. They sign up with the form, click and type,
-  and read every result off the screen. They never call the API. They cover
-  every screen of the bank and both sides of every flow: the sender and the
-  receiver, the asker and the payer, the customer and the staff member.
+- **UI-only tests (TypeScript):** 43 Playwright tests that use the user interface exclusively, from registration
+  to verification, without API calls. They cover every screen and both sides of each flow:
+  sender and recipient, requester and payer, customer and staff.
 - **The Python suite:** 15 tests with [pytest](https://pytest.org) and
   Playwright for Python. A test can use the page, the API, or both in one flow,
   and the Insights tests use the bank's own Python SDK.
@@ -22,7 +20,7 @@ flowchart LR
   guard{"Guard:<br/>touches the API?"} -. fails the file .-> ui
 ```
 
-## The UI-only tests
+## UI-only suite
 
 Each file's `describe` carries the `@ui-only` tag, so they can be run on
 their own:
@@ -54,25 +52,24 @@ What they cover, file by file in `tests/e2e/app/`:
 | `react-bank-payee-form.spec.ts`          | The payee form's errors; Cancel on Delete keeps the payee                                                                                  |
 | `react-bank-insights-flow.spec.ts`       | Insights signed out and back; a new customer's empty month; money moved with the forms, read from both accounts                            |
 
-Two people means two browsers in one test, each signed up with the form.
+Flows between two users run in two browser contexts, each registered through the UI.
 Staff sign in with the bank's own Log in form. Their helpers are in
 `framework/helpers/bankUi.ts`.
 
 **The guard** (`tests/e2e/infra/ui-only-specs.spec.ts`) reads every file
 tagged `@ui-only` and fails it if it reaches the API: the `request` fixture,
 `page.request`, `fetch`, or a helper from `framework/helpers/bank.ts` that
-takes a request. It tests itself on a made-up bad file first, so it can't
-pass by finding nothing. One exception, for test data: a shop test asks the
+takes a request. It first verifies itself against a deliberately invalid file, to rule out false negatives. One exception, for test data: a shop test asks the
 `ownProduct` fixture for a product of its own before it opens the page (no
 screen makes products), and the guard checks that fixture makes that one call
 and nothing else.
 
-**A bug they found.** The Support test sends a ticket, then clicks Support in
+**Defect detected by this suite.** The Support test sends a ticket, then clicks Support in
 the breadcrumb. The list still said "No tickets yet." until a reload, because
 the page never refreshed it after sending. An API-set-up test couldn't see it,
 because it never used the form. Fixed on 2026-12-01; the test proves it.
 
-## The Python suite
+## Python suite
 
 ```bash
 npm run py:setup          # once: .venv/ with the pinned packages
@@ -136,7 +133,7 @@ Run sets Python up on the GitHub machine by itself.
 - The UI-only tests are part of the normal suite, so they run on every PR
   like every other Playwright test.
 
-## What it never does
+## Scope and constraints
 
 - A UI-only test never calls the API, and its guard makes sure of it.
 - The Python suite never touches a real database or the live site.

@@ -1,0 +1,17 @@
+# The one setting we change, laid over upstream's empty ConfigMap of the same
+# name (kustomization.yaml), so install.yaml stays exactly as released.
+#
+# The screen speaks plain HTTP inside the cluster, and the front door
+# (ingress-nginx) hands it on: ArgoCD's documented setup behind an ingress.
+# Left at its default, ArgoCD would answer every request by sending the browser
+# to HTTPS, which this local front door does not serve. The door is published on
+# 127.0.0.1 only (kind/kind-config.yaml), so nothing outside this PC reaches it.
+#
+# ArgoCD reads this when it starts: after a change here,
+#   kubectl rollout restart deployment/argocd-server -n argocd
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cmd-params-cm
+data:
+  server.insecure: "true"

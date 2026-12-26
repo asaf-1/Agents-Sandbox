@@ -347,6 +347,25 @@ test.describe("Infra versions: k6", () => {
   });
 });
 
+test.describe("Infra versions: ArgoCD (report only)", () => {
+  // The weekly report and npm run infra:report compare this version with
+  // ArgoCD's own releases, so it has to be the one the cluster really runs.
+  test("the ArgoCD version is read from its notes and is the one the manifest runs", () => {
+    expected(
+      "readPins().argocd is the version in argocd/VERSION.md, and argocd/install.yaml runs that image",
+    );
+    const argocd = readPins().argocd;
+    fact("ArgoCD version", argocd);
+    expect(argocd, "argocd/VERSION.md names a plain x.y.z").toMatch(
+      /^\d+\.\d+\.\d+$/,
+    );
+    expect(
+      readFileSync("argocd/install.yaml", "utf8"),
+      "the vendored manifest runs that version",
+    ).toContain(`image: quay.io/argoproj/argocd:v${argocd}\n`);
+  });
+});
+
 test.describe("Infra versions: Jaeger and the Python packages (report only)", () => {
   // The updater reads Jaeger's pin where tracing starts it, with its digest.
   test("the Jaeger pin is read from docker-compose.yml with its image digest", () => {

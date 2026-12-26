@@ -29,3 +29,6 @@ bank/schema.graphql
 # exact bytes can be checked against the release. Formatting it would change
 # those bytes and make the recorded checksum a lie.
 ingress-nginx/deploy.yaml
+
+# ArgoCD's own manifest, vendored the same way (argocd/VERSION.md).
+argocd/install.yaml

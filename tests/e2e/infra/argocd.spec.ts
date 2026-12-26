@@ -1,0 +1,200 @@
+// A file's fingerprint, and reading files.
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+// Playwright's test tools, with the [RESULT] block printed after every test.
+import {
+  expect,
+  expected,
+  fact,
+  test,
+} from "../../../framework/fixtures/resultBlock";
+// The sign-in helper's decisions, as plain values and functions.
+import {
+  FRONT_DOOR_PORT,
+  NAMESPACE,
+  URL,
+  clipboardCommand,
+  clusterArgs,
+} from "../../../scripts/k8s-argocd.js";
+
+// The guard on ArgoCD in the local cluster (2026-12-26): the vendored manifest
+// is the release it says it is, the GitHub canary never installs it, and its
+// first password is never printed. Since Part 2 also: ArgoCD deploys the bank
+// from this repository's main branch, and no secret is in Git. It only reads
+// files: no cluster, no Docker, no network.
+
+test.describe("ArgoCD in the kind cluster (guard)", () => {
+  // argocd/install.yaml is upstream's file. Its fingerprint and version are in
+  // argocd/VERSION.md, so an edit by hand or a half-done update shows here.
+  test("the vendored manifest is exactly the release its notes name", () => {
+    expected(
+      "install.yaml's SHA256 is the one in VERSION.md, and every ArgoCD image in it is that version",
+    );
+    const notes = readFileSync("argocd/VERSION.md", "utf8");
+    const manifest = readFileSync("argocd/install.yaml");
+    const version = notes.match(/\| Version\s+\| `(v\d+\.\d+\.\d+)`/)?.[1];
+    const recorded = notes.match(/\| SHA256\s+\| `([0-9a-f]{64})`/)?.[1];
+    const actual = createHash("sha256").update(manifest).digest("hex");
+    fact("version", version ?? "none");
+    fact("SHA256", actual);
+
+    expect(version, "VERSION.md names a version").toBeTruthy();
+    expect(actual, "the file is the one VERSION.md records").toBe(recorded);
+
+    // Every image line of ArgoCD itself carries that version.
+    const images = [
+      ...manifest
+        .toString("utf8")
+        .matchAll(/image: quay\.io\/argoproj\/argocd:(\S+)/g),
+    ].map((m) => m[1]);
+    fact("ArgoCD images", images.length);
+    expect(images.length, "the manifest runs ArgoCD").toBeGreaterThan(0);
+    expect([...new Set(images)], "one version everywhere").toEqual([version]);
+  });
+
+  // The canary runs the same terraform/ after every merge. ArgoCD there would
+  // make each merge slower, so only the PC's command switches it on.
+  test("only npm run k8s:tf:up installs it, never a GitHub workflow", () => {
+    expected(
+      "var.argocd is false by default, scripts/k8s-tf.js switches it on, and no workflow names it",
+    );
+    const variable = readFileSync("terraform/variables.tf", "utf8").match(
+      /variable "argocd" \{[\s\S]*?\n\}/,
+    )?.[0];
+    expect(variable, "the switch's default is off").toMatch(
+      /^\s*default\s*=\s*false$/m,
+    );
+    expect(
+      readFileSync("scripts/k8s-tf.js", "utf8"),
+      "the PC's command switches it on",
+    ).toContain("-var argocd=${argocd}");
+
+    const folder = ".github/workflows";
+    const naming = readdirSync(folder).filter((file) =>
+      /argocd/i.test(readFileSync(`${folder}/${file}`, "utf8")),
+    );
+    fact("workflows that name ArgoCD", naming.join(", ") || "none");
+    expect(naming, "no workflow installs ArgoCD").toEqual([]);
+  });
+
+  // The one object that tells ArgoCD what to deploy: this repository, main, the
+  // files directly in k8s/.
+  test("ArgoCD deploys the bank from k8s/ on this repository's main branch", () => {
+    expected(
+      "gitops/application.yaml: this repository over https with no sign-in, main, k8s, not its folders, into agents-playground, synced by itself",
+    );
+    const application = readFileSync("gitops/application.yaml", "utf8");
+    const value = (key: string) =>
+      application.match(new RegExp(`^\\s*${key}:\\s*(\\S+)\\s*$`, "m"))?.[1];
+    fact("repository", value("repoURL") ?? "none");
+    fact("branch", value("targetRevision") ?? "none");
+    fact("folder", value("path") ?? "none");
+
+    expect(value("kind"), "it is an Application").toBe("Application");
+    expect(value("repoURL"), "this repository, nothing secret in it").toBe(
+      "https://github.com/asaf-1/Agents-Sandbox.git",
+    );
+    expect(value("targetRevision"), "main, what was merged").toBe("main");
+    expect(value("path"), "the only copy of the manifests").toBe("k8s");
+    expect(
+      application,
+      "k8s/tests/ holds the test Jobs, which must not start with the bank",
+    ).not.toMatch(/^\s*recurse:\s*true/m);
+    expect(application, "it deploys into the bank's namespace").toMatch(
+      /^\s{4}namespace: agents-playground$/m,
+    );
+    expect(application, "a merge reaches the cluster by itself").toMatch(
+      /^ {2}syncPolicy:\n {4}automated:$/m,
+    );
+  });
+
+  // ArgoCD applies what is in Git, and this repository is public: a Secret in
+  // these folders would be a secret everyone can read.
+  test("no Secret is written in the folders ArgoCD deploys", () => {
+    expected("no file in k8s/, gitops/ or argocd/'s own files is a Secret");
+    const files = ["k8s", "gitops", "argocd"].flatMap((folder) =>
+      readdirSync(folder)
+        // Upstream's manifest has two empty Secrets that ArgoCD fills by itself.
+        .filter((file) => file.endsWith(".yaml") && file !== "install.yaml")
+        .map((file) => `${folder}/${file}`),
+    );
+    fact("files read", files.length);
+    expect(files, "the bank's manifests were read").toContain(
+      "k8s/20-deployment.yaml",
+    );
+    const secrets = files.filter((file) =>
+      /^kind:\s*["']?Secret["']?\s*$/m.test(readFileSync(file, "utf8")),
+    );
+    expect(secrets, "no Secret in Git").toEqual([]);
+  });
+
+  // ArgoCD deploys GitHub's main, so the check before a push has to go around
+  // it, or it would test the version before the change.
+  test("the check before a push tests this PC's files, not GitHub's main", () => {
+    expected(
+      "npm run k8s:tf:full builds without ArgoCD; npm run k8s:tf:up builds with it",
+    );
+    const code = readFileSync("scripts/k8s-tf.js", "utf8");
+    expect(code, "k8s:tf:full applies the files on this PC").toContain(
+      "up({ argocd: false })",
+    );
+    expect(code, "k8s:tf:up goes through ArgoCD").toContain(
+      "function up({ argocd = true } = {})",
+    );
+  });
+
+  // The helper has the address from the files the cluster is built from.
+  test("the sign-in helper opens the address the cluster publishes", () => {
+    expected(
+      "http://argocd.localhost:4280: the Ingress's name, on the front door's port in kind/kind-config.yaml",
+    );
+    fact("address", URL);
+    expect(URL, "the screen's address").toBe("http://argocd.localhost:4280");
+    expect(
+      readFileSync("kind/kind-config.yaml", "utf8"),
+      "kind publishes the front door on that port, on this PC only",
+    ).toMatch(
+      new RegExp(
+        `containerPort: 80\\s+hostPort: ${FRONT_DOOR_PORT}\\s+listenAddress: "127\\.0\\.0\\.1"`,
+      ),
+    );
+    expect(
+      readFileSync("argocd/namespace.yaml", "utf8"),
+      "the namespace it looks in",
+    ).toContain(`name: ${NAMESPACE}`);
+    expect(
+      clusterArgs({ kubeconfig: "some/file" }),
+      "Terraform's cluster, by its file",
+    ).toEqual(["--kubeconfig", "some/file"]);
+    expect(
+      clusterArgs({ context: "kind-agents-playground" }),
+      "kind's cluster, by its name",
+    ).toEqual(["--context", "kind-agents-playground"]);
+  });
+
+  // The first password goes to the clipboard program's input and nowhere else:
+  // not to a log, not onto a command line.
+  test("the first password goes to the clipboard and is never printed", () => {
+    expected(
+      "no log or command line in the script holds the password; the clipboard program reads it from its input",
+    );
+    const code = readFileSync("scripts/k8s-argocd.js", "utf8");
+    const logs = [
+      ...code.matchAll(/(?:console\.\w+|stop)\(([\s\S]*?)\);/g),
+    ].map((m) => m[1]);
+    fact("log calls", logs.length);
+    expect(logs.length, "the script's messages were found").toBeGreaterThan(3);
+    for (const call of logs) {
+      // The word may appear in a sentence; the value may not.
+      const values = call.replace(/"[^"]*"/g, "");
+      expect(values, "a message never holds the password").not.toMatch(
+        /\bpassword\b|firstPassword|result\.stdout/,
+      );
+    }
+    expect(code, "handed over as input").toContain("{ input: text }");
+    expect(clipboardCommand("win32"), "Windows' own program").toEqual([
+      "clip.exe",
+      [],
+    ]);
+  });
+});

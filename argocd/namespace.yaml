@@ -1,0 +1,6 @@
+# ArgoCD's own namespace, apart from the bank's. Upstream's install.yaml does
+# not create it: its documentation asks for it first.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd

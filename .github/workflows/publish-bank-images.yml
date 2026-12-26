@@ -1,0 +1,79 @@
+name: Publish Bank Images
+
+# Puts the bank's image and the Insights service's in GitHub's image store,
+# named by the commit, so a cluster can be told exactly which version to run and
+# can go back to an older one, code included.
+#
+# Started by hand only. It has not been timed on a runner yet, and running it
+# after every merge is a separate decision. Nothing waits for it: it is not a
+# check, and a failure here blocks no merge and touches no running bank. Render
+# builds the live bank itself and never uses these images.
+#
+# The images are for everyone to download, like the code. They are built from a
+# clean checkout, so nothing private is in them.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # To put the two images in this repository's store, and nothing else.
+  packages: write
+
+concurrency:
+  group: publish-bank-images-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # main only: a version is something that was merged.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Log in to Docker Hub
+        shell: bash
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          # The base image comes from Docker Hub, which refuses anonymous
+          # downloads from GitHub's shared runners when they are busy (429).
+          # k8s-canary.yml has the story. Read-only token.
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::notice::DOCKERHUB_USERNAME or DOCKERHUB_TOKEN is not set; pulling images anonymously."
+            exit 0
+          fi
+          echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+
+      - name: Log in to GitHub's image store
+        shell: bash
+        env:
+          # The run's own token, which ends with the run.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+
+      - name: Build and publish both images
+        shell: bash
+        env:
+          IMAGE_PREFIX: ghcr.io/asaf-1
+          REVISION: ${{ github.sha }}
+        run: bash scripts/ci/publish-bank-images.sh
+
+      - name: Name the version
+        shell: bash
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          {
+            echo "## Published"
+            echo "- \`ghcr.io/asaf-1/sandbox-bank:$REVISION\`"
+            echo "- \`ghcr.io/asaf-1/sandbox-insights:$REVISION\`"
+          } >> "$GITHUB_STEP_SUMMARY"

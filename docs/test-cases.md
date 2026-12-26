@@ -6,7 +6,7 @@ Every test in the Playwright suite (`npm test`), in plain words: what it
 checks, and the result it expects. Then the bugs planted on purpose: where
 each one is, what goes wrong, and which tests catch it.
 
-**828 tests in 153 files · 59 planted bugs.**
+**839 tests in 155 files · 59 planted bugs.**
 
 Written by `npm run docs:tests` from the tests themselves: the note above
 each test, and its `expected(...)` line, which is what its [RESULT] block
@@ -15,7 +15,7 @@ a test.
 
 ## If someone asks
 
-- **"What do your tests cover?"** 828 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
+- **"What do your tests cover?"** 839 tests over Sandbox Bank at `/app` and its APIs (accounts, money, cards, loans, trading, the shop, the back office, GraphQL), plus the API contracts, the AI agents' demos on the bank's pages, the infrastructure and the test framework itself. The areas are listed below with their counts.
 - **"How do you know a test checks the right thing?"** Each test says in one line what it expects, and after it runs it prints a [RESULT] block with that line, every API call and its status, and the ids and amounts it used. The expected results on this page are those lines.
 - **"What is a planted bug?"** A bug put in on purpose, 59 of them, switched on for one session at a time (practice mode, or a test's own run key) and off for everyone else. Every one is named by at least one test; the list at the end shows which.
 - **"Why plant bugs?"** To prove the tests and the tools can find real problems: a test that never fails proves nothing.
@@ -136,13 +136,15 @@ a test.
   - [`tests/e2e/functional/positive/functional-positive.spec.ts`](#file-testse2efunctionalpositivefunctional-positivespects): 1 test
 - [generated](#generated): 1 test
   - [`tests/e2e/generated/orders-refresh-after-relabel.spec.ts`](#file-testse2egeneratedorders-refresh-after-relabelspects): 1 test
-- [infra](#infra): 116 tests
+- [infra](#infra): 127 tests
+  - [`tests/e2e/infra/argocd.spec.ts`](#file-testse2einfraargocdspects): 7 tests
+  - [`tests/e2e/infra/bank-images.spec.ts`](#file-testse2einfrabank-imagesspects): 3 tests
   - [`tests/e2e/infra/clear-leftovers.spec.ts`](#file-testse2einfraclear-leftoversspects): 3 tests
   - [`tests/e2e/infra/dependabot-auto-merge.spec.ts`](#file-testse2einfradependabot-auto-mergespects): 7 tests
   - [`tests/e2e/infra/docker-private-files.spec.ts`](#file-testse2einfradocker-private-filesspects): 2 tests
   - [`tests/e2e/infra/free-local-port.spec.ts`](#file-testse2einfrafree-local-portspects): 3 tests
   - [`tests/e2e/infra/infra-updates.spec.ts`](#file-testse2einfrainfra-updatesspects): 4 tests
-  - [`tests/e2e/infra/infra-versions.spec.ts`](#file-testse2einfrainfra-versionsspects): 20 tests
+  - [`tests/e2e/infra/infra-versions.spec.ts`](#file-testse2einfrainfra-versionsspects): 21 tests
   - [`tests/e2e/infra/insights-service.spec.ts`](#file-testse2einfrainsights-servicespects): 3 tests
   - [`tests/e2e/infra/k6-run.spec.ts`](#file-testse2einfrak6-runspects): 11 tests
   - [`tests/e2e/infra/k8s-k9s.spec.ts`](#file-testse2einfrak8s-k9sspects): 5 tests
@@ -3496,7 +3498,61 @@ What the file is about: seed: tests/e2e/seed.spec.ts
 
 ## infra
 
-116 tests in 21 files.
+127 tests in 23 files.
+
+### File: `tests/e2e/infra/argocd.spec.ts`
+
+7 tests in this file.
+
+What the file is about: A file's fingerprint, and reading files.
+
+- **the vendored manifest is exactly the release its notes name**
+  - File: `tests/e2e/infra/argocd.spec.ts`
+  - Checks: argocd/install.yaml is upstream's file. Its fingerprint and version are in argocd/VERSION.md, so an edit by hand or a half-done update shows here.
+  - Expected: install.yaml's SHA256 is the one in VERSION.md, and every ArgoCD image in it is that version
+- **only npm run k8s:tf:up installs it, never a GitHub workflow**
+  - File: `tests/e2e/infra/argocd.spec.ts`
+  - Checks: The canary runs the same terraform/ after every merge. ArgoCD there would make each merge slower, so only the PC's command switches it on.
+  - Expected: var.argocd is false by default, scripts/k8s-tf.js switches it on, and no workflow names it
+- **ArgoCD deploys the bank from k8s/ on this repository's main branch**
+  - File: `tests/e2e/infra/argocd.spec.ts`
+  - Checks: The one object that tells ArgoCD what to deploy: this repository, main, the files directly in k8s/.
+  - Expected: gitops/application.yaml: this repository over https with no sign-in, main, k8s, not its folders, into agents-playground, synced by itself
+- **no Secret is written in the folders ArgoCD deploys**
+  - File: `tests/e2e/infra/argocd.spec.ts`
+  - Checks: ArgoCD applies what is in Git, and this repository is public: a Secret in these folders would be a secret everyone can read.
+  - Expected: no file in k8s/, gitops/ or argocd/'s own files is a Secret
+- **the check before a push tests this PC's files, not GitHub's main**
+  - File: `tests/e2e/infra/argocd.spec.ts`
+  - Checks: ArgoCD deploys GitHub's main, so the check before a push has to go around it, or it would test the version before the change.
+  - Expected: npm run k8s:tf:full builds without ArgoCD; npm run k8s:tf:up builds with it
+- **the sign-in helper opens the address the cluster publishes**
+  - File: `tests/e2e/infra/argocd.spec.ts`
+  - Checks: The helper has the address from the files the cluster is built from.
+  - Expected: http://argocd.localhost:4280: the Ingress's name, on the front door's port in kind/kind-config.yaml
+- **the first password goes to the clipboard and is never printed**
+  - File: `tests/e2e/infra/argocd.spec.ts`
+  - Checks: The first password goes to the clipboard program's input and nowhere else: not to a log, not onto a command line.
+  - Expected: no log or command line in the script holds the password; the clipboard program reads it from its input
+
+### File: `tests/e2e/infra/bank-images.spec.ts`
+
+3 tests in this file.
+
+What the file is about: Reading the workflow and its script.
+
+- **it starts only by hand, on main, and nothing else starts or waits for it**
+  - File: `tests/e2e/infra/bank-images.spec.ts`
+  - Checks: Asked by name before it was built: it must not touch the gates.
+  - Expected: the only trigger is workflow_dispatch; the job runs on main only; no other workflow names it
+- **it has only the rights and secrets it needs**
+  - File: `tests/e2e/infra/bank-images.spec.ts`
+  - Checks: It can put images in the store and read the code: nothing more.
+  - Expected: contents: read and packages: write; the run's own token and the read-only Docker Hub log-in; no token kept by the checkout
+- **a version is named by its full commit and is never published twice**
+  - File: `tests/e2e/infra/bank-images.spec.ts`
+  - Checks: Going back only works while an old name still means the old version.
+  - Expected: both images are &lt;prefix>/&lt;name>:<40-character commit>, nothing is called latest, one that is there is kept, and anything but a full commit id is refused
 
 ### File: `tests/e2e/infra/clear-leftovers.spec.ts`
 
@@ -3605,7 +3661,7 @@ What the file is about: Reads the workflow file from disk.
 
 ### File: `tests/e2e/infra/infra-versions.spec.ts`
 
-20 tests in this file.
+21 tests in this file.
 
 What the file is about: Playwright's test tools, with the [RESULT] block printed after every test.
 
@@ -3673,6 +3729,10 @@ What the file is about: Playwright's test tools, with the [RESULT] block printed
   - File: `tests/e2e/infra/infra-versions.spec.ts`
   - Checks: The newest k6 past the wait is picked (grafana/k6 publishes 1.x and 2.x side by side), and the move edits every copy together.
   - Expected: 2.5.0 (2 days old) skipped, 2.4.1 (8 days) picked over 1.8.3; the move rewrites the pin line, the workflow's K6_VERSION and K6_SHA256; the same version plans nothing
+- **the ArgoCD version is read from its notes and is the one the manifest runs**
+  - File: `tests/e2e/infra/infra-versions.spec.ts`
+  - Checks: The weekly report and npm run infra:report compare this version with ArgoCD's own releases, so it has to be the one the cluster really runs.
+  - Expected: readPins().argocd is the version in argocd/VERSION.md, and argocd/install.yaml runs that image
 - **the Jaeger pin is read from docker-compose.yml with its image digest**
   - File: `tests/e2e/infra/infra-versions.spec.ts`
   - Checks: The updater reads Jaeger's pin where tracing starts it, with its digest.

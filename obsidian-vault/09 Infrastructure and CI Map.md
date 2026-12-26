@@ -54,7 +54,7 @@ feature branch
 Daily Regression runs independently at 05:00 UTC.
 ```
 
-The suite is **828 Playwright tests (826 pass / 2 skip) + 18 Vitest**. A clean checkout is green because
+The suite is **839 Playwright tests (837 pass / 2 skip) + 18 Vitest**. A clean checkout is green because
 `obsidian-vault/Tasks/` is tracked (see [[08 Vault Dependency Map]] for the one HARD seam).
 
 ---
@@ -135,13 +135,25 @@ Detailed operator context for the nightly run lives in [[04 Daily Regression Aut
 | Field       | Value                                                                                                           |
 | ----------- | --------------------------------------------------------------------------------------------------------------- |
 | Trigger     | `push` → `main` on `Dockerfile.e2e` / `package.json` / `package-lock.json` / this workflow; `workflow_dispatch` |
-| Permissions | `contents: read`, **`packages: write`** (the only write-scoped workflow — it publishes to GHCR)                 |
+| Permissions | `contents: read`, **`packages: write`** (it publishes to GHCR)                                                  |
 | Runner      | `ubuntu-latest`, `timeout-minutes: 30`; Buildx + GHA cache (`scope=playwright-runner`)                          |
 | Output      | `ghcr.io/asaf-1/genai-agenticai-demo-playwright` tagged `main` + `sha-<long>`                                   |
 | Vault touch | none                                                                                                            |
 
 This produces the runner image that PR / main / daily workflows consume. `packages: write` is
 scoped to this build job only.
+
+### `publish-bank-images.yml` — Publish Bank Images (by hand only)
+
+| Field       | Value                                                                                                          |
+| ----------- | -------------------------------------------------------------------------------------------------------------- |
+| Trigger     | `workflow_dispatch` only, and only on `main`; no check and no canary waits for it                              |
+| Permissions | `contents: read`, **`packages: write`**                                                                        |
+| Runner      | `ubuntu-latest`, `timeout-minutes: 10`; the steps are `scripts/ci/publish-bank-images.sh`                      |
+| Output      | `ghcr.io/asaf-1/sandbox-bank:<commit>` and `ghcr.io/asaf-1/sandbox-insights:<commit>`; one that exists is kept |
+| Vault touch | none                                                                                                           |
+
+For the local cluster's ArgoCD. Render builds the live bank itself and never uses them.
 
 ---
 

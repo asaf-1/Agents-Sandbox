@@ -34,6 +34,9 @@ QA-CONTRACT.md
 # that npm run k8s:tf:up tags the image with, forcing a rollout for nothing.
 terraform
 terraform-github
+# ArgoCD's 2 MB manifest, and what it deploys: the cluster's, never the bank's.
+argocd
+gitops
 
 # The phone apps (mobile/ and mobile-runner/): their own packages (about 1 GB),
 # the generated Android projects and the built APKs. No image runs them, and a

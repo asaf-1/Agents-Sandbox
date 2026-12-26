@@ -196,12 +196,14 @@ if (require.main === module) {
   main(process.argv.slice(2));
 }
 
-// What tests/e2e/infra/k8s-k9s.spec.ts checks.
+// What tests/e2e/infra/k8s-k9s.spec.ts checks; scripts/k8s-argocd.js uses
+// currentCluster.
 module.exports = {
   CONTEXT,
   INSTALL,
   NAMESPACE,
   TERRAFORM_KUBECONFIG,
+  currentCluster,
   defaultKubeconfig,
   findCluster,
   findK9s,

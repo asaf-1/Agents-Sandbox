@@ -1,8 +1,10 @@
-# The root: reads the repo's files and hands them to three modules.
+# The root: reads the repo's files and hands them to five modules.
 #
 #   modules/cluster  the kind cluster and the image load onto its node
 #   modules/ingress  ingress-nginx, the front door, applied namespace-first
+#   modules/argocd   ArgoCD, only when var.argocd says so
 #   modules/app      every manifest in k8s/, namespace and ConfigMap first
+#   modules/gitops   with ArgoCD: the bank comes from Git, not from modules/app
 #
 # Everything that touches the filesystem stays here - yamldecode, fileset,
 # file, the in-memory rewrite of the Deployment - so the modules take plain
@@ -18,6 +20,23 @@ locals {
   kind_config_path   = "../kind/kind-config.yaml"
   k8s_dir            = "../k8s"
   ingress_nginx_path = "../ingress-nginx/deploy.yaml" # see ingress-nginx/VERSION.md
+
+  # ArgoCD's folder. The hash covers every file kubectl applies from it, so a
+  # new version or a changed setting is applied again, and nothing else is.
+  argocd_dir   = "../argocd" # see argocd/VERSION.md
+  argocd_files = fileset("${path.module}/${local.argocd_dir}", "*.yaml")
+  argocd_hash = sha1(join("", [
+    for name in sort(tolist(local.argocd_files)) :
+    "${name}:${filesha1("${path.module}/${local.argocd_dir}/${name}")}"
+  ]))
+
+  # The object that tells ArgoCD which Git folder to keep the cluster equal to.
+  gitops_application = file("${path.module}/../gitops/application.yaml")
+
+  # Where its screen answers: the name in its Ingress, on the host port that
+  # publishes the front door (the ingress controller's port 80).
+  argocd_host     = yamldecode(file("${path.module}/${local.argocd_dir}/ingress.yaml")).spec.rules[0].host
+  front_door_port = [for m in local.kind_config.nodes[0].extraPortMappings : m.hostPort if m.containerPort == 80][0]
 
   # kind/kind-config.yaml stays the single source for the cluster shape.
   # npm run k8s:up reads it with the kind CLI, and this reads the same file, so
@@ -70,6 +89,10 @@ locals {
   # rest afterwards - but one order for every path is easier to trust.
   first_names = ["00-namespace.yaml", "10-configmap.yaml"]
 
+  # With ArgoCD, Terraform applies only the namespace, for the Secret it makes in
+  # it; everything else in k8s/ is ArgoCD's, from Git.
+  namespace_name = "00-namespace.yaml"
+
   config_name   = "10-configmap.yaml"
   config_source = contains(local.manifest_names, local.config_name) ? file("${local.manifest_dir}/${local.config_name}") : ""
 
@@ -112,6 +135,10 @@ module "cluster" {
   kind_config    = local.kind_config
   image          = local.image
   insights_image = local.insights_image
+
+  # The manifests in Git name the images :local, so with ArgoCD the node needs
+  # them under that name too.
+  also_as_local = var.argocd
 }
 
 provider "kubectl" {
@@ -145,11 +172,26 @@ module "ingress" {
   # object in it after the cluster.
 }
 
+module "argocd" {
+  source = "./modules/argocd"
+  count  = var.argocd ? 1 : 0
+
+  folder          = local.argocd_dir
+  files_hash      = local.argocd_hash
+  cluster_id      = module.cluster.id
+  kubeconfig_path = module.cluster.kubeconfig_path
+
+  # After the front door is serving, or its admission webhook rejects the
+  # Ingress of ArgoCD's screen. This module has no data source, so a
+  # module-level depends_on costs nothing at plan time.
+  depends_on = [module.ingress]
+}
+
 module "app" {
   source = "./modules/app"
 
-  first_manifests    = local.first_manifests
-  manifests          = local.manifests
+  first_manifests    = { for name, body in local.first_manifests : name => body if !var.argocd || name == local.namespace_name }
+  manifests          = { for name, body in local.manifests : name => body if !var.argocd }
   deployment_name    = local.deployment_name
   deployment_source  = local.deployment_source
   source_image_line  = local.source_image_line
@@ -166,4 +208,15 @@ module "app" {
   # webhook rejects the Ingress). This module has no data source, so a
   # module-level depends_on costs nothing at plan time.
   depends_on = [module.cluster, module.ingress]
+}
+
+module "gitops" {
+  source = "./modules/gitops"
+  count  = var.argocd ? 1 : 0
+
+  application = local.gitops_application
+
+  # After ArgoCD runs (it brings the Application kind with it), after the images
+  # are on the node, and after the Secret both services read.
+  depends_on = [module.argocd, module.cluster, module.app]
 }

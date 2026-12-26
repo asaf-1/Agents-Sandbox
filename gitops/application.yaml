@@ -1,0 +1,41 @@
+# The bank, from Git. This one object tells ArgoCD: keep the cluster the same as
+# the folder k8s/ on this repository's main branch.
+#
+# It lives here and not in k8s/, because everything in k8s/ is applied as part
+# of the bank itself. Terraform hands this file to ArgoCD (terraform/modules/
+# gitops) and from then on applies nothing of the bank.
+#
+# What is on GitHub counts, not what is on this PC: a change in k8s/ reaches the
+# cluster after it is merged. npm run k8s:tf:full tests one before that, by
+# applying the files on this PC without ArgoCD.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sandbox-bank
+  namespace: argocd
+spec:
+  project: default
+
+  source:
+    # Public, so ArgoCD needs no password or token to read it.
+    repoURL: https://github.com/asaf-1/Agents-Sandbox.git
+    targetRevision: main
+    # The files directly in k8s/. Its folders are not read, which keeps the test
+    # Jobs in k8s/tests/ out.
+    path: k8s
+
+  destination:
+    # The cluster ArgoCD itself runs in.
+    server: https://kubernetes.default.svc
+    namespace: agents-playground
+
+  # ArgoCD syncs by itself when main changes; nobody presses the button.
+  #
+  # The two switches are written out because each can surprise:
+  #   prune     delete from the cluster what was deleted from k8s/
+  #   selfHeal  put back what someone changed in the cluster by hand
+  # Off, ArgoCD shows both as OutOfSync and waits for a person.
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: false

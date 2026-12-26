@@ -1,13 +1,11 @@
-# Load tests with k6
+# Performance testing with k6
 
 [← Back to the README](../../README.md)
 
-How fast Sandbox Bank stays when many people use it at once, and whether
-its money still adds up afterwards. [k6](https://k6.io) (Grafana's free load
-tester, version 2.4.0) plays the people; a small Node script starts a fresh
-bank, runs one stage, and checks the money when it ends. Run it on your PC,
-or from the test runner, where each stage is a suite under **Performance
-(k6)**.
+Measures Sandbox Bank's response times and data integrity under concurrent load.
+[k6](https://k6.io) 2.4.0 simulates the virtual users. A Node.js script provisions an isolated
+instance of the bank, executes one profile and verifies the account balances afterwards. The
+profiles run locally or from the test runner, under **Performance (k6)**.
 
 <p align="center">
   <img src="../assets/load-tests.gif" alt="The test runner's six k6 load tests under Performance (k6), the Load Test's question before it starts, then a real npm run k6:stress on a PC: the fresh bank, k6's progress, and its [RESULT] block" width="900" />
@@ -26,24 +24,18 @@ flowchart LR
   check --> result["[RESULT] block<br/>.artifacts/k6/"]
 ```
 
-## The stages
+## Test profiles
 
-The usual six kinds of load test, each named the way a QA team names them:
+Six standard performance-test profiles:
 
-- **baseline** (`npm run k6:baseline`, 30 s): 5 people reading what most
-  visits read: the bank's state, the market, the shop, their own page and
-  accounts. The numbers every other stage is compared with.
-- **load** (`npm run k6:load`, under a minute): up to 10 people using the
-  bank the usual way: mostly reading, some moving money, a few buying in the
-  shop.
-- **stress** (`npm run k6:stress`, 45 s): 20 people at once, moving money,
-  buying and logging in, with short pauses, plus double presses: one transfer
-  sent twice at the same instant with one key.
-- **spike** (`npm run k6:spike`, 45 s): a quiet bank, 30 more people for 20
-  seconds, then quiet again, to see it recover. The run reports each phase's
+- **baseline** (`npm run k6:baseline`, 30 s): 5 virtual users with read-only traffic: the bank's state, the market, the shop, their own page and
+  accounts. Reference for all other profiles.
+- **load** (`npm run k6:load`, under a minute): up to 10 virtual users with a typical mix: mostly reads, some transfers and a few purchases.
+- **stress** (`npm run k6:stress`, 45 s): 20 concurrent virtual users transferring, purchasing and logging in, with duplicate
+  submissions of the same transfer to verify idempotency.
+- **spike** (`npm run k6:spike`, 45 s): a surge of 30 additional virtual users for 20 seconds, followed by recovery. The run reports each phase's
   timings apart.
-- **soak** (`npm run k6:soak`, 10 minutes): the usual mix for ten minutes,
-  to watch the bank's memory and whether it slows down over time.
+- **soak** (`npm run k6:soak`, 10 minutes): the typical mix for ten minutes, to detect memory growth and performance degradation.
 - **breakpoint** (`npm run k6:breakpoint`, up to about 6 minutes): new visits
   start at a rate that rises from 10 a second towards 1000 over five minutes,
   whatever the bank's speed, and k6 stops the test itself the moment the bank
@@ -62,7 +54,7 @@ and runs the stage with the same script. Its `[RESULT]` block is in the run's
 summary. A target address is refused before anything starts: a load test
 never goes to a deployed site.
 
-## What each run reports
+## Reported metrics
 
 One `[RESULT]` block, like the tests', with:
 
@@ -100,13 +92,12 @@ replacing the last. In a terminal, k6 shows a progress bar while it runs.
   <img src="../assets/load-tests-result.png" alt="The [RESULT] block of a stress run on a PC: 6553 requests, p95 33 ms against a 95 ms limit, 0 unexpected, 398 refusals by code, 200 checks passed, and the money, books and stock all good" width="900" />
 </p>
 
-## The limits
+## Thresholds
 
 A stage fails on any unexpected answer, a failed check, money that doesn't
 add up, books out of balance, stock below zero, or a p95 or p99 over its
-limit. The limits were set from three runs of each stage on this PC
-(2026-11-19), never guessed: the worst of the three, doubled, rounded up to 5
-ms. They are PGlite's numbers: PGlite runs one transaction at a time, so a
+limit. The thresholds are derived from three measured runs of each profile (2026-11-19): the worst
+result, doubled and rounded up to 5 ms. They are PGlite's numbers: PGlite runs one transaction at a time, so a
 Postgres bank would show different ones.
 
 | Stage      | Worst measured p95 / p99 | Limit p95 / p99          |
@@ -132,7 +123,7 @@ each stage on GitHub (2026-11-21):
 Stress varies most there: its p95 went from 39 to 75 ms across the three
 runs. Every other check counts on GitHub exactly as on the PC.
 
-## What it never does
+## Scope and constraints
 
 - **It never goes to a deployed site.** The run script refuses any address
   but `http://127.0.0.1:<port>` before it starts anything, and the k6 helpers
@@ -148,7 +139,7 @@ runs. Every other check counts on GitHub exactly as on the PC.
 - **It never uses port 4173.** It uses 4174: a Playwright run frees 4173 by
   itself and would stop the load test's bank halfway.
 
-## Keeping k6 current
+## Maintenance
 
 The repo pins k6 in two places that move together: `scripts/k6/run.js`
 (`K6_VERSION`) and the test runner's workflow,

@@ -38,7 +38,8 @@ spec:
         #
         # So terraform/main.tf replaces the literal below with a hash of
         # k8s/configmap.yaml. A settings change then changes the pod template,
-        # which is a real rollout. The CLI path does not need it - npm run
+        # which is a real rollout. With ArgoCD the hash is in Git instead
+        # (gitops/bank/kustomization.yaml). The CLI path does not need it - npm run
         # k8s:deploy restarts the Deployment itself - and the canary builds a
         # new cluster every run, so the literal is what they apply.
         agents-playground/config-checksum: "rewritten-by-terraform"

@@ -1,4 +1,4 @@
-# The remote test runner
+# Remote test runner
 
 [← Back to the README](../../README.md)
 
@@ -6,32 +6,26 @@
   <img src="../assets/runner.gif" alt="The test runner: signing in, picking a suite, confirming, watching the run and reading which tests failed" width="900" />
 </p>
 <p align="center">
-  <sub>Recorded with the runner's stub mode, so these runs are pretend; the screens are the real ones.</sub>
+  <sub>Recorded in stub mode: the screens are real, and the executions are simulated.</sub>
 </p>
 
-The problem it solves: someone needs to run your test suite, and giving them
-repository access is the wrong answer. It is also an Android app: see the
-[Test Runner app](test-runner-app.md).
-
-They get a username and a password on a separate web app. The app holds one
-fine-grained GitHub token server-side and dispatches
-`.github/workflows/remote-test-runner.yml` on their behalf. They never see the
-repository, the pipeline, or the token — and it works with your machine switched
-off.
+Enables colleagues to execute the test suites without repository access. Users sign in to a
+separate web application, which holds a single fine-grained GitHub token on the server and
+dispatches `.github/workflows/remote-test-runner.yml` on their behalf. The repository, the
+pipeline and the token are never exposed. An [Android client](test-runner-app.md) is available.
 
 ```mermaid
 flowchart LR
   colleague["Colleague<br/>user + password"] --> runner["Test runner app<br/>one token, server-side"]
   runner --> gha["GitHub Actions<br/>your pipeline"]
-  gha --> tests["321 flows / 846 tests"]
+  gha --> tests["321 flows / 848 tests"]
 ```
 
 <p align="center">
   <img src="../assets/test-runner-dashboard.png" alt="The test runner's dashboard: run counts, and the suites under their headings, with how each went last time" width="900" />
 </p>
 
-- **Pick what to run, in plain words.** Three levels: **suites** for the usual
-  runs, one per test type the way a QA team names them (Smoke, Sanity,
+- **Suite selection.** Three levels: **suites**, one per test type (Smoke, Sanity,
   Regression, API, End-to-End, Seeded Defect…) under five headings:
   Functional, Non-Functional, Performance (k6), AI Agents and Mobile (the
   phone app's tests on an Android emulator, about 20 minutes a run); **pages** for one
@@ -40,7 +34,7 @@ flowchart LR
   has a sentence on what it checks — read from the comment at the top of its
   spec — how many tests it holds, about how long it takes, and how it went last
   time. Search narrows any level and says where else a word turns up.
-- **Two dropdowns, for a long list.** Next to the search: the first picks a
+- **Filtering.** Next to the search: the first picks a
   **type** (E2E screens, UI-only, API, Planted faults, Python, Visual,
   Accessibility, Smoke & sanity, Infra, AI agents, Load (k6), Unit) or, on
   pages and single checks, a **part of the bank** (Back office, Cards, Shop &
@@ -50,54 +44,52 @@ flowchart LR
   **Clear filters** brings the whole level back when nothing is left.
   UI-only comes from the tests' own `@ui-only` tag, which the catalog
   carries, so a new UI-only spec joins by itself.
-- **One question before it starts.** What runs, where, in which browser, on how
-  many machines, and about how long, with a box for why.
-- **Watch it go.** The run's own page shows Plan, the tests and the report as
+- **Confirmation.** Each execution is confirmed with its scope, target, browser, number of
+  machines and estimated duration, and an optional reason.
+- **Live status.** The run's own page shows Plan, the tests and the report as
   they happen, then which tests failed and the assertion that failed them, the
   files the run left, and the console output one job at a time, with each
   test's `[RESULT]` block under its line. Cancel it while it runs; run it again
   when it is done.
-- **Leave it and come back.** Every screen and every run has its own address
+- **Addressable state.** Every screen and every run has its own address
   (`#/history`, `#/reports`, `#/runs/<id>`…), so a refresh, a new tab, a
   shared link or the browser's Back and Forward land on the same screen; a
   signed-out visitor signs in and lands there too. While a run is going, a
   **Running now** line under the tabs names it on every other screen, with how
   long it has been going and an **Open** link back to its page.
-- **Python too.** The Python suite's tests sit under Functional, each right
+- **Python suites.** The Python suite's tests sit under Functional, each right
   after its TypeScript twin, with a small Python icon: **Python API Test**
   after API Test, **Python End-to-End (E2E) Test** after End-to-End. A new
   file in `tests/python/` joins its suite by its name (`_api.py` goes to
   API), and a run sets Python up on the GitHub machine by itself. See
   [UI-only and Python tests](ui-only-and-python-tests.md).
-- **Load tests too.** The six k6 stages (Baseline, Load, Stress, Spike, Soak,
+- **Performance suites.** The six k6 stages (Baseline, Load, Stress, Spike, Soak,
   Breakpoint) run on a GitHub machine against a fresh bank started there,
   never a deployed host; a Render address is refused before anything starts.
   The run's `[RESULT]` block, with its speed and its money check, is in the
   run's summary. See [load tests](load-tests.md).
-- **History you can search.** By flow or by person, filtered by outcome. A
+- **Searchable history.** By flow or by person, filtered by outcome. A
   pipeline that broke before the tests ran is shown apart from a test failure.
-- **Every Run opens its own run.** GitHub doesn't say which run a start
+- **Run correlation.** GitHub doesn't say which run a start
   created, so each start sends a code of its own and the workflow writes it
   into the run's name: `group-smoke · #1a2b3c4d · requested by asaf`. The
   runner opens the run with that code, so two starts of the same suite at the
   same moment, even by the same person, never open the same run. The
   workflow's form uses 11 of the 25 inputs GitHub allows, and a check fails
   at 20 so there is room to plan the next one.
-- **Tested against a fake GitHub.** `TR_GITHUB_STUB=1` swaps GitHub for a stub
+- **Stub mode.** `TR_GITHUB_STUB=1` swaps GitHub for a stub
   inside the runner, so its own 93 tests (`npm run test:runner`, or
-  `npm run test:runner:headed` to watch them in Chrome) can
-  press Run as often as they like without starting a single real pipeline. Off
+  `npm run test:runner:headed` to watch them in Chrome) run without triggering a pipeline. Off
   unless set, and the header says so when it is on.
-- **Self-updating.** `flow-catalog.yml` regenerates the catalog on every push, so
+- **Automatic catalog.** `flow-catalog.yml` regenerates the catalog on every push, so
   a new spec appears in the runner without anyone touching the runner.
-- **Accounts that last.** With a Postgres address in `TR_DATABASE_URL`, accounts
-  and sessions are kept in a database, so a host with no disk forgets nobody:
-  people who sign up are still there, and still signed in, after a restart. The
+- **Persistent accounts.** With `TR_DATABASE_URL` set, accounts and sessions are stored in
+  PostgreSQL and survive restarts and deployments on hosts without persistent storage. The
   live runner uses a free Neon database of its own, and only people with an
   invite code can sign up. One account works on the website and in the phone app.
-- **One npm package, and only for that.** `pg`, the Postgres client, is loaded only
+- **Minimal dependencies.** `pg`, the Postgres client, is loaded only
   when a database is set; everything else is CommonJS and `node:` builtins, with
-  no build step. It wears Sandbox Bank's own fonts and colours.
+  no build step. The interface shares Sandbox Bank's design system.
 
 <p align="center">
   <img src="../assets/runner-run-page.png" alt="A run's own page: Plan done, the tests failed on one of two machines, and the two failing tests named with their assertion" width="900" />
@@ -126,11 +118,11 @@ the longest period.
   `ui-missing-locator`, `permissions-or-rbac`…), read from the error message by
   ordered rules, and a line on where to look.
 - **Similar known problems (RAG, retrieval only).** For each failing test, the
-  three notes most likely to explain it, chosen from the 59 planted bugs (built
+  three notes most likely to explain it, chosen from the 59 seeded defects (built
   from `bank/practice.js` by `npm run knowledge:build`) and the failure kinds. The
   ranking is BM25, the classic search-engine formula, in plain JavaScript: no
   embeddings, no model, and nothing leaves the server. An eval in the runner's
-  tests searches with every planted-bug test title, minus the bug's name, and
+  tests searches with every seeded-defect test title, minus the bug's name, and
   checks the right bug comes back: **51 of 55 first, 54 in the top three**.
 - **Download.** An HTML report — a summary and donut, then one section per kind
   of failure with its tests, errors and similar known problems — that opens in
@@ -150,9 +142,8 @@ npm run test:runner:headed                # the same, in a Chrome window
 npm run knowledge:build                   # refresh the Triage notes from bank/practice.js
 ```
 
-`Sanity Test` is the label a colleague reads; `sanity` is its short name;
-`group-sanity` is the id the CLI and the workflow take. Ids are stable —
-names are not.
+`Sanity Test` is the display name, `sanity` the short name, and `group-sanity` the identifier
+used by the CLI and the workflow. Identifiers are stable; names may change.
 
 Full setup — token scope, accounts, deployment: **[`docs/remote-test-runner.md`](../remote-test-runner.md)**
 and **[`test-runner/README.md`](../../test-runner/README.md)**.

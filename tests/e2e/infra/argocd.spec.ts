@@ -18,6 +18,12 @@ import {
 } from "../../../scripts/k8s-argocd.js";
 // Reading and writing the one line that names the bank's version.
 import { versionIn, withVersion } from "../../../scripts/bank-version.js";
+// The fingerprints that restart the pods when only a setting or the secret changes.
+import {
+  SOURCES,
+  checksum,
+  withChecksums,
+} from "../../../scripts/gitops-checksums.js";
 
 // The guard on ArgoCD in the local cluster (2026-12-26): the vendored manifest
 // is the release it says it is, the GitHub canary never installs it, and its
@@ -176,6 +182,81 @@ test.describe("ArgoCD in the kind cluster (guard)", () => {
       () => withVersion("images: []\n", other),
       "a file without the line is refused",
     ).toThrow("has no");
+  });
+
+  // The pods read both once, when they start. Without a fingerprint ArgoCD would say
+  // Synced while the bank goes on with the old values.
+  test("a changed setting or secret restarts the pods that read it", () => {
+    expected(
+      "the bank carries the fingerprint of the ConfigMap and of the sealed secret, Insights that of the secret, each its file's own; a changed file changes only its own; the commit hook keeps them",
+    );
+    const text = readFileSync("gitops/bank/kustomization.yaml", "utf8");
+    const read = (file: string) => readFileSync(file, "utf8");
+    // Whoever changed the file outside the hook gets the command to run.
+    expect(
+      withChecksums(text, read),
+      "the fingerprints are the files' own (if not: npm run k8s:checksums)",
+    ).toBe(text);
+
+    const patch = (name: string) =>
+      text.match(
+        new RegExp(
+          `name: ${name}\\n {4}patch: \\|-\\n[\\s\\S]*?(?=\\n {2}-|$)`,
+        ),
+      )?.[0] ?? "";
+    const names = Object.keys(SOURCES);
+    fact("fingerprints", names);
+    for (const name of names) {
+      expect(patch("agents-playground"), `the bank carries ${name}`).toMatch(
+        new RegExp(`${name}: "[0-9a-f]{40}"`),
+      );
+    }
+    expect(patch("sandbox-insights"), "Insights reads the secret").toMatch(
+      /secret-checksum: "[0-9a-f]{40}"/,
+    );
+    expect(
+      patch("sandbox-insights"),
+      "Insights reads no ConfigMap, so a setting does not restart it",
+    ).not.toContain("config-checksum");
+
+    // One setting changed: the bank's config fingerprint and nothing else.
+    const changed = withChecksums(text, (file: string) =>
+      file === "k8s/10-configmap.yaml"
+        ? read(file).replace(
+            'BANK_LOGIN_MAX_FAILURES: "5"',
+            'BANK_LOGIN_MAX_FAILURES: "3"',
+          )
+        : read(file),
+    );
+    const lines = text.split("\n");
+    const different = changed
+      .split("\n")
+      .filter((line, index) => line !== lines[index]);
+    expect(different.length, "one line").toBe(1);
+    expect(different[0], "the config's").toContain("config-checksum");
+    expect(checksum("a\r\nb\n"), "Windows line ends don't count").toBe(
+      checksum("a\nb\n"),
+    );
+    expect(
+      read(".githooks/pre-commit"),
+      "the commit hook brings them up to date",
+    ).toContain("node scripts/gitops-checksums.js");
+    expect(
+      read("scripts/seal-secret.js"),
+      "and so does sealing a new secret",
+    ).toContain("updateChecksums();");
+  });
+
+  // Kubernetes waits 10 minutes before it calls a version failed.
+  test("a version that does not start is called failed after 3 minutes", () => {
+    expected(
+      "progressDeadlineSeconds 180 on the bank and on Insights, longer than the bank's own minute to start",
+    );
+    const text = readFileSync("gitops/bank/kustomization.yaml", "utf8");
+    expect(
+      text.match(/progressDeadlineSeconds: \d+/g),
+      "both Deployments",
+    ).toEqual(["progressDeadlineSeconds: 180", "progressDeadlineSeconds: 180"]);
   });
 
   // ArgoCD applies what is in Git, and this repository is public: a Secret in

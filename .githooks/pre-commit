@@ -22,10 +22,22 @@
 # Skip for one commit: SKIP_CHANGELOG=1 git commit ...
 set -eu
 
-[ "${SKIP_CHANGELOG:-0}" = "1" ] && exit 0
-
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
+
+# The fingerprints that restart the bank in the cluster when only a setting or the
+# sealed secret changes (scripts/gitops-checksums.js, a few milliseconds). Staged only
+# when nothing else in that file is waiting unstaged, so nobody's half-done edit gets
+# into the commit; a test on the pull request catches what is left.
+if command -v node >/dev/null 2>&1 && git diff --quiet -- gitops/bank/kustomization.yaml; then
+  node scripts/gitops-checksums.js >/dev/null 2>&1 || true
+  if ! git diff --quiet -- gitops/bank/kustomization.yaml; then
+    git add gitops/bank/kustomization.yaml
+    echo "[pre-commit] A setting or the secret changed: its fingerprint in gitops/bank is updated and staged."
+  fi
+fi
+
+[ "${SKIP_CHANGELOG:-0}" = "1" ] && exit 0
 
 # A merge or a rebase is not the moment to rewrite a shared file.
 [ -e .git/MERGE_HEAD ] && exit 0

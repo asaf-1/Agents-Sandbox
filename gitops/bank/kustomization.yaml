@@ -34,7 +34,7 @@ images:
     newName: ghcr.io/asaf-1/sandbox-bank
     # In quotes: a commit id made only of digits would be read as a number, and
     # ArgoCD would refuse the whole file.
-    newTag: &version "cabafbbe91c5c1c718ae5e9551af0ef818d0f056"
+    newTag: &version "923b30c1b350b21855307d51ab31a43b41db6a06"
   # The Insights service is built from the same commit, so it takes the same line.
   - name: sandbox-insights
     newName: ghcr.io/asaf-1/sandbox-insights
@@ -61,3 +61,38 @@ patches:
       - op: replace
         path: /spec/template/spec/containers/0/imagePullPolicy
         value: IfNotPresent
+  # The pods read their settings and the secret once, when they start. Each
+  # fingerprint is of the file it is named for (npm run k8s:checksums, run by the
+  # commit hook): the file changes, the pod changes, and Kubernetes restarts it.
+  #
+  # progressDeadlineSeconds: a version that does not start is called failed after 3
+  # minutes, and not after Kubernetes' 10. ArgoCD then says Degraded.
+  - target:
+      kind: Deployment
+      name: agents-playground
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: agents-playground
+      spec:
+        progressDeadlineSeconds: 180
+        template:
+          metadata:
+            annotations:
+              agents-playground/config-checksum: "06144adee7dc87b75595553c9527f8ad2160469f"
+              agents-playground/secret-checksum: "bebb0ad7030ef8f6b004a6c3f9f71876abb600f3"
+  - target:
+      kind: Deployment
+      name: sandbox-insights
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: sandbox-insights
+      spec:
+        progressDeadlineSeconds: 180
+        template:
+          metadata:
+            annotations:
+              agents-playground/secret-checksum: "bebb0ad7030ef8f6b004a6c3f9f71876abb600f3"

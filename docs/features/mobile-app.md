@@ -1,15 +1,14 @@
-# The phone app
+# Android banking app
 
 [← Back to the README](../../README.md)
 
-Sandbox Bank as an Android app, and the Appium tests that drive it. The app is
-the website's customer side on a phone: the same bank, the same accounts, the
-same planted bugs, through the same API. It exists to practise mobile test
-automation on a real native app, not a web page in a wrapper.
+A native Android client for Sandbox Bank, built with React Native and Expo, and its Appium
+test suite. The app implements the customer features of the web application on the same API,
+accounts and seeded defects, and serves as a system under test for native mobile automation.
 
 ![The phone app on the Android emulator: sign in, Home, send money, the receipt, freezing a card, practice mode](../assets/mobile-app.gif)
 
-## What is in the app
+## Features
 
 Five tabs along the bottom:
 
@@ -18,17 +17,17 @@ Five tabs along the bottom:
 | **Home**     | The total balance, each account and its transactions, recent activity, the notifications bell; pull down to refresh                                                                                    |
 | **Pay**      | Send money (with a check before sending and a receipt), pay a bill (payees, scheduled payments, recent payments), money requests (ask, pay, decline)                                                   |
 | **Cards**    | Order a debit card, see its details, freeze and unfreeze it                                                                                                                                            |
-| **Practice** | The planted bugs: turn one on, then find it in the app; a filter for the ones on now, and one button to turn them all off                                                                              |
+| **Practice** | The seeded defects: turn one on, then find it in the app; a filter for the ones on now, and one button to turn them all off                                                                            |
 | **More**     | Loans (a live quote, then ask), Insights, crypto (markets, a coin's chart, buy and sell, portfolio, wallet), the shop (products, cart, orders), support, profile, settings, devices, practice progress |
 
-That is 29 of the website's 43 pages. The other 14 are staff and developer
-pages (the back office, users, audit, GraphQL, API keys) and stay on the
-website: they are not phone things. `mobile/src/webPages.ts` lists every
+The app implements 29 of the web application's 43 pages. The remaining 14 are staff and
+developer pages (back office, users, audit, GraphQL, API keys) and are intentionally
+web-only. `mobile/src/webPages.ts` lists every
 website page and where it lives in the app.
 
-Every amount follows the customer's Settings, like the website: choose euros in
-German style and Home shows `34.840,00 €` and `13. Dez.`. Nothing is fixed in
-the app: every balance, rate, price and limit comes from the bank.
+Amounts and dates follow the customer's locale settings, for example `34.840,00 €` and
+`13. Dez.` for euros in German format. All balances, rates, prices and limits are provided by
+the API.
 
 On the transfer form, the keyboard's **Next** key moves to the next box and
 **Done** closes it. On every screen with boxes, the box in use and the button
@@ -38,11 +37,10 @@ screen, Loans and Edit profile, the button sits in a bar right above it. A link 
 sign-in first, then opens Cards); `mobile/src/links.ts` lists the screens a
 link may name.
 
-## The app and the bank are two versions
+## API version compatibility
 
-A phone keeps an old app until its owner updates it, while the bank moves on.
-So the app says its version on every call, and the bank says which versions it
-still serves:
+Installed clients can be older than the backend. The app therefore sends its version with
+every request, and the backend declares the oldest version it supports:
 
 - **The app's version** is written once, in `mobile/app.json` (`1.0.0`, and
   Android's build number, `versionCode` 1). Every call carries it in the
@@ -51,19 +49,19 @@ still serves:
   `oldestAppVersion` (`1.0.0` today, in `bank/appVersion.js`).
 - **An older app** gets `426 APP_TOO_OLD` with both versions, before any of
   the bank's routes, and shows **Update required**: Your version, Required
-  version, why it is shown, and **Check again**. Nothing else shows behind it.
+  version, why it is shown, and **Check again**. The rest of the app is not accessible in this state.
   The bank's status and health checks still answer it.
-- **The website** sends no version, and nothing changes for it.
+- **The web application** sends no version and is not affected.
 
-To see it: start the bank with `BANK_OLDEST_APP_VERSION=2.0.0`, open the app
-(steps under "Try it" below) and it shows Update required. Start the bank
+To reproduce: start the bank with `BANK_OLDEST_APP_VERSION=2.0.0`, open the app
+(see [Getting started](#getting-started)), which then shows Update required. Start the bank
 again without the setting and tap Check again: the app goes on to Sign in.
 
 The order of a release is the app first, then the bank: the bank's oldest
 version is raised only once the new app is out. A check on every pull request
 fails if `mobile/app.json` would be refused by its own bank.
 
-## How the tests work
+## Test architecture
 
 ```
 npm run test:mobile
@@ -77,18 +75,17 @@ npm run test:mobile
   → one [RESULT] block per test, then everything it started stops
 ```
 
-- **Finding things on screen:** each control has a `testID`, which Android
+- **Locators:** each control has a `testID`, which Android
   shows as the element's resource-id, so a test finds `login-email` or
   `bank-total` by id. The ids match the website's `data-testid` values for
   the same thing.
-- **Nothing shared:** every test makes its own customer and its own run key,
+- **Test isolation:** every test creates its own customer and its own run key,
   every test starts on a cleared app (signed out, Android's permissions asked
   again), and every run gets a fresh bank, the same rule as the website's
   tests.
-- **No waiting by the clock:** a test waits for the element or the answer it
-  needs, never for a fixed time. Opening the app is done when the app itself is
+- **Synchronization:** tests wait for an element or a response, never for a fixed time. Opening the app is done when the app itself is
   on the screen, not when Android says it was started.
-- **No surprise updates:** the emulator's Play Store updates the phone's own
+- **Environment stability:** the emulator's Play Store updates the phone's own
   apps about two minutes after every start, and when it updates Android's web
   component, Android closes every app that uses it, in the middle of a test
   too. So it is off while the tests run, and on again after them.
@@ -102,32 +99,32 @@ npm run test:mobile
 
 The 37 tests (`tests/mobile/*.spec.ts`) cover:
 
-| Area             | What the tests check                                                                                                         |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Signing in       | Sign in by typing, a wrong password (the bank's own message), sign out (Back doesn't return), sign up                        |
-| A new customer   | The whole way: create the account, send money, sign out, a wrong password, back in, all as it was; every mistake in the form |
-| Home             | Each balance and the total as the bank reports them; pulling down shows a deposit made meanwhile                             |
-| History          | The first of 30 deposits, found by scrolling and Show older                                                                  |
-| Scrolling        | Scrolling down and back never refreshes a long list; pulling down from the top does, once                                    |
-| Send money       | A transfer with its receipt and both new balances; more than the balance refused; Next, Done and Back                        |
-| The keyboard     | On each of the 13 forms, every box in turn: the box and its form's button are both above the keyboard                        |
-| Cards            | The Freeze switch freezes the card at the bank, and back                                                                     |
-| Android's Back   | Every screen behind More, Pay and Home; from a tab to Home; from Home out of the app and back, signed in                     |
-| The phone itself | Turning it sideways keeps the form; the Home button and back; closing and reopening (still signed in)                        |
-| No connection    | The app says it can't reach the bank, then works again                                                                       |
-| Links            | A link opens Cards; signed out, it asks for the sign-in first                                                                |
-| Permissions      | Allowing and denying Android's notification question                                                                         |
-| Planted bugs     | `bankNotificationCount`, and the five about signing up and existing users, each armed for the test's run key                 |
-| Screen readers   | Everything tappable on the main screens has a name TalkBack can read                                                         |
-| Crypto           | Buying a coin at the bank's price; the app holds what the bank holds                                                         |
-| App versions     | On a bank that needs a newer app: Update required with both versions; Check again once the bank serves it                    |
+| Area             | What the tests check                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Authentication   | Sign in by typing, a wrong password (the bank's own message), sign out (Back doesn't return), sign up                     |
+| Onboarding       | End to end: create the account, send money, sign out, a wrong password, back in, all as it was; every mistake in the form |
+| Home             | Each balance and the total as the bank reports them; pulling down shows a deposit made meanwhile                          |
+| History          | The first of 30 deposits, found by scrolling and Show older                                                               |
+| Scrolling        | Scrolling down and back never refreshes a long list; pulling down from the top does, once                                 |
+| Send money       | A transfer with its receipt and both new balances; more than the balance refused; Next, Done and Back                     |
+| The keyboard     | On each of the 13 forms, every box in turn: the box and its form's button are both above the keyboard                     |
+| Cards            | The Freeze switch freezes the card at the bank, and back                                                                  |
+| Back navigation  | Every screen behind More, Pay and Home; from a tab to Home; from Home out of the app and back, signed in                  |
+| Device behavior  | Rotation keeps the form; the Home button and back; closing and reopening (still signed in)                                |
+| Offline behavior | The app says it can't reach the bank, then works again                                                                    |
+| Deep links       | A link opens Cards; signed out, it asks for the sign-in first                                                             |
+| Permissions      | Allowing and denying Android's notification question                                                                      |
+| Seeded defects   | `bankNotificationCount`, and the five about signing up and existing users, each armed for the test's run key              |
+| Accessibility    | Everything tappable on the main screens has a name TalkBack can read                                                      |
+| Crypto           | Buying a coin at the bank's price; the app holds what the bank holds                                                      |
+| App versions     | On a bank that needs a newer app: Update required with both versions; Check again once the bank serves it                 |
 
 Three more are in Python (`tests/mobile/test_phone.py`, Appium's Python client
 with pytest): signing in, a transfer, and the Back button.
 
-## Try it
+## Getting started
 
-You need, once:
+Prerequisites:
 
 1. Java 17: `winget install --id Microsoft.OpenJDK.17 --exact`
 2. Android Studio: `winget install --id Google.AndroidStudio --exact`, then
@@ -155,12 +152,12 @@ need the repo's Python set up once (`npm run py:setup`); the first run then
 installs their pinned packages (`config/python-mobile-requirements.txt`, every
 file checked by its SHA256) into `.venv`. Logs go to `.artifacts/mobile/`.
 
-To use the app by hand: `npm start`, start the emulator, run
+To use the app manually: `npm start`, start the emulator, run
 `adb reverse tcp:4173 tcp:4173`, then open Sandbox Bank on the phone. The demo
 people (like Maya) are read only, on the phone as on the website; create an
 account in the app to do anything that changes money.
 
-## The live version
+## Live build
 
 `npm run mobile:live` builds a second app from the same code, **Sandbox Bank
 Live**. It talks to the live bank instead of one on your PC, so a customer who
@@ -173,7 +170,7 @@ The address is in one file, `mobile/src/address.live.ts`, which only that comman
 uses. Every other build, and so every test, has the PC's address
 (`mobile/src/address.ts`); a check on every pull request keeps it that way.
 
-## Where it lives
+## Source layout
 
 | Part                    | Where                                                                      |
 | ----------------------- | -------------------------------------------------------------------------- |
@@ -186,7 +183,7 @@ uses. Every other build, and so every test, has the PC's address
 | The run script          | `scripts/mobile/test.js`                                                   |
 | The gate's quick checks | `tests/e2e/infra/mobile-app.spec.ts`                                       |
 
-## What it never does
+## Scope and constraints
 
 - It is never on the pull-request gate or the post-merge runs: an emulator is
   too heavy for them. It runs on your PC, or on GitHub when someone presses

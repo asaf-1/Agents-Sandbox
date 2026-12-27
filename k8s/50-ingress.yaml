@@ -26,7 +26,7 @@ metadata:
 spec:
   # Which controller handles this rule. Without it the Ingress is accepted and
   # then ignored by everything, which looks exactly like a routing bug.
-  ingressClassName: nginx
+  ingressClassName: traefik
 
   rules:
     - host: bank.local

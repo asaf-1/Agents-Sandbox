@@ -9,7 +9,7 @@ read-only Docker Hub token, which avoids the anonymous pull rate limit.
 
 ```mermaid
 flowchart LR
-  up["npm run k8s:tf:up"] --> tf["Terraform<br/>cluster, ingress<br/>controller, Argo CD"]
+  up["npm run k8s:tf:up"] --> tf["Terraform<br/>cluster, Traefik,<br/>Argo CD"]
   tf --> kind["kind cluster"]
   git["main on GitHub<br/>manifests and version"] -- "Argo CD" --> kind
   store["GitHub Container Registry<br/>commit-tagged images"] --> kind
@@ -18,12 +18,12 @@ flowchart LR
 ```
 
 - **Terraform** (`terraform/`) builds the cluster from `kind/kind-config.yaml` and
-  installs the ingress controller and Argo CD, which deploys the manifests in `k8s/` from
+  installs the ingress controller (Traefik) and Argo CD, which deploys the manifests in `k8s/` from
   Git (see [GitOps](#gitops-with-argo-cd)). In `k8s:tf:local`, `k8s:tf:full` and the canary,
   Terraform instead builds and loads the images and applies the same manifests itself. The
   configuration consists of six modules (`cluster`, `ingress`, `argocd`, `sealed-secrets`,
   `app` and `gitops`), so that a managed cluster would replace only `cluster`. Repeated runs
-  are idempotent, except for ingress-nginx's two one-shot setup Jobs.
+  are idempotent.
 - **Workload hardening.** The application runs in its own namespace, `agents-playground`, with its settings
   in a ConfigMap, as a non-root user, on a read-only filesystem, and under the
   runtime's default seccomp profile. A NetworkPolicy limits it to its own port
@@ -37,8 +37,11 @@ flowchart LR
   `npm run k8s:test` verifies the connection between them before the tests start. See the
   [Insights documentation](insights.md).
 - **Access.** `127.0.0.1:4273` exposes the application directly and is used by the tests.
-  `127.0.0.1:4280` is the ingress controller, a vendored ingress-nginx manifest pinned by
-  version and checksum, which routes by hostname. Add `127.0.0.1 bank.local` to the hosts
+  `127.0.0.1:4280` is the ingress controller, [Traefik](https://traefik.io/traefik/), which
+  routes by hostname. It runs from a minimal manifest (`traefik/deploy.yaml`): the image is
+  pinned by version and digest, and the container runs as non-root on a read-only filesystem
+  with all capabilities dropped. It replaced ingress-nginx, which was retired upstream in
+  March 2026. Add `127.0.0.1 bank.local` to the hosts
   file and open `http://bank.local:4280`, or set the header explicitly:
   `curl -H "Host: bank.local" http://127.0.0.1:4280/api/bank/health/ready`. A
   new Ingress takes a few seconds to go live after the cluster is up.

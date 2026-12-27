@@ -14,7 +14,7 @@ metadata:
     app.kubernetes.io/name: argocd-server
     app.kubernetes.io/part-of: argocd
 spec:
-  ingressClassName: nginx
+  ingressClassName: traefik
 
   rules:
     - host: argocd.localhost

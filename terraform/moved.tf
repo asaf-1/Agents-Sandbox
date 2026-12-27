@@ -21,21 +21,6 @@ moved {
 }
 
 moved {
-  from = kubectl_manifest.ingress_nginx_namespace
-  to   = module.ingress.kubectl_manifest.ingress_nginx_namespace
-}
-
-moved {
-  from = kubectl_manifest.ingress_nginx
-  to   = module.ingress.kubectl_manifest.ingress_nginx
-}
-
-moved {
-  from = terraform_data.ingress_nginx_ready
-  to   = module.ingress.terraform_data.ingress_nginx_ready
-}
-
-moved {
   from = kubectl_manifest.first
   to   = module.app.kubectl_manifest.first
 }

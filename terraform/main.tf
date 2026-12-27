@@ -1,7 +1,7 @@
 # The root: reads the repo's files and hands them to six modules.
 #
 #   modules/cluster  the kind cluster and the image load onto its node
-#   modules/ingress  ingress-nginx, the front door, applied namespace-first
+#   modules/ingress  Traefik, the front door, applied namespace-first
 #   modules/argocd   ArgoCD, only when var.argocd says so
 #   modules/app      every manifest in k8s/, namespace and ConfigMap first
 #   modules/sealed-secrets  with ArgoCD: opens the secrets Git holds locked
@@ -18,9 +18,10 @@ locals {
   # What the root reads, relative to terraform/. The guards that check these
   # files live in the modules, and terraform/tests/ hands the modules broken
   # copies directly, so nothing ever needs to point the root elsewhere.
-  kind_config_path   = "../kind/kind-config.yaml"
-  k8s_dir            = "../k8s"
-  ingress_nginx_path = "../ingress-nginx/deploy.yaml" # see ingress-nginx/VERSION.md
+  kind_config_path = "../kind/kind-config.yaml"
+  k8s_dir          = "../k8s"
+  traefik_path     = "../traefik/deploy.yaml" # see traefik/VERSION.md
+  traefik_file     = file("${path.module}/${local.traefik_path}")
 
   # ArgoCD's folder. The hash covers every file kubectl applies from it, so a
   # new version or a changed setting is applied again, and nothing else is.
@@ -202,8 +203,8 @@ provider "kubectl" {
 module "ingress" {
   source = "./modules/ingress"
 
-  manifest        = file("${path.module}/${local.ingress_nginx_path}")
-  source_name     = local.ingress_nginx_path
+  manifest        = local.traefik_file
+  source_name     = local.traefik_path
   cluster_id      = module.cluster.id
   kubeconfig_path = module.cluster.kubeconfig_path
 
@@ -222,9 +223,9 @@ module "argocd" {
   cluster_id      = module.cluster.id
   kubeconfig_path = module.cluster.kubeconfig_path
 
-  # After the front door is serving, or its admission webhook rejects the
-  # Ingress of ArgoCD's screen. This module has no data source, so a
-  # module-level depends_on costs nothing at plan time.
+  # After the front door is serving, so that a front door that doesn't start
+  # stops the apply by itself, with its own message. This module has no data
+  # source, so a module-level depends_on costs nothing at plan time.
   depends_on = [module.ingress]
 }
 
@@ -249,9 +250,8 @@ module "app" {
   namespace                  = local.namespace
 
   # After the image is on the node (or the Deployment asks for a tag that is
-  # not there), and after the ingress controller is serving (or its admission
-  # webhook rejects the Ingress). This module has no data source, so a
-  # module-level depends_on costs nothing at plan time.
+  # not there), and after the front door is serving. This module has no data
+  # source, so a module-level depends_on costs nothing at plan time.
   depends_on = [module.cluster, module.ingress]
 }
 

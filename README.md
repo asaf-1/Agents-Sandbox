@@ -162,7 +162,7 @@ required) ·
 
 ## Kubernetes, Terraform and canaries
 
-Terraform provisions a local kind cluster with its ingress controller, and a canary
+Terraform provisions a local kind cluster with a Traefik ingress controller, and a canary
 deploys every merge to an equivalent cluster on a GitHub runner. The test suite can run
 inside the cluster as Kubernetes Jobs, monitored in k9s. Workloads run as non-root on a
 read-only file system, restricted by network policies. An automated version check keeps

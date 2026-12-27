@@ -197,7 +197,7 @@ test.describe("Infra versions: alignment", () => {
     k6: { version: "2.4.0", workflowVersion: "2.4.0", sha: "x" },
     npm: [],
     actions: [],
-    ingress: null,
+    traefik: null,
   });
 
   // Pins that agree find no drift.

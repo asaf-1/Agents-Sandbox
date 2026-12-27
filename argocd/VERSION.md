@@ -45,5 +45,5 @@ switches it on. The GitHub canary uses the same Terraform and leaves it off.
 
 ## Not scanned by Infra Scan
 
-Trivy scans `terraform/`, `k8s/` and the Dockerfiles. This folder is left out for
-the reason `ingress-nginx/` is: it is upstream's file and we do not edit it.
+Trivy scans `terraform/`, `k8s/` and the Dockerfiles. This folder is left out
+because `install.yaml` is upstream's file and we do not edit it.

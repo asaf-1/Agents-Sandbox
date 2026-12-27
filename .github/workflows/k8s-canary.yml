@@ -276,17 +276,15 @@ jobs:
         if: steps.policy.outputs.should_run == 'true' && steps.policy.outputs.provisioner == 'kind'
         shell: bash
         run: |
-          # The same vendored manifest terraform/main.tf applies, so both
+          # The same file terraform/main.tf applies (Traefik), so both
           # provisioners build the same cluster. Without it, k8s/50-ingress.yaml
           # would be accepted and then ignored by nothing in particular - an
           # Ingress with no controller is inert, and the difference between the
           # two paths would only show up for whoever next used the kind one.
           #
-          # The wait is not optional: ingress-nginx installs an admission
-          # webhook, and an Ingress is rejected until the controller behind it
-          # is serving.
-          kubectl apply -f ingress-nginx/deploy.yaml
-          kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=300s
+          # The wait makes a front door that doesn't start fail here, by name.
+          kubectl apply -f traefik/deploy.yaml
+          kubectl rollout status deployment/traefik --namespace traefik --timeout=300s
 
       - name: Apply manifests (kind)
         if: steps.policy.outputs.should_run == 'true' && steps.policy.outputs.provisioner == 'kind'

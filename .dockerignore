@@ -34,7 +34,9 @@ QA-CONTRACT.md
 # that npm run k8s:tf:up tags the image with, forcing a rollout for nothing.
 terraform
 terraform-github
-# ArgoCD's 2 MB manifest, and what it deploys: the cluster's, never the bank's.
+# The cluster's front door, ArgoCD's 2 MB manifest, and what it deploys: the
+# cluster's, never the bank's.
+traefik
 argocd
 gitops
 sealed-secrets

@@ -47,7 +47,7 @@ variable "argocd_commit" {
 }
 
 # These four are the only inputs. The files the root reads - kind/kind-config.yaml,
-# k8s/, ingress-nginx/deploy.yaml, argocd/ - are fixed paths in main.tf. They used to be
+# k8s/, traefik/deploy.yaml, argocd/ - are fixed paths in main.tf. They used to be
 # variables so terraform/tests/ could hand the guards a deliberately broken
 # copy; since the split into modules the tests hand the broken copy to the
 # module itself, and nothing sets them any more.

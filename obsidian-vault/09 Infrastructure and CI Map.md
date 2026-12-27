@@ -54,7 +54,7 @@ feature branch
 Daily Regression runs independently at 05:00 UTC.
 ```
 
-The suite is **860 Playwright tests (858 pass / 2 skip) + 18 Vitest**. A clean checkout is green because
+The suite is **864 Playwright tests (862 pass / 2 skip) + 18 Vitest**. A clean checkout is green because
 `obsidian-vault/Tasks/` is tracked (see [[08 Vault Dependency Map]] for the one HARD seam).
 
 ---
@@ -102,6 +102,21 @@ shards pass). A new PR commit cancels stale validation through per-PR concurrenc
 
 The canary checks out the exact merge revision. Host mode captures `canary-host.log`; Docker
 mode keeps container logs and inspect data before cleanup.
+
+### `k8s-canary.yml` — Kubernetes Canary (signal, not a gate)
+
+| Field       | Value                                                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Trigger     | after a merged pull request, when `kubernetes.enabled` is `true`; `workflow_dispatch`                                      |
+| Permissions | `contents: read`                                                                                                           |
+| Runner      | `ubuntu-latest`, `timeout-minutes: 25`; a kind cluster made and deleted in the run                                         |
+| Provisioner | `kubernetes.provisioner` in `pipeline.config.json`: `terraform` (3 minutes); `kind`; `argocd`, by hand only (3 minutes 47) |
+| Suites      | `npm run k8s:test`: the bank's way to Insights, then the bank canary                                                       |
+| Artifacts   | `k8s-canary-<sha>`: `.artifacts/`, retention **14d**                                                                       |
+| Vault touch | none                                                                                                                       |
+
+With `argocd`, ArgoCD deploys exactly the commit under test, as on the PC. It is started by hand only
+(Asaf's decision, 2026-12-27).
 
 ### `main-validation.yml` — Main Branch Validation (full regression, SOFT vault touch)
 

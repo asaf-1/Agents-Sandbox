@@ -1,6 +1,6 @@
 # Render blueprint. Three services. The first two, and the distinction between
 # them, are the whole architecture of this repository; the third is a service
-# the website calls (agents-sandbox-insights, at the end of this file):
+# the website can call (agents-sandbox-insights, at the end of this file):
 #
 #   agents-playground-test-runner  - the RUNNER. Its own UI, own login, own
 #                                    server. People sign in here and start
@@ -156,6 +156,13 @@ services:
       - key: BANK_SIGNUP_EVERY_SECONDS
         value: "60"
 
+      # The bank counts a customer's Insights by itself, with the service's own
+      # file (bank/insights.js), so the page answers at once. Asking
+      # agents-sandbox-insights (below) met it asleep: it sleeps after 15
+      # minutes and takes about a minute to wake (Asaf, 2026-12-27).
+      - key: INSIGHTS_BUILT_IN
+        value: "true"
+
       # --- set this in the dashboard (sync:false means "prompt me") ---------
 
       # Sandbox Bank's database: the direct (not pooled) connection string
@@ -165,6 +172,10 @@ services:
       - key: DATABASE_URL
         sync: false
 
+      # The address and the secret of the Insights service, not used while
+      # INSIGHTS_BUILT_IN (above) is on; kept so that switching it off is all it
+      # takes to go back.
+      #
       # Where the bank asks for a customer's Insights: the public address
       # Render gives agents-sandbox-insights (below), as its dashboard shows
       # it, e.g. https://agents-sandbox-insights.onrender.com. Not written
@@ -184,10 +195,13 @@ services:
   #
   # Public, because a free service cannot receive private traffic, so the
   # shared secret is what keeps everyone else out: without it every call is
-  # 401. Free services sleep after 15 minutes without a call and take about a
-  # minute to wake. The website waits 2 seconds, then Insights says "waking
-  # up, try again in a minute", and the rest of the bank works meanwhile. It
-  # shares the workspace's 750 free hours a month with the two above.
+  # 401.
+  #
+  # Since 2026-12-27 the website doesn't call it here (INSIGHTS_BUILT_IN, above):
+  # free services sleep after 15 minutes without a call and take about a minute
+  # to wake, and the page said "waking up" meanwhile. In Kubernetes the two
+  # still run side by side. Asleep, it uses none of the workspace's 750 free
+  # hours a month, which it shares with the two above.
   - type: web
     name: agents-sandbox-insights
     runtime: docker

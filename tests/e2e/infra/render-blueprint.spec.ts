@@ -167,4 +167,36 @@ test.describe("The Render blueprint (guard)", () => {
     ).toBe("node server.js");
     expect(app.env.PORT, "on Render's port").toEqual({ value: "10000" });
   });
+
+  // The website counts Insights by itself there: the service falls asleep, and
+  // visitors met "Insights isn't available right now" (Asaf, 2026-12-27). Both
+  // halves are needed: the setting, and the counting file in the image.
+  test("the website counts Insights by itself on Render, and its image carries the file that counts", () => {
+    expected(
+      "agents-playground-app has INSIGHTS_BUILT_IN true; the root .dockerignore leaves services out except services/insights/insights.js, the file bank/insights.js loads",
+    );
+    expect(
+      service("agents-playground-app").env.INSIGHTS_BUILT_IN,
+      "the setting is on",
+    ).toEqual({ value: '"true"' });
+    const ignore = readFileSync(".dockerignore", "utf8")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith("#"));
+    const kept = "!services/insights/insights.js";
+    fact(
+      "services in .dockerignore",
+      ignore.filter((line) => line.includes("services")),
+    );
+    expect(ignore, "the services stay out of the image").toContain("services");
+    // The last matching line decides, so the exception has to come after.
+    expect(
+      ignore.indexOf(kept),
+      "and the counting file is let in, after that line",
+    ).toBeGreaterThan(ignore.indexOf("services"));
+    expect(
+      readFileSync("bank/insights.js", "utf8"),
+      "the file the bank loads",
+    ).toContain('require("../services/insights/insights")');
+  });
 });

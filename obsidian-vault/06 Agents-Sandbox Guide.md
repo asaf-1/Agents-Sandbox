@@ -209,7 +209,7 @@ The top-level report schema did not change:
 - `tests/e2e/contracts/`
 - `tests/e2e/scenarios/`
 
-The full suite currently contains `860` tests (43 of them UI-only, `npm run test:ui-only`; the 15-test Python suite runs apart, `npm run test:py`). Default local regression passes `858` and skips `2` (the live OpenAI smoke and the healer demo) unless explicitly enabled. The auth + RBAC scenarios live under `tests/e2e/scenarios/` (`auth-session.spec.ts`, `rbac.spec.ts`).
+The full suite currently contains `864` tests (43 of them UI-only, `npm run test:ui-only`; the 15-test Python suite runs apart, `npm run test:py`). Default local regression passes `862` and skips `2` (the live OpenAI smoke and the healer demo) unless explicitly enabled. The auth + RBAC scenarios live under `tests/e2e/scenarios/` (`auth-session.spec.ts`, `rbac.spec.ts`).
 
 ## What Each Scenario Does
 
@@ -307,7 +307,7 @@ Browse to `http://127.0.0.1:4173` (it opens the bank at `/app`).
 npm.cmd run test:e2e
 ```
 
-Success looks like `858` passing and `2` skipped out of `860` tests.
+Success looks like `862` passing and `2` skipped out of `864` tests.
 
 ### Run category suites
 
@@ -394,6 +394,23 @@ npx.cmd playwright show-report .artifacts/playwright-report
 ```powershell
 docker build -t ai-agentic-project-prepush .
 ```
+
+## The local clusters and ArgoCD
+
+ArgoCD keeps two clusters on the PC equal to Git. A change made by hand is put back, and what leaves Git leaves the cluster.
+
+```powershell
+npm run k8s:tf:up          # development, with ArgoCD in it
+npm run k8s:staging:up     # staging, deployed by the same ArgoCD
+npm run k8s:argocd         # its screen's address; the password goes to the clipboard
+npm run k8s:version        # the version of each cluster, and the saved ones
+npm run k8s:promote        # staging gets the version development has
+npm run k8s:gitops:test    # proves the repairs, on apps of its own
+npm run k8s:staging:down
+npm run k8s:tf:down
+```
+
+`docs/features/kubernetes.md` has the whole picture. The live bank on Render is not part of it.
 
 ## Docker Strategy Guidance
 

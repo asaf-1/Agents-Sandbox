@@ -649,7 +649,8 @@
       "meaning": "The service adds the opening row to money in, so a new customer's first month shows their whole starting balance as income, while the note on the same page says the opening balance isn't money in. It is real money, so the figure looks plausible; only reading the rule next to it gives it away.",
       "hint": "Sign up, open Insights, and read Money in next to the page's own note on what counts.",
       "specs": [
-        "tests/e2e/app/bank-insights-bugs.spec.ts"
+        "tests/e2e/app/bank-insights-bugs.spec.ts",
+        "tests/e2e/app/react-bank-insights-built-in.spec.ts"
       ]
     },
     {

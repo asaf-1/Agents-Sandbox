@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Playwright-1.66-2EAD33?logo=playwright&logoColor=white" alt="Playwright 1.66" />
   <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white" alt="OpenAPI 3.1" />
   <img src="https://img.shields.io/badge/Vitest-5-6E9F18?logo=vitest&logoColor=white" alt="Vitest 5" />
-  <img src="https://img.shields.io/badge/tests-860%20passing-brightgreen" alt="860 tests passing" />
+  <img src="https://img.shields.io/badge/tests-864%20passing-brightgreen" alt="864 tests passing" />
   <img src="https://img.shields.io/badge/Python-pytest%20%2B%20Playwright-3776AB?logo=python&logoColor=white" alt="Python: pytest and Playwright" />
   <img src="https://img.shields.io/badge/Appium-Android%20app-662D91?logo=appium&logoColor=white" alt="Appium: the Android app" />
   <img src="https://img.shields.io/badge/CI-4x4%20sharded-1f6feb" alt="CI 4x4 sharded" />
@@ -69,7 +69,7 @@ npm start
 | `npm run dev:all`                                                          | Serve the application together with the Insights service   |
 | `npm run build`                                                            | Build the React surface to `public/app`                    |
 | `npm run dev:web`                                                          | Vite dev server for the React surface                      |
-| `npm test`                                                                 | Full Playwright regression: 860 tests                      |
+| `npm test`                                                                 | Full Playwright regression: 864 tests                      |
 | `npm run test:ui-only` (or `test:ui-only:headed`)                          | 43 UI-only end-to-end tests, headless or headed            |
 | `npm run py:setup`, then `npm run test:py` (or `test:py:headed`)           | Python suite: pytest and Playwright for Python             |
 | `npm run test:mobile` (or `test:mobile:headed`)                            | Appium suite of the banking app, on an Android emulator    |
@@ -227,7 +227,9 @@ product page, an orders outage, and a price that violates its API schema.
 Computes spending statistics for the bank in a separate Node.js service without runtime
 dependencies. The bank authorizes the user and sends only that user's transactions. When
 the service does not respond within two seconds, the page reports that Insights is
-unavailable and the rest of the application is unaffected. `npm run dev:all` starts both
+unavailable and the rest of the application is unaffected. In Kubernetes the two run as
+separate workloads; in the hosted deployment the bank runs the same calculation module
+in-process, which avoids the cold starts of the free tier. `npm run dev:all` starts both
 services.
 
 [Documentation](docs/features/insights.md)

@@ -3,20 +3,29 @@ import { spawnSync } from "node:child_process";
 // A name nobody else has.
 import { uniqueRunKey } from "./testData";
 // Which cluster is up, and how kubectl is told about it.
-import { currentCluster } from "../../scripts/k8s-k9s.js";
+import {
+  NAMESPACE as BANK_NAMESPACE,
+  STAGING_CONTEXT,
+  currentCluster,
+} from "../../scripts/k8s-k9s.js";
 import { NAMESPACE as ARGOCD, clusterArgs } from "../../scripts/k8s-argocd.js";
+// The second cluster's address, as ArgoCD knows it.
+import { SERVER as STAGING } from "../../scripts/k8s-staging.js";
 
 // A small app of a test's own, deployed by the real ArgoCD in the local cluster
 // (npm run k8s:gitops:test).
 //
 // ArgoCD deploys the bank from GitHub's main, which a test must not change. So
 // each test gets a namespace with a small Git server in it and an ArgoCD
-// Application that follows that Git, under the very sync policy the bank has. The
-// test can then commit, break and delete as it likes: no other test sees it, and
-// the bank is never touched.
+// Application that follows that Git, under the very sync policy and the very project
+// rules the bank has. The test can then commit, break and delete as it likes: no
+// other test sees it, and the bank is never touched.
 //
-// Both the Git server and the app run on ArgoCD's own image, which is already on
-// the node and has git in it, so nothing is downloaded.
+// The app can also go to the second cluster (npm run k8s:staging:up). Its Git server
+// stays in the first one, beside ArgoCD.
+//
+// Nothing is downloaded: the Git server runs on ArgoCD's own image, which has git in
+// it, and the app on the Insights service's, which is on the node of both clusters.
 
 // A Kubernetes object, as it is written in Git.
 type Manifest = Record<string, unknown>;
@@ -34,10 +43,18 @@ const FOLDER = "app";
 const START_IT =
   "These tests need the local cluster with ArgoCD in it. Start it first: npm run k8s:tf:up";
 
-// Runs kubectl on the cluster that is up and returns what it printed. A failure
-// throws, with kubectl's own words.
-export function kubectl(args: string[], input?: string): string {
-  const cluster = currentCluster();
+// The two clusters a test's app can go to.
+export type Cluster = "development" | "staging";
+
+// Runs kubectl on a cluster, the first one unless told otherwise, and returns what it
+// printed. A failure throws, with kubectl's own words.
+export function kubectl(
+  args: string[],
+  input?: string,
+  where: Cluster = "development",
+): string {
+  const cluster =
+    where === "staging" ? { context: STAGING_CONTEXT } : currentCluster();
   if (!cluster) throw new Error(START_IT);
   const result = spawnSync("kubectl", [...clusterArgs(cluster), ...args], {
     encoding: "utf8",
@@ -65,24 +82,63 @@ export function bankSyncPolicy(): {
   }
 }
 
-// The image ArgoCD itself runs, so it is on the node already.
-function argocdImage(): string {
-  return kubectl([
-    "get",
-    "deployment",
-    "argocd-repo-server",
-    "-n",
-    ARGOCD,
-    "-o",
-    "jsonpath={.spec.template.spec.containers[0].image}",
-  ]);
+// The bank's project in this cluster: which repositories, places and kinds of objects
+// ArgoCD accepts (gitops/project.yaml).
+function bankProject() {
+  const bank = JSON.parse(
+    kubectl(["get", "application", BANK, "-n", ARGOCD, "-o", "json"]),
+  );
+  return JSON.parse(
+    kubectl([
+      "get",
+      "appproject",
+      bank.spec.project,
+      "-n",
+      ARGOCD,
+      "-o",
+      "json",
+    ]),
+  ).spec;
+}
+
+// Whether the second cluster is there and ArgoCD deploys to it.
+export function stagingIsUp(): boolean {
+  try {
+    kubectl(["get", "application", `${BANK}-staging`, "-n", ARGOCD]);
+    kubectl(["get", "--raw", "/readyz"], undefined, "staging");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The image a Deployment runs, so it is on that cluster's node already.
+function imageOf(deployment: string, namespace: string, where?: Cluster) {
+  return kubectl(
+    [
+      "get",
+      "deployment",
+      deployment,
+      "-n",
+      namespace,
+      "-o",
+      "jsonpath={.spec.template.spec.containers[0].image}",
+    ],
+    undefined,
+    where,
+  );
 }
 
 export class GitopsApp {
-  // One name for its namespace and its Application.
+  // One name for its namespace, its project and its Application.
   readonly name = uniqueRunKey("gitops");
   // The image of a version that works.
-  readonly goodImage = argocdImage();
+  readonly goodImage: string;
+
+  // The cluster the app goes to.
+  constructor(readonly cluster: Cluster = "development") {
+    this.goodImage = imageOf("sandbox-insights", BANK_NAMESPACE, cluster);
+  }
 
   // The app's Deployment, in the version given: an image that is on the node
   // starts, any other one never does (it is not downloaded either).
@@ -131,7 +187,10 @@ export class GitopsApp {
   start(files: Record<string, Manifest>): string {
     const syncPolicy = bankSyncPolicy();
     kubectl(["create", "namespace", this.name]);
-    this.makeByHand({
+    if (this.cluster === "staging") {
+      kubectl(["create", "namespace", this.name], undefined, "staging");
+    }
+    const pod: Manifest = {
       apiVersion: "v1",
       kind: "Pod",
       metadata: { name: GIT },
@@ -141,7 +200,7 @@ export class GitopsApp {
         containers: [
           {
             name: GIT,
-            image: this.goodImage,
+            image: imageOf("argocd-repo-server", ARGOCD),
             imagePullPolicy: "Never",
             command: [
               "sh",
@@ -163,12 +222,41 @@ export class GitopsApp {
           },
         ],
       },
-    });
-    this.waitFor(`pod/${GIT}`, "condition=Ready");
+    };
+    const inFirst = ["-n", this.name];
+    kubectl(["create", ...inFirst, "-f", "-"], JSON.stringify(pod));
+    kubectl([
+      ...["wait", `pod/${GIT}`, ...inFirst],
+      ...["--for=condition=Ready", DEADLINE],
+    ]);
     // ArgoCD goes to the pod's own address. A Service in front of it opens a moment
     // after the pod is ready, and ArgoCD, refused once, asks again minutes later
     // (three tests failed on it, 2026-12-27).
-    const address = this.get(`pod/${GIT}`).status.podIP;
+    const address = kubectl([
+      ...["get", `pod/${GIT}`, ...inFirst],
+      ...["-o", "jsonpath={.status.podIP}"],
+    ]);
+    const repoURL = `git://${address}/app.git`;
+    const destination = {
+      server:
+        this.cluster === "staging" ? STAGING : "https://kubernetes.default.svc",
+      namespace: this.name,
+    };
+
+    // The bank's rules, for this app's own Git and namespace.
+    kubectl(
+      ["create", "-f", "-"],
+      JSON.stringify({
+        apiVersion: "argoproj.io/v1alpha1",
+        kind: "AppProject",
+        metadata: { name: this.name, namespace: ARGOCD },
+        spec: {
+          ...bankProject(),
+          sourceRepos: [repoURL],
+          destinations: [destination],
+        },
+      }),
+    );
 
     const commit = this.commit("the first version", files);
     kubectl(
@@ -178,16 +266,9 @@ export class GitopsApp {
         kind: "Application",
         metadata: { name: this.name, namespace: ARGOCD },
         spec: {
-          project: "default",
-          source: {
-            repoURL: `git://${address}/app.git`,
-            targetRevision: "main",
-            path: FOLDER,
-          },
-          destination: {
-            server: "https://kubernetes.default.svc",
-            namespace: this.name,
-          },
+          project: this.name,
+          source: { repoURL, targetRevision: "main", path: FOLDER },
+          destination,
           syncPolicy,
         },
       }),
@@ -261,32 +342,30 @@ export class GitopsApp {
 
   // Until something in the app's namespace is as said (kubectl wait's --for).
   waitFor(what: string, condition: string): void {
-    kubectl(["wait", what, "-n", this.name, `--for=${condition}`, DEADLINE]);
+    this.onApp(["wait", what, `--for=${condition}`, DEADLINE]);
   }
 
   // What a person could do in the cluster, going around Git: change an object of
   // the app, delete one, or make a new one.
   changeByHand(what: string, patch: Manifest): void {
-    kubectl([
+    this.onApp([
       "patch",
       what,
-      "-n",
-      this.name,
       "--type=merge",
       `--patch=${JSON.stringify(patch)}`,
     ]);
   }
   deleteByHand(what: string): void {
     // Not waiting for "gone": ArgoCD may have made the new one by then.
-    kubectl(["delete", what, "-n", this.name, "--wait=false"]);
+    this.onApp(["delete", what, "--wait=false"]);
   }
   makeByHand(manifest: Manifest): void {
-    kubectl(["create", "-n", this.name, "-f", "-"], JSON.stringify(manifest));
+    this.onApp(["create", "-f", "-"], JSON.stringify(manifest));
   }
 
   // One object of the app, as the cluster has it now.
   get(what: string) {
-    return JSON.parse(kubectl(["get", what, "-n", this.name, "-o", "json"]));
+    return JSON.parse(this.onApp(["get", what, "-o", "json"]));
   }
 
   // The Application, as ArgoCD has it now.
@@ -327,15 +406,21 @@ export class GitopsApp {
   // Everything of the test, gone, however it ended. The Application first, or it
   // would put back what is being deleted.
   remove(): void {
-    kubectl([
-      "delete",
-      "application",
-      this.name,
-      "-n",
-      ARGOCD,
-      "--ignore-not-found",
-    ]);
-    kubectl(["delete", "namespace", this.name, "--ignore-not-found"]);
+    for (const kind of ["application", "appproject"]) {
+      kubectl(["delete", kind, this.name, "-n", ARGOCD, "--ignore-not-found"]);
+    }
+    for (const where of new Set<Cluster>(["development", this.cluster])) {
+      kubectl(
+        ["delete", "namespace", this.name, "--ignore-not-found"],
+        undefined,
+        where,
+      );
+    }
+  }
+
+  // kubectl on the app's own namespace, in the cluster it went to.
+  private onApp(args: string[], input?: string): string {
+    return kubectl([...args, "-n", this.name], input, this.cluster);
   }
 
   // Runs a script in the Git server's pod and returns what it printed.

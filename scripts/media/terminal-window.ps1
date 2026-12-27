@@ -3,6 +3,9 @@
 #
 #   powershell -NoProfile -File scripts/media/terminal-window.ps1 -Title k9s-record -Action capture -Out frame.png
 #   powershell -NoProfile -File scripts/media/terminal-window.ps1 -Title k9s-record -Action keys -Keys ":jobs{ENTER}"
+#   powershell -NoProfile -File scripts/media/terminal-window.ps1 -Title k9s-record -Action burst -Seconds 12 -Out folder
+#
+# burst takes one picture after another, for a moment that lasts only seconds.
 #
 # The picture is the window's own pixels (PrintWindow with full content, which
 # a Windows Terminal window needs), so what the GIF shows is what was on the
@@ -11,9 +14,10 @@
 
 param(
   [Parameter(Mandatory = $true)][string]$Title,
-  [ValidateSet("capture", "keys", "exists", "close")][string]$Action = "capture",
+  [ValidateSet("capture", "burst", "keys", "exists", "close")][string]$Action = "capture",
   [string]$Out = "",
-  [string]$Keys = ""
+  [string]$Keys = "",
+  [int]$Seconds = 10
 )
 
 # Pictures, and the few Windows calls needed.
@@ -82,28 +86,40 @@ if ($Action -eq "keys") {
 
 # The picture: the whole window into a bitmap, then cut to the part Windows
 # draws (the outer rectangle includes an invisible resize border).
-$outer = New-Object TerminalWindow+RECT
-[TerminalWindow]::GetWindowRect($window, [ref]$outer) | Out-Null
-$visible = New-Object TerminalWindow+RECT
-$dwm = [TerminalWindow]::DwmGetWindowAttribute($window, 9, [ref]$visible, 16)
-if ($dwm -ne 0) { $visible = $outer }
+function Save-Picture([string]$File) {
+  $outer = New-Object TerminalWindow+RECT
+  [TerminalWindow]::GetWindowRect($window, [ref]$outer) | Out-Null
+  $visible = New-Object TerminalWindow+RECT
+  $dwm = [TerminalWindow]::DwmGetWindowAttribute($window, 9, [ref]$visible, 16)
+  if ($dwm -ne 0) { $visible = $outer }
 
-$width = $outer.Right - $outer.Left
-$height = $outer.Bottom - $outer.Top
-$bitmap = New-Object System.Drawing.Bitmap $width, $height
-$graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-$hdc = $graphics.GetHdc()
-[TerminalWindow]::PrintWindow($window, $hdc, 2) | Out-Null
-$graphics.ReleaseHdc($hdc)
-$graphics.Dispose()
+  $width = $outer.Right - $outer.Left
+  $height = $outer.Bottom - $outer.Top
+  $bitmap = New-Object System.Drawing.Bitmap $width, $height
+  $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+  $hdc = $graphics.GetHdc()
+  [TerminalWindow]::PrintWindow($window, $hdc, 2) | Out-Null
+  $graphics.ReleaseHdc($hdc)
+  $graphics.Dispose()
 
-$crop = New-Object System.Drawing.Rectangle (
-  ($visible.Left - $outer.Left),
-  ($visible.Top - $outer.Top),
-  ($visible.Right - $visible.Left),
-  ($visible.Bottom - $visible.Top)
-)
-$cut = $bitmap.Clone($crop, $bitmap.PixelFormat)
-$cut.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
-$cut.Dispose()
-$bitmap.Dispose()
+  $crop = New-Object System.Drawing.Rectangle (
+    ($visible.Left - $outer.Left),
+    ($visible.Top - $outer.Top),
+    ($visible.Right - $visible.Left),
+    ($visible.Bottom - $visible.Top)
+  )
+  $cut = $bitmap.Clone($crop, $bitmap.PixelFormat)
+  $cut.Save($File, [System.Drawing.Imaging.ImageFormat]::Png)
+  $cut.Dispose()
+  $bitmap.Dispose()
+}
+
+# One picture, or one after another until the time is up, numbered in order.
+if ($Action -eq "burst") {
+  $clock = [System.Diagnostics.Stopwatch]::StartNew()
+  for ($n = 1; $clock.Elapsed.TotalSeconds -lt $Seconds; $n++) {
+    Save-Picture (Join-Path $Out ("{0:D4}.png" -f $n))
+  }
+} else {
+  Save-Picture $Out
+}

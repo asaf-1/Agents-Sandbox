@@ -664,6 +664,31 @@ run "argocd_deploys_the_same_manifests_everyone_else_does" {
   }
 
   assert {
+    # A project that does not allow them is refused by ArgoCD, and up would wait
+    # ten minutes for nothing.
+    condition = (
+      yamldecode(local.gitops_application).spec.project == yamldecode(local.gitops_project).metadata.name &&
+      contains(yamldecode(local.gitops_project).spec.sourceRepos, yamldecode(local.gitops_application).spec.source.repoURL) &&
+      contains(
+        [for d in yamldecode(local.gitops_project).spec.destinations : "${d.server} ${d.namespace}"],
+        "${yamldecode(local.gitops_application).spec.destination.server} ${yamldecode(local.gitops_application).spec.destination.namespace}"
+      )
+    )
+    error_message = "gitops/project.yaml does not allow what gitops/application.yaml asks for."
+  }
+
+  assert {
+    # Every kind of object the bank has, or ArgoCD refuses to deploy it.
+    condition = alltrue([
+      for name in local.manifest_names : contains(
+        [for k in concat(yamldecode(local.gitops_project).spec.clusterResourceWhitelist, yamldecode(local.gitops_project).spec.namespaceResourceWhitelist) : k.kind],
+        yamldecode(file("${local.manifest_dir}/${name}")).kind
+      )
+    ])
+    error_message = "A manifest in k8s/ is of a kind gitops/project.yaml does not allow, so ArgoCD would refuse it. Add the kind there."
+  }
+
+  assert {
     # Terraform waits for Synced and Healthy, which would never come if a person
     # had to press the button first.
     condition     = can(yamldecode(local.gitops_application).spec.syncPolicy.automated.prune)

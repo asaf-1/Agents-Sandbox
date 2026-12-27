@@ -366,6 +366,34 @@ test.describe("Infra versions: ArgoCD (report only)", () => {
   });
 });
 
+test.describe("Infra versions: k3s (report only)", () => {
+  // The weekly bot reports a newer k3s, the second local cluster, and leaves the
+  // move to a person: nothing on GitHub starts that cluster.
+  test("the k3s pin is read from the second cluster's file, with its digest, and stays on the first cluster's Kubernetes line", () => {
+    expected(
+      "readPins().k3s is the version and digest in k3d/staging.yaml; its Kubernetes line is one ArgoCD is tested on (argocd/VERSION.md)",
+    );
+    const k3s = readPins().k3s;
+    fact("k3s", k3s);
+    expect(k3s?.version, "a plain x.y.z").toMatch(/^\d+\.\d+\.\d+$/);
+    expect(k3s?.digest, "one exact image").toMatch(/^sha256:[0-9a-f]{64}$/);
+
+    // "ArgoCD 3.6 is tested by its makers on Kubernetes 1.34 to 1.37".
+    const [, from, to] =
+      readFileSync("argocd/VERSION.md", "utf8").match(
+        /Kubernetes 1\.(\d+) to 1\.(\d+)/,
+      ) ?? [];
+    fact("ArgoCD is tested on", `1.${from} to 1.${to}`);
+    const minor = Number(k3s?.version.split(".")[1]);
+    expect(minor, "not older than ArgoCD is tested on").toBeGreaterThanOrEqual(
+      Number(from),
+    );
+    expect(minor, "not newer than ArgoCD is tested on").toBeLessThanOrEqual(
+      Number(to),
+    );
+  });
+});
+
 test.describe("Infra versions: Jaeger and the Python packages (report only)", () => {
   // The updater reads Jaeger's pin where tracing starts it, with its digest.
   test("the Jaeger pin is read from docker-compose.yml with its image digest", () => {

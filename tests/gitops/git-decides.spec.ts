@@ -7,7 +7,12 @@ import {
 } from "../../framework/fixtures/resultBlock";
 // A small app of the test's own, in a Git of its own, deployed by the cluster's
 // ArgoCD under the bank's sync policy.
-import { GitopsApp, bankSyncPolicy } from "../../framework/helpers/gitopsApp";
+import {
+  type Cluster,
+  GitopsApp,
+  bankSyncPolicy,
+  stagingIsUp,
+} from "../../framework/helpers/gitopsApp";
 
 // Git decides what runs in the cluster (md/plans/kubernetes-gitops-argocd-plan.md,
 // Part 7): what someone changes or deletes by hand is put back, what is deleted in
@@ -17,10 +22,12 @@ import { GitopsApp, bankSyncPolicy } from "../../framework/helpers/gitopsApp";
 // up. Local only (config/playwright.gitops.config.ts says why). The bank in that
 // cluster is only read, never changed.
 
-const test = base.extend<{ app: GitopsApp }>({
+const test = base.extend<{ app: GitopsApp; cluster: Cluster }>({
+  // The cluster the test's app goes to: the first one unless a test says otherwise.
+  cluster: ["development", { option: true }],
   // Each test's own app, removed at the end however the test went.
-  app: async ({}, use) => {
-    const app = new GitopsApp();
+  app: async ({ cluster }, use) => {
+    const app = new GitopsApp(cluster);
     fact("app", app.name);
     try {
       await use(app);
@@ -170,5 +177,37 @@ test.describe("Git decides what runs in the cluster", () => {
     app.waitUntilRuns(fixed);
     fact("fixed in Git", fixed);
     expect(image(), "Git and the cluster say the same").toBe(app.goodImage);
+  });
+});
+
+// One ArgoCD, two clusters: the second one is k3s, another kind of Kubernetes
+// (k3d/staging.yaml), and ArgoCD reaches it over the network.
+test.describe("Git decides in the second cluster too", () => {
+  test.use({ cluster: "staging" });
+  test.skip(
+    () => !stagingIsUp(),
+    "the second cluster is not up: npm run k8s:staging:up",
+  );
+
+  test("a change and a deletion by hand in staging are put back", ({ app }) => {
+    expected(
+      "in the second cluster 3 copies become 1 again, and a deleted Deployment is made again and works",
+    );
+    const commit = app.start({ web: app.deployment() });
+    app.changeByHand("deployment/web", { spec: { replicas: 3 } });
+    app.waitFor("deployment/web", "jsonpath={.spec.replicas}=1");
+
+    const before = app.get("deployment/web").metadata.uid;
+    app.deleteByHand("deployment/web");
+    app.waitFor("deployment/web", "create");
+    const after = app.get("deployment/web").metadata.uid;
+    fact("deployment", `${before} -> ${after}`);
+    expect(after, "a new one").not.toBe(before);
+    app.waitFor("deployment/web", "condition=Available");
+    app.waitUntilRuns(commit);
+    expect(
+      app.argo().spec.destination.server,
+      "it runs in the second cluster",
+    ).toContain("staging");
   });
 });

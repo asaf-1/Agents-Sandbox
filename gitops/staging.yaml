@@ -1,0 +1,35 @@
+# The same bank on the second cluster (k3d/), from Git, by the same ArgoCD.
+#
+# Only two things differ from application.yaml: the folder, gitops/staging, which
+# names its own version, and the cluster it goes to. npm run k8s:staging:up starts
+# that cluster, tells ArgoCD about it and applies this file.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sandbox-bank-staging
+  namespace: argocd
+spec:
+  project: sandbox-bank
+
+  source:
+    repoURL: https://github.com/asaf-1/Agents-Sandbox.git
+    targetRevision: main
+    path: gitops/staging
+
+  destination:
+    # The second cluster, by its name on Docker's network "kind", where ArgoCD runs.
+    server: https://k3d-sandbox-staging-server-0:6443
+    namespace: agents-playground
+
+  # As in application.yaml, which says why.
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      refresh: true
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 1m

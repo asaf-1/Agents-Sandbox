@@ -24,6 +24,11 @@ const { spawnSync } = require("node:child_process");
 // The host port kind publishes the NodePort on - see kind/kind-config.yaml. Not
 // 4173: that port belongs to the ordinary dev server and test suites.
 const PORT = process.env.K8S_CANARY_PORT || "4273";
+// The cluster kubectl asks, when it is not the one it uses by itself (the second
+// cluster: scripts/k8s-staging.js).
+const KUBECTL = process.env.K8S_CANARY_CONTEXT
+  ? `kubectl --context ${process.env.K8S_CANARY_CONTEXT}`
+  : "kubectl";
 // The address the tests reach the cluster on.
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 // The app's deployment in the cluster, and the Insights service's.
@@ -70,7 +75,7 @@ function run(command, env) {
 // as a wall of Playwright connection errors rather than one line naming the
 // actual problem.
 const ready = run(
-  `kubectl wait --for=condition=available ${DEPLOYMENT} -n agents-playground --timeout=60s`,
+  `${KUBECTL} wait --for=condition=available ${DEPLOYMENT} -n agents-playground --timeout=60s`,
 );
 
 // Not available: say how to start the cluster, and stop.
@@ -88,7 +93,7 @@ if (ready.status !== 0) {
 
 // The Insights service's Deployment too (k8s/25-insights-deployment.yaml).
 const insightsReady = run(
-  `kubectl wait --for=condition=available ${INSIGHTS_DEPLOYMENT} -n agents-playground --timeout=60s`,
+  `${KUBECTL} wait --for=condition=available ${INSIGHTS_DEPLOYMENT} -n agents-playground --timeout=60s`,
 );
 if (insightsReady.status !== 0) {
   console.error(
@@ -156,7 +161,9 @@ const env = {
   await probeInsights();
   for (const suite of SUITES) {
     // Say which suite runs, and where.
-    console.log(`\n> ${suite} against ${BASE_URL} (kind cluster)\n`);
+    console.log(
+      `\n> ${suite} against ${BASE_URL} (${process.env.K8S_CANARY_CONTEXT || "kind cluster"})\n`,
+    );
 
     // --retries=0 mirrors post-merge-canary.yml, for the reason
     // docs/pre-merge-review-and-canary.md records: an intermittent failure must be

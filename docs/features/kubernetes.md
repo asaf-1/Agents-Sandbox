@@ -3,7 +3,7 @@
 [← Back to the README](../../README.md)
 
 Sandbox Bank also runs in Kubernetes. Terraform provisions a local kind cluster, Argo CD
-deploys the application to it from Git, and a canary verifies every merge in an equivalent
+deploys the application from Git to it and to an optional second cluster, and a canary verifies every merge in an equivalent
 cluster on a GitHub runner. No cloud account is required. The only GitHub secret is a
 read-only Docker Hub token, which avoids the anonymous pull rate limit.
 
@@ -71,8 +71,8 @@ flowchart LR
 
 ## GitOps with Argo CD
 
-Git is the single source of truth for the local cluster.
-[Argo CD](https://argo-cd.readthedocs.io) runs inside the cluster, continuously compares the
+Git is the single source of truth for the local clusters.
+[Argo CD](https://argo-cd.readthedocs.io) runs inside the first one, continuously compares the
 live state with `main`, and synchronizes the difference: the manifests in `k8s/` and the
 application version declared in
 [`gitops/bank/kustomization.yaml`](../../gitops/bank/kustomization.yaml).
@@ -125,17 +125,62 @@ flowchart LR
   kubectl --context kind-agents-playground delete deployment agents-playground -n agents-playground
   ```
 
-- **GitOps test suite:** `npm run k8s:gitops:test` runs four tests against the running cluster in
-  about 30 seconds: manual changes, deleted resources, pruning, and a failed version followed by a
-  rollback. Each test provisions its own Git repository, Argo CD application and namespace under
-  the same sync policy as the bank, and leaves the bank untouched.
+- **GitOps test suite:** `npm run k8s:gitops:test` runs seven tests against the running clusters
+  in under a minute: manual changes, deleted resources, pruning, a failed version followed by a
+  rollback, self-healing in the staging cluster, and the requests the project refuses. Each test
+  provisions its own Git repository, Argo CD project, application and namespace under the same
+  policies as the bank, and leaves the bank untouched. The staging test is skipped when that
+  cluster is not running.
 - **Testing local changes:** Argo CD deploys `main`, not the working tree. Use
   `npm run k8s:tf:full` to test local changes before a merge, or `npm run k8s:tf:local` for a
   persistent cluster built from the working tree.
 - **Supply chain:** the Argo CD manifest is vendored in `argocd/` and pinned by version and
   SHA256. Kustomize applies the local configuration without modifying it.
-- **Scope:** GitOps applies to the local cluster only. The canary provisions its cluster without
+- **Scope:** GitOps applies to the local clusters only. The canary provisions its cluster without
   Argo CD, and the production deployment on Render is independent of it.
+
+### Multi-cluster delivery
+
+A single Argo CD instance deploys to two clusters running different Kubernetes distributions:
+**development** (kind) and **staging** (k3s, provisioned with [k3d](https://k3d.io)). Each
+environment declares its own version in Git.
+
+```mermaid
+flowchart LR
+  git["Git<br/>two overlays"] --> argo["Argo CD<br/>in the development cluster"]
+  argo --> dev["Development (kind)<br/>newest version"]
+  argo -- "least-privilege account, TLS" --> staging["Staging (k3s)<br/>promoted version"]
+  dev -. "npm run k8s:promote" .-> staging
+```
+
+<p align="center">
+  <img src="../assets/argocd-clusters.gif" alt="Argo CD lists two connected clusters; k9s shows development and staging side by side; the Deployment is deleted in staging, recreated, not ready for a moment, and healthy again while development is unaffected; then staging is promoted to the development version" width="900" />
+</p>
+
+- **Environments as overlays.** `gitops/staging/` is a Kustomize overlay of `gitops/bank/`: the same
+  manifests with a separate version, two Insights replicas and no ingress. The bank keeps one
+  replica in both environments, because it holds session state in memory.
+- **Promotion.** `npm run k8s:promote` writes the development version to the staging overlay, and
+  staging follows after the merge. `npm run k8s:promote -- <commit>` rolls staging back
+  independently of development.
+- **Self-healing across clusters.** Drift in staging is corrected by the Argo CD instance in the
+  development cluster, under the same sync policy.
+- **Project-level access control.** `gitops/project.yaml` restricts both applications to this
+  repository, one namespace per cluster and the resource kinds the bank uses. Unencrypted Secrets
+  and RBAC objects are refused, even if they are committed.
+- **Least privilege.** Argo CD authenticates to staging with a dedicated service account
+  (`k3d/argocd-access.yaml`) that can write only those resource kinds, over a verified TLS
+  connection. The token is transferred between the clusters without being displayed or stored in a
+  file.
+
+| Command                    | Purpose                                                                  |
+| -------------------------- | ------------------------------------------------------------------------ |
+| `npm run k8s:staging:up`   | Provision staging and register it in Argo CD (after `npm run k8s:tf:up`) |
+| `npm run k8s:staging:test` | Run the bank canary against staging, on `127.0.0.1:4373`                 |
+| `npm run k8s:staging:k9s`  | Live view of staging in k9s                                              |
+| `npm run k8s:staging:down` | Deregister and delete staging; the development cluster is unaffected     |
+
+Staging requires k3d (`winget install --id k3d.k3d --exact`) and about 1.5 GB of additional memory.
 
 ### Encrypted secrets
 
@@ -152,8 +197,8 @@ flowchart LR
 
 - **Asymmetric encryption.** The certificate in `sealed-secrets/cert.pem` only encrypts and is
   public. The private key is excluded from Git, which a test verifies on every pull request.
-- **Reproducible clusters.** `npm run k8s:tf:up` installs the existing private key in each new
-  cluster, so that the committed secret remains valid. Environments without the key use
+- **Reproducible clusters.** `npm run k8s:tf:up` and `npm run k8s:staging:up` install the existing
+  private key in each new cluster, so that the committed secret remains valid. Environments without the key use
   `npm run k8s:tf:local`.
 - **No exposure.** `npm run k8s:seal` generates, encrypts and verifies a new secret without
   displaying or storing its value.
@@ -219,8 +264,10 @@ flowchart LR
 npm run k8s:tf:full      # provision from the working tree, run the full suite, tear down
 npm run k8s:tf:up        # provision with Argo CD, deploying the version declared in main
 npm run k8s:tf:local     # provision from the working tree, without Argo CD
-npm run k8s:version      # show the deployed version and the available ones; pass a commit to change it
-npm run k8s:gitops:test  # self-healing, pruning and rollback, against the running cluster
+npm run k8s:version      # show the version of each cluster and the available ones; pass a commit to change it
+npm run k8s:staging:up   # provision the second cluster (k3s) and deploy to it with the same Argo CD
+npm run k8s:promote      # promote the development version to staging
+npm run k8s:gitops:test  # self-healing, pruning, rollback and access rules, against the running clusters
 npm run k8s:seal         # generate and encrypt a new shared secret
 npm run k8s:argocd       # Argo CD URL; copies the initial password to the clipboard
 npm run k8s:test         # the bank canary against the cluster
@@ -235,7 +282,7 @@ npm run github:tf:apply  # make GitHub match the file, after you type yes
 ```
 
 Needs Docker, kind, kubectl and Terraform 1.16+ (`winget install Hashicorp.Terraform`);
-k9s for `k8s:k9s` (`winget install --id Derailed.k9s --exact`). A new cluster downloads the Argo CD images (about 320 MB) and, with
+k9s for `k8s:k9s` (`winget install --id Derailed.k9s --exact`), and k3d for the staging cluster. A new cluster downloads the Argo CD images (about 320 MB) and, with
 `k8s:tf:up`, the application images (about 340 MB). The first
 `k8s:test:jobs` builds the Playwright image once (4.22 GB, kept as a cache).
 The GitHub settings need only Terraform, an HCP Terraform login and a

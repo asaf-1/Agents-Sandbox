@@ -1,0 +1,53 @@
+# The second cluster, "staging": k3s, a small complete Kubernetes, in one Docker
+# container, made by k3d (npm run k8s:staging:up). The first one is kind/.
+#
+# ArgoCD runs in the first cluster only and deploys to both (gitops/staging.yaml).
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: sandbox-staging
+servers: 1
+agents: 0
+
+# One exact version, by name and by fingerprint: the same Kubernetes line as the
+# first cluster, and one that ArgoCD is tested on (argocd/VERSION.md). npm run
+# infra:report says when a newer one is out.
+image: docker.io/rancher/k3s:v1.37.4-k3s1@sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a
+
+# kind's own network in Docker, so that ArgoCD, inside the first cluster, reaches
+# this one by its container's name.
+network: kind
+
+# Both doors open on this PC only.
+kubeAPI:
+  hostIP: "127.0.0.1"
+  hostPort: "6445"
+ports:
+  # The bank, on the port its Service has in every cluster (k8s/30-service.yaml).
+  - port: 127.0.0.1:4373:30080
+    nodeFilters:
+      - server:0:direct
+
+options:
+  k3d:
+    wait: true
+    timeout: "180s"
+    # One node needs no load balancer in front of it.
+    disableLoadbalancer: true
+  k3s:
+    extraArgs:
+      # What k3s brings and this cluster does not use: a front door, its helper, the
+      # CPU and memory numbers, and disks.
+      - arg: --disable=traefik,servicelb,metrics-server,local-storage
+        nodeFilters:
+          - server:*
+      # The name ArgoCD calls it by goes into its certificate, so that ArgoCD can
+      # check whom it talks to.
+      - arg: --tls-san=k3d-sandbox-staging-server-0
+        nodeFilters:
+          - server:*
+  kubeconfig:
+    # kubectl knows it as k3d-sandbox-staging, and goes on using the first cluster
+    # unless told otherwise.
+    updateDefaultKubeconfig: true
+    switchCurrentContext: false

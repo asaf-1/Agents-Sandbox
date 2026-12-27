@@ -310,12 +310,13 @@ test.describe("ArgoCD in the kind cluster (guard)", () => {
   // these folders would be a secret everyone can read.
   test("no Secret is written in the folders ArgoCD deploys", () => {
     expected(
-      "no file in k8s/, gitops/, gitops/bank/, sealed-secrets/ or argocd/'s own files is a plain Secret",
+      "no file in k8s/, gitops/, gitops/bank/, gitops/staging/, sealed-secrets/ or argocd/'s own files is a plain Secret",
     );
     const files = [
       "k8s",
       "gitops",
       "gitops/bank",
+      "gitops/staging",
       "argocd",
       "sealed-secrets",
     ].flatMap((folder) =>

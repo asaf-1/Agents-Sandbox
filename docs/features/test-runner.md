@@ -18,7 +18,7 @@ pipeline and the token are never exposed. An [Android client](test-runner-app.md
 flowchart LR
   colleague["Colleague<br/>user + password"] --> runner["Test runner app<br/>one token, server-side"]
   runner --> gha["GitHub Actions<br/>your pipeline"]
-  gha --> tests["321 flows / 850 tests"]
+  gha --> tests["324 flows / 858 tests"]
 ```
 
 <p align="center">

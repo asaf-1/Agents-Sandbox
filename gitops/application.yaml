@@ -14,7 +14,8 @@ metadata:
   name: sandbox-bank
   namespace: argocd
 spec:
-  project: default
+  # What this may touch, and nothing beyond it: gitops/project.yaml.
+  project: sandbox-bank
 
   source:
     # Public, so ArgoCD needs no password or token to read it.

@@ -24,8 +24,8 @@
 // local kind cluster, which must be up (`npm run k8s:tf:up`), and photographs
 // a real k9s window in Windows Terminal while it runs.
 //
-// The argocd story deletes the bank from that same cluster and brings it back
-// with ArgoCD's own screen; it needs the cluster up too.
+// The argocd story deletes the bank from that same cluster, and ArgoCD brings it
+// back by itself; it needs the cluster up too.
 //
 // Frames go to .artifacts/media/<story>/ (gitignored); the finished files go
 // to docs/assets/.
@@ -1442,9 +1442,38 @@ function argoSays(field, value) {
   );
 }
 
-// GitOps: the bank runs from Git, someone deletes it from the cluster, ArgoCD
-// shows what is missing, and one Sync brings it back. Real from end to end, on
-// the local kind cluster, which ends as it began.
+// ArgoCD's own log of what it did with the bank, oldest first. An event's name ends
+// with the moment it was made, finer than the seconds in its time.
+function argoEvents() {
+  const made = (event) => BigInt(`0x${event.metadata.name.split(".").pop()}`);
+  return JSON.parse(
+    kubectl(
+      "get",
+      "events",
+      "-n",
+      "argocd",
+      "--field-selector=involvedObject.name=sandbox-bank",
+      "-o",
+      "json",
+    ),
+  ).items.sort((a, b) => (made(a) < made(b) ? -1 : 1));
+}
+
+// The events since the ones given, once ArgoCD has logged that the bank is healthy
+// again. Each round is a real question to the cluster, with a deadline.
+function argoRepaired(before) {
+  const known = new Set(before.map((event) => event.metadata.name));
+  const deadline = Date.now() + 120_000;
+  while (Date.now() < deadline) {
+    const events = argoEvents().filter((e) => !known.has(e.metadata.name));
+    if (events.some((e) => / -> Healthy$/.test(e.message))) return events;
+  }
+  throw new Error("ArgoCD did not bring the bank back in two minutes");
+}
+
+// GitOps: the bank runs from Git, someone deletes it from the cluster, and ArgoCD
+// puts it back with nobody pressing anything. Real from end to end, on the local
+// kind cluster, which ends as it began.
 async function argocd(page) {
   // The address and user, as npm run k8s:argocd gives them. The password goes
   // from the cluster into the sign-in form: never printed, never in a frame.
@@ -1499,49 +1528,45 @@ async function argocd(page) {
     "-n",
     "agents-playground",
   ];
+  const before = argoEvents();
   const answer = kubectl(...remove);
+  const events = argoRepaired(before);
   // An empty page first: ArgoCD's own would go on drawing behind the terminal.
   await page.goto("about:blank");
-  await page.setContent(
-    terminalHtml("A change by hand", [`$ kubectl ${remove.join(" ")}`, answer]),
-  );
+  const typed = [`$ kubectl ${remove.join(" ")}`, answer];
+  await page.setContent(terminalHtml("Terminal", typed));
   await story.frame(
     "A manual change: the Deployment is deleted from the cluster",
   );
-  argoSays("sync", "OutOfSync");
-  await page.goto(`${URL}/applications/argocd/sandbox-bank`);
-  await status.getByText("OutOfSync", { exact: true }).waitFor();
-  await loaded();
-  await story.frame(
-    "Drift detected: OutOfSync, with the missing resource identified",
-    { hold: 2, key: "argocd-out-of-sync" },
-  );
-  // The button, and its panel.
-  await page
-    .getByText(/^\s*sync\s*$/i)
-    .first()
-    .click();
-  const go = page.getByText(/^\s*synchronize\s*$/i).first();
-  await go.waitFor();
-  await page.locator(".sliding-panel--opened").first().waitFor();
-  await story.frame("Synchronize restores the desired state from Git");
-  await go.click();
 
-  // Back as it was.
-  argoSays("sync", "Synced");
-  kubectl(
-    "wait",
-    "deployment/agents-playground",
-    "-n",
-    "agents-playground",
-    "--for=condition=Available",
-    "--timeout=120s",
+  // What ArgoCD did about it, in its own words.
+  await page.setContent(
+    terminalHtml("Terminal", [
+      ...typed,
+      "",
+      "$ kubectl get events -n argocd --field-selector=involvedObject.name=sandbox-bank",
+      ...events.map(
+        (event) =>
+          `${event.lastTimestamp.slice(11, 19)}  ${event.message.replace(/\b([0-9a-f]{7})[0-9a-f]{33}\b/, "$1").replace(/ \(Caused by.*\)$/, "")}`,
+      ),
+    ]),
   );
+  await story.frame(
+    "Self-healing: Argo CD detects the drift and synchronizes automatically",
+    { hold: 3, key: "argocd-self-healing" },
+  );
+
+  // Back as it was, seconds old.
+  argoSays("sync", "Synced");
   argoSays("health", "Healthy");
+  await page.goto(`${URL}/applications/argocd/sandbox-bank`);
   await status.getByText("Synced", { exact: true }).waitFor();
   await status.getByText("Healthy", { exact: true }).waitFor();
+  await page.getByText("sandbox-insights").first().waitFor();
   await loaded();
-  await story.frame("Restored: Synced and Healthy", { hold: 2 });
+  await story.frame("Restored without intervention: Synced and Healthy", {
+    hold: 2,
+  });
   story.save();
 }
 

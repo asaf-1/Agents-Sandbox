@@ -83,10 +83,11 @@ flowchart LR
   git --> argo{"Argo CD<br/>compares"}
   argo -- "OutOfSync: synchronize" --> cluster["Cluster<br/>live state"]
   cluster -- "continuous comparison" --> argo
+  manual["Manual change"] -- "reverted" --> cluster
 ```
 
 <p align="center">
-  <img src="../assets/argocd.gif" alt="Argo CD: the application is Synced, the Deployment is deleted manually, Argo CD reports OutOfSync with the missing resource, and a synchronization restores it" width="900" />
+  <img src="../assets/argocd.gif" alt="Argo CD: the application is Synced, the Deployment is deleted manually, the event log shows the drift detected and an automated sync, and the application is Synced and Healthy again" width="900" />
 </p>
 
 ### Delivery
@@ -94,14 +95,18 @@ flowchart LR
 - **Automated sync.** A merge to `main` is deployed without manual steps. Failed
   synchronizations are retried against the latest revision, so that a fix is not blocked by the
   commit it corrects.
-- **Drift detection.** A manual change in the cluster is reported as `OutOfSync`. Automatic
-  self-healing and pruning are currently disabled in `gitops/application.yaml`.
+- **Self-healing.** Drift is corrected without intervention: a resource that is modified or
+  deleted manually is restored to the state declared in Git, usually within a second. A deleted
+  application is serving again in about five seconds.
+- **Pruning.** A resource removed from Git is removed from the cluster. Resources that never came
+  from Git are left in place, and Argo CD refuses to prune an application to nothing.
 - **Immutable versions.** After each merge, `publish-bank-images.yml` publishes the bank and
   Insights images to GitHub Container Registry, tagged with the commit SHA. Published versions
   are never overwritten. The workflow is not a required check and never runs on pull requests.
 - **Rollback.** A single field in Git declares the deployed version. `npm run k8s:version` lists
   the available versions and updates that field after verifying that both images exist. Code and
-  configuration are rolled back together.
+  configuration are rolled back together. Argo CD's own rollback requires automated sync to be
+  disabled first, and Git takes effect again once it is re-enabled.
 - **Configuration rollouts.** Checksum annotations on the pod templates restart the workloads
   when their ConfigMap or Secret changes. A pre-commit hook maintains the checksums, and a test
   verifies them.
@@ -113,13 +118,17 @@ flowchart LR
 - **User interface:** `http://argocd.localhost:4280`, bound to the local machine.
   `npm run k8s:argocd` copies the initial `admin` password to the clipboard without displaying
   it.
-- **Demonstrating drift detection:** delete the Deployment, then select **Sync** and
-  **Synchronize** in Argo CD to restore it:
+- **Demonstrating self-healing:** delete the Deployment and watch it return, in Argo CD or in k9s
+  (`npm run k8s:k9s`):
 
   ```bash
   kubectl --context kind-agents-playground delete deployment agents-playground -n agents-playground
   ```
 
+- **GitOps test suite:** `npm run k8s:gitops:test` runs four tests against the running cluster in
+  about 30 seconds: manual changes, deleted resources, pruning, and a failed version followed by a
+  rollback. Each test provisions its own Git repository, Argo CD application and namespace under
+  the same sync policy as the bank, and leaves the bank untouched.
 - **Testing local changes:** Argo CD deploys `main`, not the working tree. Use
   `npm run k8s:tf:full` to test local changes before a merge, or `npm run k8s:tf:local` for a
   persistent cluster built from the working tree.
@@ -211,6 +220,7 @@ npm run k8s:tf:full      # provision from the working tree, run the full suite, 
 npm run k8s:tf:up        # provision with Argo CD, deploying the version declared in main
 npm run k8s:tf:local     # provision from the working tree, without Argo CD
 npm run k8s:version      # show the deployed version and the available ones; pass a commit to change it
+npm run k8s:gitops:test  # self-healing, pruning and rollback, against the running cluster
 npm run k8s:seal         # generate and encrypt a new shared secret
 npm run k8s:argocd       # Argo CD URL; copies the initial password to the clipboard
 npm run k8s:test         # the bank canary against the cluster

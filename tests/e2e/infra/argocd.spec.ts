@@ -114,6 +114,53 @@ test.describe("ArgoCD in the kind cluster (guard)", () => {
     );
   });
 
+  // Part 7: what is changed by hand is put back, what leaves Git leaves the
+  // cluster. The one thing that must never happen is an empty Git emptying it.
+  test("Git decides in both directions, and an empty Git deletes nothing", () => {
+    expected(
+      "gitops/application.yaml: prune and selfHeal are on, allowEmpty is not there",
+    );
+    const application = readFileSync("gitops/application.yaml", "utf8");
+    const automated =
+      application.match(/^ {4}automated:\n((?: {6}.*\n)+)/m)?.[1] ?? "";
+    const switches = automated.split("\n").map((line) => line.trim());
+    fact("switches", switches.filter(Boolean));
+    expect(switches, "what leaves Git leaves the cluster").toContain(
+      "prune: true",
+    );
+    expect(switches, "a change by hand is put back").toContain(
+      "selfHeal: true",
+    );
+    expect(automated, "ArgoCD refuses to delete everything").not.toContain(
+      "allowEmpty",
+    );
+  });
+
+  // Those tests need a cluster with ArgoCD in it, which nothing on GitHub starts.
+  test("the tests that prove it run on this PC only", () => {
+    expected(
+      "npm run k8s:gitops:test uses a config of its own, its tests are outside tests/e2e, and no workflow runs it",
+    );
+    const command = JSON.parse(readFileSync("package.json", "utf8")).scripts[
+      "k8s:gitops:test"
+    ];
+    fact("command", command);
+    expect(command, "its own config").toBe(
+      "playwright test -c config/playwright.gitops.config.ts",
+    );
+    expect(
+      readFileSync("config/playwright.gitops.config.ts", "utf8"),
+      "its own folder, which the normal suite does not read",
+    ).toContain('"tests/gitops"');
+    const folder = ".github/workflows";
+    const naming = readdirSync(folder).filter((file) =>
+      /k8s:gitops|playwright\.gitops|tests\/gitops/.test(
+        readFileSync(`${folder}/${file}`, "utf8"),
+      ),
+    );
+    expect(naming, "no workflow runs it").toEqual([]);
+  });
+
   // Kustomize takes no wildcard: a manifest added to k8s/ and not to this list
   // would reach every cluster but ArgoCD's.
   test("ArgoCD gets every manifest in k8s/, and one line names the version of both images", () => {

@@ -13,7 +13,7 @@ Target repository: `Agents-Sandbox`
 Current GitHub automation:
 
 - `.github/workflows/pr-validation.yml` runs pull request Playwright validation against `main`.
-- `.github/workflows/main-validation.yml` runs full regression after pushes to `main`.
+- `.github/workflows/main-validation.yml` runs full regression on manual dispatch (after pushes to `main` until 2026-12-27).
 - `.github/workflows/daily-regression.yml` runs scheduled regression.
 - `.github/workflows/publish-playwright-runner.yml` publishes the Playwright runner image.
 

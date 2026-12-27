@@ -320,7 +320,7 @@ npm run obsidian:closeout -- --title <title> --summary <summary>
 - GitHub Actions includes:
   - `ai-review-gate.yml` for current-head Codex/Claude review evidence
   - `pr-validation.yml` for pull requests — **4 shards × 4 workers** on the host, aggregated into one `Pre-Merge Gate` check
-  - `main-validation.yml` for pushes to `main` — full regression **4 shards × 4 workers** in the shared Docker runner
+  - `main-validation.yml`, on manual dispatch — full regression **4 shards × 4 workers** in the shared Docker runner
   - `post-merge-canary.yml` for the bank's ready check and the short bank canary after a PR is merged into `main`
   - `daily-regression.yml` for scheduled daily regression at `05:17 UTC`, with the Python suite beside it (`python-tests.yml`, called as is)
   - `python-tests.yml` for the Python suite, by hand or from the daily regression; never on a pull request

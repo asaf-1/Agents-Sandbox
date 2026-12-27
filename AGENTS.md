@@ -20,7 +20,7 @@
 - For code intended for merge, require `PR Validation / Pre-Merge Gate` and `AI Review Gate / Current Head Review` to pass on the current PR head.
 - The merge rule is: local validation passed, both PR checks are green, actionable review findings are resolved or accepted by human judgment, and the user approved the merge.
 - After merge, verify `Post-Merge Canary` for the merged revision. Docker is controlled independently by `pipeline.config.json -> postMerge.dockerEnabled`.
-- `main-validation.yml` and `daily-regression.yml` remain additional regression signals; they are not pre-merge gates.
+- `daily-regression.yml` remains an additional regression signal; it is not a pre-merge gate. `main-validation.yml` is turned off after a merge since 2026-12-27 (the same suite has just passed on the pull request) and starts by hand only.
 - Jenkins remains present for historical/local use but is out of scope for the current GitHub-first merge and canary flow unless the user explicitly reopens it.
 - For broader infrastructure or company-scale work, also follow `obsidian-vault/05 Enterprise Infrastructure Rules.md`.
 - For multi-platform or multi-product work, also follow `obsidian-vault/05 Enterprise Infrastructure Rules.md` and keep scope explicit in the task note.

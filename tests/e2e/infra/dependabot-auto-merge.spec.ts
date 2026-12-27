@@ -173,8 +173,8 @@ test.describe("Bot Auto-Merge workflow (guard)", () => {
     );
     const started = workflow.match(/for workflow in ([^;]+);/)?.[1].split(" ");
     fact("started after a merge", started);
-    expect(started).toEqual([
-      "main-validation.yml",
+    // The full suite is turned off after a merge (Asaf, 2026-12-27).
+    expect(started, "the short checks, not the full suite").toEqual([
       "post-merge-canary.yml",
       "k8s-canary.yml",
     ]);

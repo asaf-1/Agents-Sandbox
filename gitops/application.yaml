@@ -27,16 +27,23 @@ spec:
     server: https://kubernetes.default.svc
     namespace: agents-playground
 
-  # ArgoCD syncs by itself when main changes; nobody presses the button.
+  # Git decides what runs, in both directions, and nobody presses a button:
+  #   automated  Git changed, so the cluster follows
+  #   prune      deleted from Git, so it is deleted from the cluster
+  #   selfHeal   changed or deleted in the cluster by hand, so it is put back
   #
-  # The two switches are written out because each can surprise:
-  #   prune     delete from the cluster what was deleted from Git
-  #   selfHeal  put back what someone changed in the cluster by hand
-  # Off, ArgoCD shows both as OutOfSync and waits for a person.
+  # If Git ever held nothing at all, ArgoCD refuses to delete everything: that
+  # needs allowEmpty, which stays out of here.
+  #
+  # Going back to an older version is a change in Git too (npm run k8s:version).
+  # The Rollback button on ArgoCD's screen switches automated off first, and Git
+  # wins again when it is switched back on.
+  #
+  # npm run k8s:gitops:test proves all of it on small apps of its own.
   syncPolicy:
     automated:
-      prune: false
-      selfHeal: false
+      prune: true
+      selfHeal: true
 
     # A sync that failed is tried again, with what main says by then. Without refresh
     # ArgoCD goes on trying the commit that failed, and the commit that fixes it

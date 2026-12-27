@@ -56,6 +56,7 @@ test.describe("The [RESULT] block guard", () => {
       "tests/visual",
       "tests/tracing",
       "tests/bug-hunt",
+      "tests/gitops",
     ]
       .flatMap(filesUnder)
       .filter((file) => /\.(spec|setup)\.ts$/.test(file));

@@ -27,6 +27,8 @@ Signing up has the same whole way tested in all four products: the bank's websit
 
 Component/unit tests for the React surface live under `web/src/**/*.test.tsx` (Vitest + Testing Library + MSW); run with `npm run test:unit`. Opt-in visual snapshots live in `tests/visual/` (`npm run test:visual`, separate config, excluded from the gated suite): the Orders page against its saved picture in `visual.spec.ts-snapshots/` (`win32` for the PC, `linux` for GitHub), with the moving price strip covered.
 
+The GitOps tests live in `tests/gitops/` (since 2026-12-27, 4 tests, about 30 seconds): `npm run k8s:gitops:test` (`config/playwright.gitops.config.ts`) on the local cluster from `npm run k8s:tf:up`, never in CI. A change by hand is put back, something deleted comes back, what leaves Git leaves the cluster, and a bad version with ArgoCD's rollback. Each test has a namespace, a small Git server and an ArgoCD Application of its own, under the bank's own sync policy (`framework/helpers/gitopsApp.ts`); the bank is only read.
+
 New specs should go into the category that matches their main purpose. Do not recreate flat top-level spec files or placeholder folders.
 
 The two top-level files `tests/e2e/auth.setup.ts` (Admin storageState mint) and `tests/e2e/seed.spec.ts` (agent seed page) are deliberate exceptions — they are project/agent infrastructure, not category specs.
@@ -209,7 +211,7 @@ When a new UI-heavy page is added, extend the fixture model instead of scatterin
 - Scenario artifacts are written to `.artifacts/scenarios/<scenario>/`
 - Test run output is written to `.artifacts/test-results`
 - HTML reports are written to `.artifacts/playwright-report`
-- The current full suite count is `849` tests across the `setup`, `authenticated`, and `default` projects (847 passed / 2 skipped); the skips are the live OpenAI smoke (unless `RUN_LIVE_OPENAI_AGENT_TEST=true` and `OPENAI_API_KEY` are set) and the `test.fixme()` stale-CTA healer demo in `tests/e2e/generated/`
+- The current full suite count is `851` tests across the `setup`, `authenticated`, and `default` projects (849 passed / 2 skipped); the skips are the live OpenAI smoke (unless `RUN_LIVE_OPENAI_AGENT_TEST=true` and `OPENAI_API_KEY` are set) and the `test.fixme()` stale-CTA healer demo in `tests/e2e/generated/`
 - Auth storageState is written to `.artifacts/auth/admin.json` by the `setup` project
 
 ## Exact Commands
@@ -220,7 +222,7 @@ When a new UI-heavy page is added, extend the fixture model instead of scatterin
 npm.cmd run test:e2e
 ```
 
-Use this for full regression. Success looks like 847 deterministic tests passing with 2 skipped by default (the live OpenAI smoke and the `tests/e2e/generated/` stale-CTA healer demo), and the HTML report under `.artifacts/playwright-report/`.
+Use this for full regression. Success looks like 849 deterministic tests passing with 2 skipped by default (the live OpenAI smoke and the `tests/e2e/generated/` stale-CTA healer demo), and the HTML report under `.artifacts/playwright-report/`.
 
 ### Run the category suites
 

@@ -10,14 +10,17 @@ name: Kubernetes Canary
 # canary stay fast and focused, and cluster lifecycle adds several minutes. A
 # failure here is also attributable on sight instead of buried in canary logs.
 #
-# Two ways to build the cluster, chosen per run (the "provisioner"):
+# Three ways to build the cluster, chosen per run (the "provisioner"):
 #   terraform  terraform/ builds the cluster, loads the image and applies the
 #              manifests - the same code as npm run k8s:tf:up on a laptop.
 #   kind       the kind CLI and kubectl, step by step, as npm run k8s:up and
 #              k8s:deploy do. Kept as a fallback for when the Terraform kind
 #              provider lags behind kind itself.
+#   argocd     terraform/ builds the cluster with ArgoCD in it, and ArgoCD deploys
+#              this commit from GitHub, as npm run k8s:tf:up does on a laptop. By
+#              hand only, until its minutes are known and the owner says yes.
 # The switch is kubernetes.provisioner in pipeline.config.json, and every run
-# uses exactly one of the two. A manual run follows the switch unless its
+# uses exactly one of them. A manual run follows the switch unless its
 # dropdown overrides it for that one run. Everything after the cluster is up is
 # shared.
 
@@ -33,6 +36,7 @@ on:
           - default
           - terraform
           - kind
+          - argocd
         default: default
   pull_request:
     branches: [main]
@@ -87,7 +91,7 @@ jobs:
         shell: bash
         env:
           # The dropdown's value travels through env, never interpolated into
-          # the script, and is checked against the two known values below.
+          # the script, and is checked against the known values below.
           DISPATCH_PROVISIONER: ${{ inputs.provisioner }}
         run: |
           # workflow_dispatch is always honoured - otherwise the flag could never
@@ -95,7 +99,7 @@ jobs:
           # requires kubernetes.enabled, mirroring how postMerge.dockerEnabled
           # gates the existing canary.
           # The switch. A merge always follows it; a manual run follows it
-          # unless the dropdown names one of the two for that run.
+          # unless the dropdown names one for that run.
           provisioner=$(node -e 'const fs=require("node:fs");const p=JSON.parse(fs.readFileSync("pipeline.config.json","utf8"));process.stdout.write(String(p.kubernetes?.provisioner ?? "terraform"));')
 
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -109,14 +113,14 @@ jobs:
             reason="pipeline.config.json kubernetes.enabled=$should_run"
           fi
 
-          # Every cluster step below keys on exactly one of these two values. An
+          # Every cluster step below keys on exactly one of these values. An
           # unknown one would skip them all and surface later as a confusing
           # kubectl error, so a run that would use it fails here, named.
           case "$provisioner" in
-            terraform | kind) ;;
+            terraform | kind | argocd) ;;
             *)
               if [ "$should_run" = "true" ]; then
-                echo "::error::Unknown provisioner '$provisioner'. Use terraform or kind: the dropdown, or kubernetes.provisioner in pipeline.config.json."
+                echo "::error::Unknown provisioner '$provisioner'. Use terraform, kind or argocd: the dropdown, or kubernetes.provisioner in pipeline.config.json."
                 exit 1
               fi
               provisioner=none
@@ -342,7 +346,7 @@ jobs:
       # --- provisioner: terraform ----------------------------------------------
 
       - name: Install Terraform
-        if: steps.policy.outputs.should_run == 'true' && steps.policy.outputs.provisioner == 'terraform'
+        if: steps.policy.outputs.should_run == 'true' && steps.policy.outputs.provisioner != 'kind'
         shell: bash
         run: |
           # From HashiCorp's release server at the pinned version, checked
@@ -371,6 +375,44 @@ jobs:
           # public log.
           terraform -chdir=terraform init -input=false
           terraform -chdir=terraform apply -input=false -auto-approve -var "image_tag=$CANARY_SHA" -var "insights_image_tag=$CANARY_SHA"
+
+      # --- provisioner: argocd -------------------------------------------------
+
+      - name: Create cluster and deploy (ArgoCD)
+        if: steps.policy.outputs.should_run == 'true' && steps.policy.outputs.provisioner == 'argocd'
+        shell: bash
+        run: |
+          # The same terraform/ with ArgoCD in it. ArgoCD reads this very commit from
+          # GitHub and deploys gitops/bank as it does on a laptop: the project's
+          # rules, the order, the health checks. Two things are the run's own: the
+          # images, built above and given the names Git uses, and the secret, a
+          # random one, because the key that opens Git's is on the owner's machine
+          # only (terraform/main.tf, from_commit).
+          #
+          # Apply ends when ArgoCD says Synced and Healthy. When it doesn't, the
+          # reason is in ArgoCD's own record, printed here.
+          docker tag "agents-playground:$CANARY_SHA" "ghcr.io/asaf-1/sandbox-bank:$CANARY_SHA"
+          docker tag "sandbox-insights:$CANARY_SHA" "ghcr.io/asaf-1/sandbox-insights:$CANARY_SHA"
+          terraform -chdir=terraform init -input=false
+          terraform -chdir=terraform apply -input=false -auto-approve -var argocd=true -var "argocd_commit=$CANARY_SHA" || {
+            echo "::error::ArgoCD did not get the bank running. What it says:"
+            kubectl get application sandbox-bank -n argocd -o jsonpath='{.status.sync.status} {.status.health.status}{"\n"}{.status.conditions}{"\n"}{.status.operationState.message}{"\n"}' || true
+            exit 1
+          }
+
+      - name: Check that this commit runs, deployed by ArgoCD
+        if: steps.policy.outputs.should_run == 'true' && steps.policy.outputs.provisioner == 'argocd'
+        shell: bash
+        run: |
+          # Green must mean this commit, not the older version Git's line names.
+          kubectl get application sandbox-bank -n argocd
+          deployed=$(kubectl get application sandbox-bank -n argocd -o jsonpath='{.status.sync.revision}')
+          images=$(kubectl get deployments -n "$NAMESPACE" -o jsonpath='{.items[*].spec.template.spec.containers[*].image}')
+          echo "ArgoCD deployed commit $deployed with: $images"
+          [ "$deployed" = "$CANARY_SHA" ] || { echo "::error::ArgoCD deployed $deployed, not $CANARY_SHA."; exit 1; }
+          for image in $images; do
+            [ "${image##*:}" = "$CANARY_SHA" ] || { echo "::error::$image is not this commit's."; exit 1; }
+          done
 
       # --- shared: everything after the cluster is up --------------------------
 
@@ -424,6 +466,10 @@ jobs:
           kubectl describe pods -l app=sandbox-insights -n "$NAMESPACE" > .artifacts/k8s-canary-insights-pods.txt 2>&1 || true
           kubectl logs -l app=sandbox-insights -n "$NAMESPACE" --tail=500 --all-containers > .artifacts/k8s-canary-insights.log 2>&1 || true
           kubectl get events -n "$NAMESPACE" --sort-by=.lastTimestamp > .artifacts/k8s-canary-events.txt 2>&1 || true
+          if [ "${{ steps.policy.outputs.provisioner }}" = "argocd" ]; then
+            kubectl get application sandbox-bank -n argocd -o yaml > .artifacts/k8s-canary-argocd.yaml 2>&1 || true
+            kubectl get events -n argocd --sort-by=.lastTimestamp > .artifacts/k8s-canary-argocd-events.txt 2>&1 || true
+          fi
 
       - name: Upload canary artifacts
         if: always() && steps.policy.outputs.should_run == 'true'
@@ -439,7 +485,7 @@ jobs:
         run: kind delete cluster --name "$CLUSTER_NAME" || true
 
       - name: Destroy cluster (Terraform)
-        if: always() && steps.policy.outputs.should_run == 'true' && steps.policy.outputs.provisioner == 'terraform'
+        if: always() && steps.policy.outputs.should_run == 'true' && steps.policy.outputs.provisioner != 'kind'
         shell: bash
         run: |
           # Never a plain `terraform destroy`: tehcyx/kind does not mark the

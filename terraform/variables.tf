@@ -26,16 +26,27 @@ variable "insights_image_tag" {
 }
 
 variable "argocd" {
-  description = "Whether to install ArgoCD in the cluster. npm run k8s:tf:up switches it on; the GitHub canary leaves it off."
+  description = "Whether to install ArgoCD in the cluster. npm run k8s:tf:up switches it on, and so does a GitHub canary started by hand with the argocd choice."
   type        = bool
 
   # Off unless asked for. The canary (k8s-canary.yml) runs this same code after
-  # every merge, and ArgoCD would add its 318 MB of images to each of those
-  # runs before anyone has timed it there.
+  # every merge, and ArgoCD adds its 318 MB of images to a run.
   default = false
 }
 
-# These three are the only inputs. The files the root reads - kind/kind-config.yaml,
+variable "argocd_commit" {
+  description = "For the GitHub canary: the commit ArgoCD deploys, with the two images built from it on that machine. Empty: what gitops/application.yaml says, main in the version Git names."
+  type        = string
+  default     = ""
+
+  # Part of the image names, which are interpolated into a local-exec command.
+  validation {
+    condition     = var.argocd_commit == "" || can(regex("^[0-9a-f]{40}$", var.argocd_commit))
+    error_message = "argocd_commit must be a full commit id: 40 characters, 0-9 and a-f."
+  }
+}
+
+# These four are the only inputs. The files the root reads - kind/kind-config.yaml,
 # k8s/, ingress-nginx/deploy.yaml, argocd/ - are fixed paths in main.tf. They used to be
 # variables so terraform/tests/ could hand the guards a deliberately broken
 # copy; since the split into modules the tests hand the broken copy to the

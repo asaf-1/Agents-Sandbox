@@ -60,11 +60,12 @@ test.describe("ArgoCD in the kind cluster (guard)", () => {
     expect([...new Set(images)], "one version everywhere").toEqual([version]);
   });
 
-  // The canary runs the same terraform/ after every merge. ArgoCD there would
-  // make each merge slower, so only the PC's command switches it on.
-  test("only npm run k8s:tf:up installs it, never a GitHub workflow", () => {
+  // The canary runs the same terraform/ after every merge, and ArgoCD makes each run
+  // longer. Until its minutes are known and Asaf says yes, a merge goes on without it:
+  // only the PC's command and a canary started by hand switch it on.
+  test("a merge never installs it: only npm run k8s:tf:up and a canary started by hand do", () => {
     expected(
-      "var.argocd is false by default, scripts/k8s-tf.js switches it on, and no workflow names it",
+      "var.argocd is false by default; the canary's switch and the bots' canary say terraform; the one workflow that names ArgoCD uses it only when that run asked for it",
     );
     const variable = readFileSync("terraform/variables.tf", "utf8").match(
       /variable "argocd" \{[\s\S]*?\n\}/,
@@ -77,12 +78,56 @@ test.describe("ArgoCD in the kind cluster (guard)", () => {
       "the PC's command switches it on",
     ).toContain("-var argocd=true");
 
+    // What a merge follows, and what the bots' canary asks for.
+    const { provisioner } = JSON.parse(
+      readFileSync("pipeline.config.json", "utf8"),
+    ).kubernetes;
+    fact("a merge uses", provisioner);
+    expect(provisioner, "a merge builds the cluster without it").toBe(
+      "terraform",
+    );
+
     const folder = ".github/workflows";
+    const read = (file: string) => readFileSync(`${folder}/${file}`, "utf8");
     const naming = readdirSync(folder).filter((file) =>
-      /argocd/i.test(readFileSync(`${folder}/${file}`, "utf8")),
+      /argocd/i.test(read(file)),
     );
     fact("workflows that name ArgoCD", naming.join(", ") || "none");
-    expect(naming, "no workflow installs ArgoCD").toEqual([]);
+    expect(naming, "one workflow knows it").toEqual(["k8s-canary.yml"]);
+
+    // Every step that switches it on runs only when the run chose it.
+    const steps = read("k8s-canary.yml").split(/^ {6}- name: /m);
+    const using = steps.filter((step) => step.includes("argocd=true"));
+    expect(using.length, "one step installs it").toBe(1);
+    expect(using[0], "only when chosen").toContain(
+      "steps.policy.outputs.provisioner == 'argocd'",
+    );
+  });
+
+  // The canary tests the commit that was merged, and Git's line names an older one.
+  test("the canary through ArgoCD tests its own commit, without the private key", () => {
+    expected(
+      "it hands Terraform the commit, checks that ArgoCD deployed exactly that one with its two images, and no workflow names the key that opens the sealed secret",
+    );
+    const canary = readFileSync(".github/workflows/k8s-canary.yml", "utf8");
+    expect(canary, "this commit").toContain(
+      '-var argocd=true -var "argocd_commit=$CANARY_SHA"',
+    );
+    for (const image of ["sandbox-bank", "sandbox-insights"]) {
+      expect(canary, `${image}, built from it`).toContain(
+        `"ghcr.io/asaf-1/${image}:$CANARY_SHA"`,
+      );
+    }
+    expect(canary, "green means this commit").toContain(
+      '[ "$deployed" = "$CANARY_SHA" ]',
+    );
+    const folder = ".github/workflows";
+    const withKey = readdirSync(folder).filter((file) =>
+      /sealing-key|recovery-private-key/.test(
+        readFileSync(`${folder}/${file}`, "utf8"),
+      ),
+    );
+    expect(withKey, "the key stays on the owner's machine").toEqual([]);
   });
 
   // The one object that tells ArgoCD what to deploy: this repository, main, the

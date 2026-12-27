@@ -1377,7 +1377,7 @@ async function planUpdates(pins, { now = Date.now() } = {}) {
     }
   });
   // ArgoCD, from its own GitHub releases. A person moves it: the manifest is
-  // vendored, and no run on GitHub installs ArgoCD, so a bot's merge would put
+  // vendored, and no automatic run on GitHub installs ArgoCD, so a bot's merge would put
   // in a version nobody has seen start.
   await step("ArgoCD", async () => {
     // No vendored copy: nothing to check.

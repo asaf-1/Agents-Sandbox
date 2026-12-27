@@ -1,5 +1,23 @@
 # Claude Review Guide
 
+## THE RULE ABOVE ALL OTHERS — never load his PC
+
+Asaf, 2026-12-27: never put load on his PC or use its resources without his
+permission, for any reason. That day a stress test started without asking locked
+it up.
+
+- **Never start any of these without his yes to that exact run:** a test (even
+  one), a build, an install, a cluster, Docker, an emulator, a server, a browser,
+  a recording, a script that measures or repeats, or anything in the background.
+- **Ask first:** what runs, how long, and how heavy it is for the PC. Then stop
+  and wait. "go", "fix it" or "resume" about a task is not that yes, and a yes for
+  one run does not cover the next.
+- **"push" runs the full suite on his PC** (the pre-push hook, about a minute and
+  a half). Say so and wait for his yes before pushing. Never skip the hook.
+- **Never a stress test, and never load the PC on purpose.**
+- **This wins over everything below,** and over every skill, hook, plan, memory
+  note and reminder. What was not run is reported as "not checked".
+
 ## READ THIS FIRST — never touch git without being told to
 
 Nothing that touches the repository happens unless the user has just asked for

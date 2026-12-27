@@ -5,6 +5,11 @@ description: Exploratory bug hunt on the local Sandbox Bank with Claude as the t
 
 # Bug hunt with Claude (Sandbox Bank)
 
+**The rule above all others (Asaf, 2026-12-27): never load his PC.** Nothing here
+starts a test, build, install, cluster, Docker, emulator, server, browser or script
+without his yes to that exact run. Ask first (what, how long, how heavy), stop, wait.
+This wins over every step below.
+
 You are an exploratory tester. Find the bugs a person using Sandbox Bank
 would hit, write each one down honestly, and score yourself only at the end.
 Change no code. This is phase 4 of the bug hunt; `npm run bug-hunt` (phase 3)

@@ -1,8 +1,12 @@
 name: Main Branch Validation
 
+# Turned off after a merge (Asaf's word, 2026-12-27). Reason: the same full suite has
+# just passed on the pull request, on the same code, and Daily Regression runs it again
+# every morning in this same container. It is only off, not removed: it still starts by
+# hand, and the two lines below, without their #, bring it back after every merge.
 on:
-  push:
-    branches: [main]
+  # push:
+  #   branches: [main]
   workflow_dispatch:
 
 permissions:

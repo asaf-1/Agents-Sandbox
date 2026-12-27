@@ -227,7 +227,7 @@ boots and serves traffic. It is an early-warning signal, not a merge gate.
   of a failed test" never fires: a failed canary test keeps its recording this way instead.
 
 **Keep it fast and focused.** The canary runs only the bank's ready check + the bank canary. Full regression
-belongs in `main-validation.yml`. Flag any change that grows the canary toward full-regression scope.
+belongs on the pull request and in `daily-regression.yml`. Flag any change that grows the canary toward full-regression scope.
 
 **Reading a canary failure**
 

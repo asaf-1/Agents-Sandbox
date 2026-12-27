@@ -280,10 +280,13 @@ jobs:
             if [ -n "$last" ] && [ -n "$head" ] && [ "$head" != "$last" ]; then
               say "main moved on to ${head:0:7} after the bots' merge; that merge's own post-merge runs cover it, so none started here."
             else
-              for workflow in main-validation.yml post-merge-canary.yml k8s-canary.yml; do
+              # The full suite is turned off here too (Asaf's word, 2026-12-27):
+              # main-validation.yml says why. To bring it back, put
+              # main-validation.yml first in this list again.
+              for workflow in post-merge-canary.yml k8s-canary.yml; do
                 gh workflow run "$workflow" --ref main
               done
-              say "Started on main: Main Branch Validation, Post-Merge Canary, Kubernetes Canary."
+              say "Started on main: Post-Merge Canary, Kubernetes Canary."
             fi
           fi
 

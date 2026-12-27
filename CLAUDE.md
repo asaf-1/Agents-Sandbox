@@ -167,7 +167,7 @@ The post-merge canary should:
 - Run the bank canary, `npm run test:canary` (home, sign-up, one transfer, the practice list, and the bank's answers against `bank/openapi.json`).
 - Upload `.artifacts/`.
 
-Flag any canary change that grows into full regression scope. Full regression belongs in `main-validation.yml`; canary should stay fast and focused.
+Flag any canary change that grows into full regression scope. Full regression belongs on the pull request (`pr-validation.yml`) and in `daily-regression.yml`; canary should stay fast and focused. `main-validation.yml` ran it once more after every merge until 2026-12-27; it is turned off there, not removed (his word: the same suite has just passed on the same code), and starts by hand. Flag its `push` trigger, or `main-validation.yml` in the bots' auto-merge, coming back without his word.
 
 ## Dynamic Claude Handoff
 

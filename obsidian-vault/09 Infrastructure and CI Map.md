@@ -49,7 +49,7 @@ feature branch
        exact merge revision
        host or Docker from pipeline.config.json
        bank ready check + bank canary + artifacts
-  -> Main Branch Validation
+  -> (Main Branch Validation: off after a merge since 2026-12-27, by hand only)
 
 Daily Regression runs independently at 05:00 UTC.
 ```
@@ -107,7 +107,7 @@ mode keeps container logs and inspect data before cleanup.
 
 | Field       | Value                                                                                                            |
 | ----------- | ---------------------------------------------------------------------------------------------------------------- |
-| Trigger     | `push` → `main`, `workflow_dispatch`                                                                             |
+| Trigger     | `workflow_dispatch`; its `push` → `main` is turned off since 2026-12-27, not removed                             |
 | Permissions | `contents: read`, `packages: read`                                                                               |
 | Runner      | `ubuntu-latest`; **4-shard matrix** in the containerized GHCR runner (`:main`) + a `report` job                  |
 | Suites      | `npx playwright test --shard=<n>/4 --workers=4 --reporter=blob` per shard (full suite, **4 shards x 4 workers**) |
@@ -169,7 +169,7 @@ Per `CLAUDE.md`, the post-merge canary must:
 6. Upload host or container diagnostics plus `.artifacts/` and `test-results/`, then clean up.
 
 **Keep the canary fast and focused.** It runs only the bank's ready check + the bank canary. Full regression
-belongs in `main-validation.yml`. **Flag any canary change that grows it toward full-regression
+belongs on the pull request and in `daily-regression.yml`. **Flag any canary change that grows it toward full-regression
 scope** — that scope creep is a review finding, not an enhancement.
 
 **App Node vs runner Node are independent.** The app image (`Dockerfile`) is **`node:26`** since
@@ -216,7 +216,7 @@ The current process gates are, exactly:
 5. After merge, **`Post-Merge Canary`** is checked as the deployment signal.
 
 Branch protection cannot currently hard-lock those checks on this private-repository plan, so they
-are enforced by the runbook and review process. Post-merge canary, main validation, and daily
+are enforced by the runbook and review process. Post-merge canary and daily
 regression are signals after integration, not substitutes for the pre-merge checks. Jenkins is not
 part of the current flow unless the user explicitly reopens that scope.
 

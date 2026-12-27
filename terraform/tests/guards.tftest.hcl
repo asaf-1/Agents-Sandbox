@@ -645,6 +645,65 @@ run "with_argocd_terraform_leaves_the_bank_to_git" {
   }
 }
 
+# The canary's way: the merged commit, with the images built from it, through ArgoCD.
+# Only those differ from what the PC's cluster gets.
+run "the_canary_deploys_exactly_one_commit_through_argocd" {
+  command = plan
+
+  variables {
+    argocd        = true
+    argocd_commit = "0123456789abcdef0123456789abcdef01234567"
+  }
+
+  assert {
+    condition     = yamldecode(local.gitops_application).spec.source.targetRevision == var.argocd_commit
+    error_message = "ArgoCD would deploy another commit than the one the canary tests."
+  }
+
+  assert {
+    # Both images of Git's file, under the names they have there, or ArgoCD would
+    # deploy the older version Git names and the canary would test that one.
+    condition = toset(yamldecode(local.gitops_application).spec.source.kustomize.images) == toset([
+      "agents-playground=ghcr.io/asaf-1/sandbox-bank:${var.argocd_commit}",
+      "sandbox-insights=ghcr.io/asaf-1/sandbox-insights:${var.argocd_commit}",
+    ])
+    error_message = "The canary's images are not the two gitops/bank/kustomization.yaml names, in this commit's version."
+  }
+
+  assert {
+    condition = (
+      yamldecode(local.gitops_application).spec.syncPolicy == local.application_source.spec.syncPolicy &&
+      yamldecode(local.gitops_application).spec.project == local.application_source.spec.project &&
+      yamldecode(local.gitops_application).spec.destination == local.application_source.spec.destination &&
+      yamldecode(local.gitops_application).spec.source.path == local.application_source.spec.source.path
+    )
+    error_message = "The canary's Application differs from gitops/application.yaml in more than the commit, so it no longer tests what the PC's cluster gets."
+  }
+
+  assert {
+    # The key that opens the sealed secret is on the owner's machine only.
+    condition     = length(module.sealed_secrets) == 0
+    error_message = "The canary asks for the private key of the sealed secrets, which must never be on GitHub."
+  }
+
+  assert {
+    condition     = join(",", keys(module.app.applied_first)) == "00-namespace.yaml" && length(module.app.applied) == 0
+    error_message = "In the canary Terraform applies more of the bank than the namespace its secret needs. The rest is ArgoCD's."
+  }
+}
+
+# The commit goes into image names and a command.
+run "a_canary_commit_that_is_not_a_full_id_is_refused" {
+  command = plan
+
+  variables {
+    argocd        = true
+    argocd_commit = "main"
+  }
+
+  expect_failures = [var.argocd_commit]
+}
+
 # The Application builds gitops/bank on this repository's main branch, into the
 # namespace those files use.
 run "argocd_deploys_the_same_manifests_everyone_else_does" {

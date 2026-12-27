@@ -42,7 +42,37 @@ locals {
   sealing_key = "../gitops/.sealing-key/key.json"
 
   # The object that tells ArgoCD which Git folder to keep the cluster equal to.
-  gitops_application = file("${path.module}/../gitops/application.yaml")
+  application_file   = file("${path.module}/../gitops/application.yaml")
+  application_source = yamldecode(local.application_file)
+
+  # The GitHub canary tests a commit the moment it is merged. Git still names an older
+  # version then, and that commit's images are not in the store yet. So ArgoCD is
+  # told, and nothing else is changed: read this commit, use its images (they are on
+  # the node already), and leave out the sealed secret, which only the owner's
+  # machine can open. Terraform makes a random one for that cluster instead.
+  from_commit = var.argocd && var.argocd_commit != ""
+  gitops_application = !local.from_commit ? local.application_file : yamlencode(merge(local.application_source, {
+    spec = merge(local.application_source.spec, {
+      source = merge(local.application_source.spec.source, {
+        targetRevision = var.argocd_commit
+        kustomize = {
+          images = [for name, store in local.store_images : "${name}=${store}:${var.argocd_commit}"]
+          patches = [{
+            patch = yamlencode({
+              apiVersion = "bitnami.com/v1alpha1"
+              kind       = "SealedSecret"
+              metadata   = { name = "sandbox-insights-secret", namespace = local.namespace }
+              "$patch"   = "delete"
+            })
+          }]
+        }
+      })
+    })
+  }))
+
+  # Each image's name in k8s/ and its name in GitHub's store, from the file that
+  # says so.
+  store_images = { for i in yamldecode(file("${path.module}/../gitops/bank/kustomization.yaml")).images : i.name => i.newName }
 
   # What that object, and the second cluster's (npm run k8s:staging:up), may touch.
   gitops_project = file("${path.module}/../gitops/project.yaml")
@@ -57,7 +87,7 @@ locals {
   # the two paths cannot drift apart.
   kind_config = yamldecode(file("${path.module}/${local.kind_config_path}"))
 
-  image = "agents-playground:${var.image_tag}"
+  image = local.from_commit ? "${local.store_images["agents-playground"]}:${var.argocd_commit}" : "agents-playground:${var.image_tag}"
 
   # Every *.yaml in k8s/ is applied, rather than a list of filenames kept in
   # step with this file by hand. Drop a manifest in and the Terraform path, the
@@ -82,7 +112,7 @@ locals {
 
   # The Insights service's Deployment gets the same swap for its own image
   # (services/insights). It reads no ConfigMap, so it has no checksum.
-  insights_image             = "sandbox-insights:${var.insights_image_tag}"
+  insights_image             = local.from_commit ? "${local.store_images["sandbox-insights"]}:${var.argocd_commit}" : "sandbox-insights:${var.insights_image_tag}"
   insights_deployment_name   = "25-insights-deployment.yaml"
   insights_deployment_source = file("${local.manifest_dir}/${local.insights_deployment_name}")
   insights_source_image_line = "image: sandbox-insights:local"
@@ -147,8 +177,9 @@ module "cluster" {
   insights_image = local.insights_image
 
   # With ArgoCD the node downloads the version Git names (gitops/bank/), so
-  # there is nothing to build here and nothing to load.
-  load_images = !var.argocd
+  # there is nothing to build here and nothing to load. The canary's commit is not
+  # in the store yet: its images are built there and loaded.
+  load_images = !var.argocd || local.from_commit
 }
 
 provider "kubectl" {
@@ -201,10 +232,11 @@ module "app" {
   source = "./modules/app"
 
   # With ArgoCD nothing of the bank is Terraform's: the manifests and the sealed
-  # secret come from Git.
-  first_manifests    = { for name, body in local.first_manifests : name => body if !var.argocd }
+  # secret come from Git. In the canary the secret is made here, and so is the
+  # namespace it needs.
+  first_manifests    = { for name, body in local.first_manifests : name => body if !var.argocd || (local.from_commit && name == "00-namespace.yaml") }
   manifests          = { for name, body in local.manifests : name => body if !var.argocd }
-  make_secret        = !var.argocd
+  make_secret        = !var.argocd || local.from_commit
   deployment_name    = local.deployment_name
   deployment_source  = local.deployment_source
   source_image_line  = local.source_image_line
@@ -225,7 +257,7 @@ module "app" {
 
 module "sealed_secrets" {
   source = "./modules/sealed-secrets"
-  count  = var.argocd ? 1 : 0
+  count  = var.argocd && !local.from_commit ? 1 : 0
 
   folder          = local.sealed_dir
   files_hash      = local.sealed_hash

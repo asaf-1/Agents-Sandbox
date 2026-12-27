@@ -181,7 +181,7 @@ Meaning:
 - `preMerge.dockerEnabled: false`: local push and PR validation retain full host Playwright but skip Docker.
 - `postMerge.dockerEnabled: false`: canary builds the bank's pages (`npm run build`), starts the app on the GitHub runner and still runs the bank's ready check and the bank canary.
 - `kubernetes.enabled: true`: every PR merged into `main` runs the Kubernetes canary (`k8s-canary.yml`); a manual dispatch runs it whatever this says. Set it to `false` to stop the merge runs.
-- `kubernetes.provisioner: terraform`: the Kubernetes canary builds its cluster with `terraform/`; `kind` switches it to the kind CLI steps. A manual dispatch can override it for one run.
+- `kubernetes.provisioner: terraform`: the Kubernetes canary builds its cluster with `terraform/`; `kind` switches it to the kind CLI steps, and `argocd` to `terraform/` with ArgoCD in it, which deploys the commit from GitHub (3m47s against 3m, timed 2026-12-27). A manual dispatch can override it for one run: `gh workflow run k8s-canary.yml -f provisioner=argocd`.
 - Set one flag to `true` only with explicit approval and matching validation/documentation.
 - Disabling Docker must never disable test coverage.
 

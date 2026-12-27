@@ -136,8 +136,8 @@ flowchart LR
   persistent cluster built from the working tree.
 - **Supply chain:** the Argo CD manifest is vendored in `argocd/` and pinned by version and
   SHA256. Kustomize applies the local configuration without modifying it.
-- **Scope:** GitOps applies to the local clusters only. The canary provisions its cluster without
-  Argo CD, and the production deployment on Render is independent of it.
+- **Scope:** GitOps applies to the local clusters only. The post-merge canary provisions its cluster
+  without Argo CD by default, and the production deployment on Render is independent of it.
 
 ### Multi-cluster delivery
 
@@ -209,10 +209,15 @@ flowchart LR
 - **The canary**, `.github/workflows/k8s-canary.yml`, builds a cluster on a
   GitHub runner, deploys the exact commit (both images, the bank's and
   Insights'), and runs the bank canary
-  (`npm run test:canary`) against it. It builds the cluster with Terraform or with the kind CLI,
-  one per run: `kubernetes.provisioner` in `pipeline.config.json` is the switch,
-  and a manual run can override it. It runs after every merge to `main`, because
+  (`npm run test:canary`) against it. It provisions the cluster with Terraform, with the kind CLI, or
+  with Terraform and Argo CD, one per run: `kubernetes.provisioner` in `pipeline.config.json` is the
+  switch, and a manual run can override it. It runs after every merge to `main`, because
   `kubernetes.enabled` is `true`, and on a manual dispatch.
+- **GitOps canary.** With the `argocd` provisioner, Argo CD deploys the exact commit from GitHub
+  under the same project rules and sync policy as the local cluster, using the images built in that
+  run. The run fails if any other version is deployed. The committed secret is replaced by a
+  generated one, because its private key never leaves the owner's machine. A run takes 3 minutes 47
+  seconds, compared with 3 minutes for the default. It is currently started manually.
 - **Automated infrastructure checks.** All are advisory and do not block a merge:
   - `terraform-validate.yml` checks every PR that touches `terraform/`,
     `kind/` or `k8s/`: `terraform fmt`, `validate`, the guard tests in

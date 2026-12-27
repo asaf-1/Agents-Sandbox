@@ -44,6 +44,9 @@ locals {
   # The object that tells ArgoCD which Git folder to keep the cluster equal to.
   gitops_application = file("${path.module}/../gitops/application.yaml")
 
+  # What that object, and the second cluster's (npm run k8s:staging:up), may touch.
+  gitops_project = file("${path.module}/../gitops/project.yaml")
+
   # Where its screen answers: the name in its Ingress, on the host port that
   # publishes the front door (the ingress controller's port 80).
   argocd_host     = yamldecode(file("${path.module}/${local.argocd_dir}/ingress.yaml")).spec.rules[0].host
@@ -235,6 +238,7 @@ module "gitops" {
   source = "./modules/gitops"
   count  = var.argocd ? 1 : 0
 
+  project     = local.gitops_project
   application = local.gitops_application
 
   # After ArgoCD runs (it brings the Application kind with it), and after the

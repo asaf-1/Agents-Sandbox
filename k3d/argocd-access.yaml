@@ -1,0 +1,58 @@
+# What ArgoCD may do in the second cluster. The usual way (argocd cluster add) makes
+# it an administrator there; this gives it only what the bank needs:
+#   - it reads everything, because it compares the whole cluster with Git
+#   - it writes the kinds of objects the bank has (gitops/project.yaml), and no others
+#
+# npm run k8s:staging:up applies this and hands ArgoCD the account's token, from one
+# cluster into the other, without showing it or writing it to a file.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: argocd-manager
+  namespace: kube-system
+---
+# Kubernetes fills this one with the account's token.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argocd-manager-token
+  namespace: kube-system
+  annotations:
+    kubernetes.io/service-account.name: argocd-manager
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: argocd-manager
+rules:
+  - apiGroups: ["*"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - nonResourceURLs: ["*"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["namespaces", "configmaps", "services"]
+    verbs: ["create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["create", "update", "patch", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies", "ingresses"]
+    verbs: ["create", "update", "patch", "delete"]
+  - apiGroups: ["bitnami.com"]
+    resources: ["sealedsecrets"]
+    verbs: ["create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: argocd-manager
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: argocd-manager
+subjects:
+  - kind: ServiceAccount
+    name: argocd-manager
+    namespace: kube-system

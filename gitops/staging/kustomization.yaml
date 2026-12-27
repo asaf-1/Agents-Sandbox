@@ -1,0 +1,41 @@
+# What ArgoCD deploys to the second cluster: everything gitops/bank/ deploys, with a
+# version of its own.
+#
+# A new version runs in development first (gitops/bank). When it is good,
+#   npm run k8s:promote
+# writes the same version here, and after the merge staging gets it. Until then
+# staging stays on the version below, whatever development does.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../bank
+
+# The one line that names the version, as in gitops/bank/kustomization.yaml: a full
+# commit id, in quotes.
+images:
+  - name: ghcr.io/asaf-1/sandbox-bank
+    newTag: &version "1fa1733f2a14db6ce1918059471816366b32076f"
+  - name: ghcr.io/asaf-1/sandbox-insights
+    newTag: *version
+
+patches:
+  # Two copies of Insights: it keeps nothing between calls. The bank itself stays at
+  # one, because it remembers in its own memory who is signed in.
+  - target:
+      kind: Deployment
+      name: sandbox-insights
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  # No front door in this cluster: it answers on 127.0.0.1:4373 directly. An Ingress
+  # that nothing serves would never become Healthy.
+  - target:
+      kind: Ingress
+    patch: |-
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: agents-playground
+      $patch: delete

@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Playwright-1.66-2EAD33?logo=playwright&logoColor=white" alt="Playwright 1.66" />
   <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white" alt="OpenAPI 3.1" />
   <img src="https://img.shields.io/badge/Vitest-5-6E9F18?logo=vitest&logoColor=white" alt="Vitest 5" />
-  <img src="https://img.shields.io/badge/tests-851%20passing-brightgreen" alt="851 tests passing" />
+  <img src="https://img.shields.io/badge/tests-859%20passing-brightgreen" alt="859 tests passing" />
   <img src="https://img.shields.io/badge/Python-pytest%20%2B%20Playwright-3776AB?logo=python&logoColor=white" alt="Python: pytest and Playwright" />
   <img src="https://img.shields.io/badge/Appium-Android%20app-662D91?logo=appium&logoColor=white" alt="Appium: the Android app" />
   <img src="https://img.shields.io/badge/CI-4x4%20sharded-1f6feb" alt="CI 4x4 sharded" />
@@ -69,7 +69,7 @@ npm start
 | `npm run dev:all`                                                          | Serve the application together with the Insights service   |
 | `npm run build`                                                            | Build the React surface to `public/app`                    |
 | `npm run dev:web`                                                          | Vite dev server for the React surface                      |
-| `npm test`                                                                 | Full Playwright regression: 851 tests                      |
+| `npm test`                                                                 | Full Playwright regression: 859 tests                      |
 | `npm run test:ui-only` (or `test:ui-only:headed`)                          | 43 UI-only end-to-end tests, headless or headed            |
 | `npm run py:setup`, then `npm run test:py` (or `test:py:headed`)           | Python suite: pytest and Playwright for Python             |
 | `npm run test:mobile` (or `test:mobile:headed`)                            | Appium suite of the banking app, on an Android emulator    |
@@ -84,7 +84,9 @@ npm start
 | `npm run k8s:k9s`                                                          | Live view of the local Kubernetes cluster in k9s           |
 | `npm run k8s:argocd`                                                       | Argo CD URL; copies the initial password to the clipboard  |
 | `npm run k8s:version`                                                      | Show or change the deployed version; list rollback targets |
-| `npm run k8s:gitops:test`                                                  | GitOps test suite: self-healing, pruning and rollback      |
+| `npm run k8s:gitops:test`                                                  | GitOps test suite: self-healing, pruning, access rules     |
+| `npm run k8s:staging:up`                                                   | Second cluster (k3s), deployed by the same Argo CD         |
+| `npm run k8s:promote`                                                      | Promote the development version to staging                 |
 | `npm run k8s:test:jobs`                                                    | Run the suite inside the cluster, as seven Kubernetes Jobs |
 | `npm run test:contract`                                                    | API contract tests                                         |
 | `npm run test:visual`                                                      | Visual regression (opt-in)                                 |
@@ -118,7 +120,7 @@ Agent scenarios, per-category runs, and the rest are in
 | **Kubernetes and Terraform**      | Infrastructure as code: a kind cluster provisioned with Terraform, the test suite running in-cluster as Kubernetes Jobs, a canary deployment to a real cluster after every merge, and repository settings managed as code.                                                                                     |
 | **Android banking app**           | Native client for Sandbox Bank, built with React Native and Expo, covering every customer page. Tested with Appium and WebdriverIO on an emulator, in TypeScript and Python.                                                                                                                                   |
 | **Android Test Runner app**       | Mobile client for the remote test runner, with full feature parity and shared accounts. Available as a signed build for physical devices.                                                                                                                                                                      |
-| **GitOps with Argo CD**           | Continuous delivery to the local cluster with Argo CD and Kustomize: automated sync, self-healing, pruning, Git-based rollbacks to immutable, commit-tagged images, and secrets encrypted in Git with Sealed Secrets.                                                                                          |
+| **GitOps with Argo CD**           | Continuous delivery to two Kubernetes clusters with Argo CD and Kustomize: automated sync, self-healing, pruning, promotion between environments, Git-based rollbacks to immutable, commit-tagged images, least-privilege access, and secrets encrypted in Git with Sealed Secrets.                            |
 | **AI QA agents**                  | Six agents (planner, generator, healer, diagnostician, reporter, senior leader) orchestrated through the `playwright-test` MCP server. They maintain the tests and never modify the application.                                                                                                               |
 | **CI/CD**                         | Pull-request workflow with a pre-push hook, a sharded pre-merge gate, an AI review gate, post-merge canaries, scheduled regression, and automated dependency updates that merge after passing their gates.                                                                                                     |
 | **Insights microservice**         | Spending analytics in a separate Node.js service with its own image, deployment and network policy. Authenticated with a shared secret, and isolated by a timeout so that the bank degrades gracefully when it is unavailable.                                                                                 |
@@ -187,15 +189,20 @@ GitHub from the test runner. The pull-request gate performs static checks only.
 
 ## GitOps with Argo CD
 
-Git is the single source of truth for the local cluster. Argo CD runs inside it,
-compares the live state with `main` and synchronizes the difference.
+Git is the single source of truth for the local clusters. Argo CD compares their live state
+with `main` and synchronizes the difference.
 
 - **Automated sync and self-healing.** A merge is deployed automatically. Manual changes in
   the cluster are reverted within seconds, and resources removed from Git are pruned.
+- **Multi-cluster promotion.** One Argo CD instance deploys to a development cluster (kind) and
+  a staging cluster (k3s). Each declares its own version, and one command promotes a version
+  from one to the other.
 - **Versioned releases.** Every merge publishes immutable, commit-tagged images; one line
   in Git selects the deployed version, and a rollback is a revert.
+- **Access control.** An Argo CD project restricts the source repository, the target
+  namespaces and the resource kinds; the staging cluster grants a least-privilege account.
 - **Encrypted secrets.** Sealed Secrets keeps credentials encrypted in Git; only the
-  cluster can decrypt them.
+  clusters can decrypt them.
 - **Configuration rollouts.** Checksum annotations restart the workloads when their
   configuration or secret changes.
 

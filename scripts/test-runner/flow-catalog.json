@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 321,
-    "specFiles": 156,
-    "e2eTests": 850,
+    "flows": 324,
+    "specFiles": 157,
+    "e2eTests": 858,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15,
@@ -67,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 850,
+      "testCount": 858,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -302,7 +302,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 139,
+      "testCount": 147,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -2866,7 +2866,7 @@
       "id": "spec-infra-infra-versions",
       "kind": "spec",
       "name": "infra:versions",
-      "description": "21 checks in tests/e2e/infra/infra-versions.spec.ts; 1-2 minutes",
+      "description": "22 checks in tests/e2e/infra/infra-versions.spec.ts; 1-2 minutes",
       "summary": "The logic of scripts/infra-versions.js, which keeps the pinned infra tools current and in line with each other.",
       "area": "infra",
       "runner": "playwright",
@@ -2875,7 +2875,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/infra-versions.spec.ts",
-      "testCount": 21,
+      "testCount": 22,
       "maxShards": 2,
       "needsApp": true,
       "tags": [
@@ -3176,6 +3176,26 @@
       "grep": null,
       "path": "tests/e2e/infra/sealed-secrets.spec.ts",
       "testCount": 6,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "spec-infra-staging-cluster",
+      "kind": "spec",
+      "name": "infra:staging-cluster",
+      "description": "7 checks in tests/e2e/infra/staging-cluster.spec.ts; under a minute",
+      "summary": "The guard on the second local cluster, \"staging\" (2026-12-27): k3s in Docker, to which the first cluster's ArgoCD deploys the bank from Git, in a version of its own.",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/staging-cluster.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/infra/staging-cluster.spec.ts",
+      "testCount": 7,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -6041,6 +6061,26 @@
       ]
     },
     {
+      "id": "suite-infra-infra-versions-infra-versions-k3s-report-only",
+      "kind": "suite",
+      "name": "infra:versions > k3s-report",
+      "description": "1 check in \"Infra versions: k3s (report only)\"; seconds",
+      "title": "Infra versions: k3s (report only)",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/infra-versions.spec.ts"
+      ],
+      "grep": "Infra versions: k3s \\(report only\\)",
+      "path": "tests/e2e/infra/infra-versions.spec.ts",
+      "testCount": 1,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
       "id": "suite-infra-infra-versions-infra-versions-jaeger-and-the-python-packages-report-only",
       "kind": "suite",
       "name": "infra:versions > jaeger-python",
@@ -6394,6 +6434,26 @@
       "grep": "The secret in Git is locked \\(guard\\)",
       "path": "tests/e2e/infra/sealed-secrets.spec.ts",
       "testCount": 6,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "suite-infra-staging-cluster-the-second-cluster-staging-guard",
+      "kind": "suite",
+      "name": "infra:staging-cluster > second-guard",
+      "description": "7 checks in \"The second cluster, staging (guard)\"; under a minute",
+      "title": "The second cluster, staging (guard)",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/staging-cluster.spec.ts"
+      ],
+      "grep": "The second cluster, staging \\(guard\\)",
+      "path": "tests/e2e/infra/staging-cluster.spec.ts",
+      "testCount": 7,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

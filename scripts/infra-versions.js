@@ -20,7 +20,8 @@
 //
 // Never changed, only reported: .github/workflows/pr-validation.yml (kept by
 // hand), @axe-core/playwright (pinned on purpose), npm major versions, GitHub
-// Actions versions, the vendored ingress-nginx, ArgoCD and Sealed Secrets manifests, the Jaeger image in
+// Actions versions, the vendored ingress-nginx, ArgoCD and Sealed Secrets manifests,
+// the second cluster's k3s image in k3d/staging.yaml, the Jaeger image in
 // docker-compose.yml, the Python packages in config/python-requirements.txt,
 // and the tools on this PC. Terraform providers stay with Dependabot; this
 // script only checks that the kind CLI still matches the provider.
@@ -63,6 +64,8 @@ const FILES = {
   argocd: "argocd/VERSION.md",
   // The Sealed Secrets controller's vendored manifest (report only).
   sealedSecrets: "sealed-secrets/VERSION.md",
+  // The second local cluster, k3s, pinned by version and digest (report only).
+  k3s: "k3d/staging.yaml",
   // Jaeger, the trace viewer, pinned by version and digest (report only).
   compose: "docker-compose.yml",
   // The Python suite's packages, each with its hashes (report only).
@@ -344,6 +347,14 @@ function readPins() {
     ? read(FILES.sealedSecrets).match(/\| Version\s+\| `v(\d+\.\d+\.\d+)`/)
     : null;
 
+  // The second cluster's k3s image: its version and digest. k3s names a release
+  // after its Kubernetes version (1.37.4) and counts its own changes behind it (k3s1).
+  const k3s = fs.existsSync(path.join(ROOT, FILES.k3s))
+    ? read(FILES.k3s).match(
+        /^image: docker\.io\/rancher\/k3s:v(\d+\.\d+\.\d+)-k3s\d+@(sha256:[0-9a-f]{64})$/m,
+      )
+    : null;
+
   // Jaeger's image in docker-compose.yml: its version and digest.
   const jaeger = read(FILES.compose).match(
     /^\s*image:\s*jaegertracing\/jaeger:(\d+\.\d+\.\d+)@(sha256:[0-9a-f]{64})/m,
@@ -406,6 +417,7 @@ function readPins() {
     ingress: ingress ? ingress[1] : null,
     argocd: argocd ? argocd[1] : null,
     sealedSecrets: sealedSecrets ? sealedSecrets[1] : null,
+    k3s: k3s ? { version: k3s[1], digest: k3s[2] } : null,
     // Report only: Jaeger's image, and each Python package with its version.
     jaeger: jaeger ? { version: jaeger[1], digest: jaeger[2] } : null,
     python: pythonRequirements(read(FILES.pythonRequirements)),
@@ -1335,7 +1347,7 @@ async function planUpdates(pins, { now = Date.now() } = {}) {
     );
   });
 
-  // Report only: GitHub Actions, ingress-nginx, ArgoCD, Jaeger, the Python packages,
+  // Report only: GitHub Actions, ingress-nginx, ArgoCD, k3s, Jaeger, the Python packages,
   // the tools on this PC.
   await step("GitHub Actions", async () => {
     // Each Action used: report a newer major.
@@ -1397,6 +1409,23 @@ async function planUpdates(pins, { now = Date.now() } = {}) {
       );
     } else {
       current.push(`Sealed Secrets ${pins.sealedSecrets}`);
+    }
+  });
+  // k3s, the second local cluster, from its own GitHub releases, for a person like
+  // ArgoCD: no run on GitHub starts that cluster. It is a Kubernetes, so ArgoCD has to
+  // be tested on its line first.
+  await step("k3s", async () => {
+    // Not pinned: nothing to check.
+    if (!pins.k3s) return;
+    const have = pins.k3s.version;
+    const pick = pickNewest(await githubReleases("k3s-io/k3s"), cooldown);
+    // A newer release is out: for a person; otherwise current.
+    if (pick && compareVersions(pick.version, have) > 0) {
+      reportOnly.push(
+        `k3s ${have}: ${pick.version} is out; move it in ${FILES.k3s} by hand, the version with its image digest (first check that ArgoCD is tested on its Kubernetes version, ${FILES.argocd}).`,
+      );
+    } else {
+      current.push(`k3s ${have}`);
     }
   });
   // Jaeger, the trace viewer, from its own GitHub releases. A person moves the

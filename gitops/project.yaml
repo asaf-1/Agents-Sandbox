@@ -1,0 +1,53 @@
+# What ArgoCD may do for the bank, and nothing beyond it. Both of the bank's
+# Applications belong to this project (application.yaml, staging.yaml).
+#
+# ArgoCD's own "default" project allows every repository, every cluster and every
+# kind of object. With this one, a wrong line in an Application is refused before
+# anything reaches a cluster: another repository, another namespace, or a kind of
+# object the bank does not have.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: sandbox-bank
+  namespace: argocd
+spec:
+  description: Sandbox Bank and its Insights service, on the local clusters
+
+  # This repository only.
+  sourceRepos:
+    - https://github.com/asaf-1/Agents-Sandbox.git
+
+  # The bank's namespace only, in each of the two clusters.
+  destinations:
+    # The cluster ArgoCD itself runs in (kind/): development.
+    - server: https://kubernetes.default.svc
+      namespace: agents-playground
+    # The second cluster (k3d/): staging.
+    - server: https://k3d-sandbox-staging-server-0:6443
+      namespace: agents-playground
+
+  # Objects that belong to a whole cluster: the namespace, and no other.
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+
+  # Objects in the namespace. A plain Secret is not here on purpose: ArgoCD refuses
+  # one even if it ever got into Git. The sealed one is. The last two kinds are what a
+  # Deployment makes, here so that ArgoCD's screen can show them.
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: Service
+    - group: apps
+      kind: Deployment
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: networking.k8s.io
+      kind: Ingress
+    - group: bitnami.com
+      kind: SealedSecret
+    - group: apps
+      kind: ReplicaSet
+    - group: ""
+      kind: Pod

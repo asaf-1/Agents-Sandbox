@@ -32,6 +32,8 @@ const { spawn } = require("node:child_process");
 // context: "kind-" plus the cluster name in kind/kind-config.yaml.
 const NAMESPACE = "agents-playground";
 const CONTEXT = "kind-agents-playground";
+// The second cluster (npm run k8s:staging:up), as k3d names it for kubectl.
+const STAGING_CONTEXT = "k3d-sandbox-staging";
 
 // Where `npm run k8s:tf:up` (scripts/k8s-tf.js) has the kind provider write the
 // cluster's kubeconfig; `k8s:tf:down` deletes it.
@@ -160,6 +162,8 @@ function waitForCluster() {
 // with no screen.
 async function main(argv) {
   const printOnly = argv.includes("--print");
+  // The second cluster is asked for by name (npm run k8s:staging:k9s).
+  const staging = argv.includes("--staging");
   const k9s = findK9s();
 
   // Not installed: say how, and stop.
@@ -169,7 +173,7 @@ async function main(argv) {
   }
 
   // The cluster, now or once it is up.
-  let cluster = currentCluster();
+  let cluster = staging ? { context: STAGING_CONTEXT } : currentCluster();
   if (!cluster && printOnly) {
     console.log("No cluster yet: start one with npm run k8s:tf:up.");
     return;
@@ -202,6 +206,7 @@ module.exports = {
   CONTEXT,
   INSTALL,
   NAMESPACE,
+  STAGING_CONTEXT,
   TERRAFORM_KUBECONFIG,
   currentCluster,
   defaultKubeconfig,

@@ -3,14 +3,16 @@
 // Strict mode for the whole file.
 "use strict";
 
-// npm run k8s:version: which version of the bank Git tells the cluster to run,
-// and how to change it. The version is one line, a commit of main, in
-// gitops/bank/kustomization.yaml; ArgoCD deploys what that line says once it is
-// on GitHub's main.
+// npm run k8s:version: which version of the bank Git tells each cluster to run,
+// and how to change it. The version is one line, a commit of main, in a file per
+// cluster: gitops/bank/ for development and gitops/staging/ for staging. ArgoCD
+// deploys what that line says once it is on GitHub's main.
 //
 //   npm run k8s:version                 what Git says, and what is saved
-//   npm run k8s:version -- <commit>     write another version, newer or older
-//   npm run k8s:version -- newest       write the newest one that is saved
+//   npm run k8s:version -- <commit>     development: another version, newer or older
+//   npm run k8s:version -- newest       development: the newest one that is saved
+//   npm run k8s:promote                 staging gets the version development has
+//   npm run k8s:promote -- <commit>     staging: another version, to go back
 //
 // It changes that one line and nothing else: no commit, no push, no cluster.
 // Before writing it checks that the commit is on main and that both images are
@@ -25,6 +27,8 @@ const { spawnSync } = require("node:child_process");
 // The repo's root, and the file with the line.
 const ROOT = path.resolve(__dirname, "..");
 const VERSION_FILE = "gitops/bank/kustomization.yaml";
+// The second cluster's file, with a line of the same form.
+const STAGING_FILE = "gitops/staging/kustomization.yaml";
 // The line itself. &version is a YAML anchor: the Insights image repeats it. The
 // quotes keep an id made only of digits from being read as a number.
 const VERSION_LINE = /^(\s*newTag: &version )"([0-9a-f]{40})"$/m;
@@ -44,7 +48,7 @@ function withVersion(text, version) {
     throw new Error(`Not a full commit id: ${version}`);
   }
   if (!versionIn(text)) {
-    throw new Error(`${VERSION_FILE} has no "newTag: &version" line.`);
+    throw new Error('The file has no "newTag: &version" line.');
   }
   return text.replace(VERSION_LINE, `$1"${version}"`);
 }
@@ -115,29 +119,46 @@ function sayNewer(newer) {
 }
 
 // Says what Git and the store have.
-function show(current, saved, newer) {
-  console.log(`\nGit tells the cluster to run:\n  ${describe(current)}`);
+function show(development, staging, saved, newer) {
+  console.log(
+    `\nGit tells the clusters to run:\n  development  ${describe(development)}\n  staging      ${describe(staging)}`,
+  );
   console.log("\nSaved on GitHub, newest first:");
   for (const commit of saved.slice(0, 10)) {
-    console.log(
-      `  ${describe(commit)}${commit === current ? "   <- this one" : ""}`,
-    );
+    const where = [
+      ...(commit === development ? ["development"] : []),
+      ...(commit === staging ? ["staging"] : []),
+    ].join(" and ");
+    console.log(`  ${describe(commit)}${where ? `   <- ${where}` : ""}`);
   }
   if (saved.length > 10) console.log(`  and ${saved.length - 10} older`);
   sayNewer(newer);
-  console.log("\nTo change it: npm run k8s:version -- <commit>\n");
+  console.log(
+    "\nDevelopment, another version: npm run k8s:version -- <commit>\nStaging, the version development has: npm run k8s:promote\n",
+  );
 }
 
 // Shows the version, or writes the one asked for.
-async function main([wanted]) {
-  const file = path.join(ROOT, VERSION_FILE);
-  const text = fs.readFileSync(file, "utf8");
-  const current = versionIn(text);
-  if (!current) {
-    throw new Error(`${VERSION_FILE} has no "newTag: &version" line.`);
-  }
+async function main(args) {
+  // Which cluster's line, and the version asked for. Staging with no version gets
+  // what development has.
+  const forStaging = args.includes("--staging");
+  const name = forStaging ? STAGING_FILE : VERSION_FILE;
+  const file = path.join(ROOT, name);
+  const lineOf = (which) => {
+    const version = versionIn(fs.readFileSync(path.join(ROOT, which), "utf8"));
+    if (!version) throw new Error(`${which} has no "newTag: &version" line.`);
+    return version;
+  };
+  const development = lineOf(VERSION_FILE);
+  const staging = lineOf(STAGING_FILE);
+  const current = forStaging ? staging : development;
+  const wanted =
+    args.filter((arg) => arg !== "--staging")[0] ??
+    (forStaging ? development : undefined);
+
   const { saved, newer } = await savedVersions();
-  if (!wanted) return show(current, saved, newer);
+  if (!wanted) return show(development, staging, saved, newer);
   if (wanted === "newest") sayNewer(newer);
 
   // The commit asked for, as its full id.
@@ -159,13 +180,15 @@ async function main([wanted]) {
     );
   }
   if (commit === current) {
-    console.log(`\nGit already says this version:\n  ${describe(commit)}\n`);
+    console.log(
+      `\nGit already says this version${forStaging ? " for staging" : ""}:\n  ${describe(commit)}\n`,
+    );
     return;
   }
 
-  fs.writeFileSync(file, withVersion(text, commit));
+  fs.writeFileSync(file, withVersion(fs.readFileSync(file, "utf8"), commit));
   console.log(
-    `\nChanged one line in ${VERSION_FILE}:\n  from ${describe(current)}\n  to   ${describe(commit)}\n\nArgoCD deploys it after it is merged to main.\n`,
+    `\nChanged one line in ${name}:\n  from ${describe(current)}\n  to   ${describe(commit)}\n\nArgoCD deploys it after it is merged to main.\n`,
   );
 }
 
@@ -178,4 +201,11 @@ if (require.main === module) {
 }
 
 // What tests/e2e/infra/argocd.spec.ts checks.
-module.exports = { IMAGES, OWNER, VERSION_FILE, versionIn, withVersion };
+module.exports = {
+  IMAGES,
+  OWNER,
+  STAGING_FILE,
+  VERSION_FILE,
+  versionIn,
+  withVersion,
+};

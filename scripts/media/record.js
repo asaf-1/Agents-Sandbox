@@ -27,6 +27,10 @@
 // The argocd story deletes the bank from that same cluster, and ArgoCD brings it
 // back by itself; it needs the cluster up too.
 //
+// The argocd-clusters story (Windows only) does the same in the second cluster, with a
+// real k9s window for each cluster side by side; it needs both up
+// (`npm run k8s:tf:up`, then `npm run k8s:staging:up`).
+//
 // Frames go to .artifacts/media/<story>/ (gitignored); the finished files go
 // to docs/assets/.
 //
@@ -36,6 +40,7 @@
 
 // Files, paths, and starting programs.
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
 // Waits for a server's ready line.
@@ -920,8 +925,8 @@ const K9S_TITLE = "k9s-record";
 const WINDOW_TOOL = path.join(__dirname, "terminal-window.ps1");
 const KUBE = ["--context", "kind-agents-playground", "-n", "agents-playground"];
 
-// Runs terminal-window.ps1 on the k9s window.
-function windowTool(args) {
+// Runs terminal-window.ps1 on a k9s window, by its title.
+function windowTool(args, title = K9S_TITLE) {
   return spawnSync(
     "powershell",
     [
@@ -931,7 +936,7 @@ function windowTool(args) {
       "-File",
       WINDOW_TOOL,
       "-Title",
-      K9S_TITLE,
+      title,
       ...args,
     ],
     { encoding: "utf8" },
@@ -1570,6 +1575,330 @@ async function argocd(page) {
   story.save();
 }
 
+// The two clusters of the argocd-clusters story, left to right: the title over the
+// window, the npm script that opens k9s on it, and kubectl's name for it.
+const CLUSTER_WINDOWS = [
+  {
+    title: "Development (kind)",
+    window: "k9s-development",
+    script: "k8s:k9s",
+    context: "kind-agents-playground",
+  },
+  {
+    title: "Staging (k3s)",
+    window: "k9s-staging",
+    script: "k8s:staging:k9s",
+    context: "k3d-sandbox-staging",
+  },
+];
+
+// Photos of two real windows, side by side, each under its cluster's name.
+function windowsHtml(pictures) {
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+    html, body { margin: 0; height: 100%; background: #0b0e14; }
+    body { display: flex; align-items: center; gap: 24px; padding: 28px;
+      box-sizing: border-box; }
+    figure { flex: 1; margin: 0; min-width: 0; }
+    figcaption { color: #c9d1d9; padding: 0 0 14px 4px;
+      font: 600 26px "Segoe UI", system-ui, sans-serif; }
+    img { width: 100%; border-radius: 10px; box-shadow: 0 0 0 1px #232a35; }
+  </style></head><body>${pictures
+    .map(
+      ({ title, base64 }) =>
+        `<figure><figcaption>${escapeHtml(title)}</figcaption><img src="data:image/png;base64,${base64}"></figure>`,
+    )
+    .join("")}</body></html>`;
+}
+
+// The two k9s windows: open() starts them and waits until they show their pods,
+// close() ends them as their X button does, and k9s with them.
+function clusterWindows() {
+  // k9s settings of the recording's own, so that two windows fit: four columns, no
+  // logo. The PC's own k9s settings are not touched.
+  const settings = fs.mkdtempSync(path.join(os.tmpdir(), "k9s-record-"));
+  fs.writeFileSync(
+    path.join(settings, "config.yaml"),
+    "k9s:\n  refreshRate: 2\n  skipLatestRevCheck: true\n  ui:\n    logoless: true\n    splashless: true\n",
+  );
+  fs.writeFileSync(
+    path.join(settings, "views.yaml"),
+    "views:\n  v1/pods:\n    sortColumn: NAME:asc\n    columns: [NAME, READY, STATUS, AGE]\n",
+  );
+
+  const open = async () => {
+    for (const { window, script } of CLUSTER_WINDOWS) {
+      spawn(
+        "wt.exe",
+        [
+          ...["-w", "new", "--size", "62,22", "new-tab", "--title", window],
+          ...["--suppressApplicationTitle", "-d", ROOT],
+          // Through cmd, because a new window does not get this program's variables.
+          ...[
+            "cmd",
+            "/c",
+            `set K9S_CONFIG_DIR=${settings}&&npm.cmd run ${script}`,
+          ],
+        ],
+        { detached: true, stdio: "ignore" },
+      ).unref();
+      await waitUntil(
+        () => windowTool(["-Action", "exists"], window).status === 0,
+        30,
+        `the ${window} window`,
+      );
+    }
+    await sleep(8000);
+  };
+  const close = () => {
+    for (const { window } of CLUSTER_WINDOWS) {
+      windowTool(["-Action", "close"], window);
+    }
+    fs.rmSync(settings, { recursive: true, force: true });
+  };
+  return { open, close };
+}
+
+// Of many photos of a k9s window, the first of those with the most red in the list of
+// pods: k9s paints a pod red while it is not ready. Null when none has any.
+async function reddest(page, files) {
+  let best = null;
+  for (const file of files) {
+    const red = await page.evaluate(
+      async (source) => {
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        const canvas = new OffscreenCanvas(image.width, image.height);
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0);
+        // The list is the lower part; the header has a red "n/a" of its own.
+        const top = Math.round(image.height * 0.42);
+        const { data } = context.getImageData(
+          0,
+          top,
+          image.width,
+          image.height - top,
+        );
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i] > 200 && data[i + 1] < 100 && data[i + 2] < 60)
+            count += 1;
+        }
+        return count;
+      },
+      `data:image/png;base64,${fs.readFileSync(file).toString("base64")}`,
+    );
+    if (red > (best?.red ?? 0)) best = { file, red };
+  }
+  return best?.file ?? null;
+}
+
+// One ArgoCD, two clusters: the bank is deleted in staging and comes back, and
+// development does not notice. Real from end to end. When ArgoCD reads a rehearsal's
+// Git server and not GitHub, the last frame promotes staging too: main changes only by
+// a merge, so a recording never does it there.
+async function argocdClusters(page) {
+  if (process.platform !== "win32") {
+    throw new Error(
+      "the argocd-clusters story records Windows Terminal windows",
+    );
+  }
+  const { FIRST_PASSWORD_SECRET, NAMESPACE, URL } = require("../k8s-argocd");
+  const [, staging] = CLUSTER_WINDOWS;
+  const app = ["application/sandbox-bank-staging", "-n", NAMESPACE];
+  const inStaging = (...args) => {
+    const result = spawnSync(
+      "kubectl",
+      ["--context", staging.context, "-n", "agents-playground", ...args],
+      { encoding: "utf8" },
+    );
+    if (result.status !== 0) {
+      throw new Error(`staging: ${result.stderr.trim()}`);
+    }
+    return result.stdout.trim();
+  };
+  const synced = () => {
+    for (const [field, value] of [
+      ["sync", "Synced"],
+      ["health", "Healthy"],
+    ]) {
+      kubectl(
+        ...["wait", ...app, "--timeout=180s"],
+        `--for=jsonpath={.status.${field}.status}=${value}`,
+      );
+    }
+  };
+  synced();
+  const story = new Story("argocd-clusters", page);
+
+  // ArgoCD's own list of the clusters it deploys to. The password goes from the
+  // cluster into the form: never printed, never in a frame.
+  const password = Buffer.from(
+    kubectl(
+      ...["get", "secret", FIRST_PASSWORD_SECRET, "-n", NAMESPACE],
+      ...["-o", "jsonpath={.data.password}"],
+    ),
+    "base64",
+  ).toString("utf8");
+  await page.goto(URL);
+  await page.locator('input[name="username"]').fill("admin");
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('button[type="submit"]').click();
+  await page.waitForURL(/\/applications/);
+  await page.goto(`${URL}/settings/clusters`);
+  await page.getByText("k3d-sandbox-staging-server-0").first().waitFor();
+  await page.waitForFunction(() => !/Loading/.test(document.body.innerText));
+  await story.frame("One Argo CD instance deploys to two clusters", {
+    hold: 2,
+  });
+  await page.goto("about:blank");
+
+  const windows = clusterWindows();
+  // Where a row of photos goes.
+  const row = fs.mkdtempSync(path.join(os.tmpdir(), "k9s-row-"));
+
+  // Both windows photographed, then put on the page. Staging can bring a photo taken
+  // earlier.
+  const shot = async (caption, options, stagingPhoto) => {
+    const pictures = CLUSTER_WINDOWS.map(({ title, window }) => {
+      const file = path.join(
+        story.dir,
+        `${window}-${String(story.frames.length + 1).padStart(2, "0")}.png`,
+      );
+      if (stagingPhoto && window === staging.window) {
+        fs.copyFileSync(stagingPhoto, file);
+      } else {
+        const taken = windowTool(["-Action", "capture", "-Out", file], window);
+        if (taken.status !== 0) {
+          throw new Error(`could not photograph ${window}: ${taken.stderr}`);
+        }
+      }
+      return { title, base64: fs.readFileSync(file).toString("base64") };
+    });
+    await page.setContent(windowsHtml(pictures));
+    await story.frame(caption, options);
+  };
+
+  try {
+    await windows.open();
+    await shot(
+      "Development and staging: two Kubernetes distributions, one source",
+      {
+        hold: 2,
+      },
+    );
+
+    // Someone deletes the bank in staging.
+    const old = inStaging(
+      ...["get", "pods", "-l", "app=agents-playground", "-o", "name"],
+    );
+    const remove = ["delete", "deployment", "agents-playground"];
+    // Photos in a row, from just before it: the new bank is red in k9s for the few
+    // seconds until it is ready.
+    const camera = spawn(
+      "powershell",
+      [
+        ...["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", WINDOW_TOOL],
+        ...["-Title", staging.window, "-Action", "burst", "-Seconds", "12"],
+        ...["-Out", row],
+      ],
+      { stdio: "ignore" },
+    );
+    const photographed = new Promise((resolve) => camera.on("exit", resolve));
+    await new Promise((resolve) => {
+      const watch = fs.watch(row, () => {
+        watch.close();
+        resolve();
+      });
+    });
+    const answer = inStaging(...remove);
+    inStaging(
+      "wait",
+      "deployment/agents-playground",
+      "--for=create",
+      "--timeout=60s",
+    );
+    await page.setContent(
+      terminalHtml("Terminal", [
+        `$ kubectl --context ${staging.context} ${remove.join(" ")} -n agents-playground`,
+        answer,
+      ]),
+    );
+    await story.frame("A manual change: the Deployment is deleted in staging");
+    await photographed;
+    const red = await reddest(
+      page,
+      fs
+        .readdirSync(row)
+        .sort()
+        .map((file) => path.join(row, file)),
+    );
+    if (!red)
+      throw new Error("no photo shows the new bank before it was ready");
+    await shot(
+      "Drift corrected: the Deployment is recreated and not ready yet",
+      { hold: 2 },
+      red,
+    );
+    inStaging(
+      ...["wait", "deployment/agents-playground", "--timeout=120s"],
+      "--for=condition=Available",
+    );
+    inStaging("wait", old, "--for=delete", "--timeout=60s");
+    synced();
+    await sleep(3000);
+    await shot(
+      "Self-healing across clusters: staging is restored, development is unaffected",
+      { hold: 3, key: "argocd-clusters" },
+    );
+
+    // The promotion, only in a rehearsal's Git.
+    const repo = kubectl(
+      "get",
+      ...app,
+      "-o",
+      "jsonpath={.spec.source.repoURL}",
+    );
+    if (repo.startsWith("git://")) {
+      const {
+        STAGING_FILE,
+        VERSION_FILE,
+        versionIn,
+      } = require("../bank-version");
+      const line = (file) =>
+        versionIn(fs.readFileSync(path.join(ROOT, file), "utf8"));
+      const commit = kubectl(
+        ...["exec", "git", "-n", "rehearsal", "--", "sh", "-c"],
+        `cd /tmp/work && sed -i s/${line(STAGING_FILE)}/${line(VERSION_FILE)}/ ${STAGING_FILE} && git commit -qam promote && git push -q /tmp/repo.git main && git rev-parse HEAD`,
+      );
+      const before = inStaging(
+        ...["get", "pods", "-l", "app=agents-playground", "-o", "name"],
+      );
+      kubectl(
+        ...["annotate", ...app, "--overwrite"],
+        "argocd.argoproj.io/refresh=normal",
+      );
+      kubectl(
+        ...["wait", ...app, "--timeout=120s"],
+        `--for=jsonpath={.status.sync.revision}=${commit}`,
+      );
+      synced();
+      inStaging("wait", before, "--for=delete", "--timeout=60s");
+      await sleep(3000);
+      await shot(
+        "Promotion: one line in Git moves staging to the same version",
+        {
+          hold: 3,
+        },
+      );
+    }
+  } finally {
+    windows.close();
+    fs.rmSync(row, { recursive: true, force: true });
+  }
+  story.save();
+}
+
 // Every story, the server it needs, and what records it.
 const STORIES = {
   runner: { server: "runner", run: runner },
@@ -1591,6 +1920,9 @@ const STORIES = {
   // Needs Docker and the cluster up (npm run k8s:tf:up). Its GIF goes on the
   // Kubernetes page, not in the README's (make-gifs.py, COMBINED_ORDER).
   argocd: { server: null, run: argocd },
+  // Windows only: needs both clusters up (npm run k8s:tf:up, npm run k8s:staging:up)
+  // and k9s. Its GIF goes on the Kubernetes page too.
+  "argocd-clusters": { server: null, run: argocdClusters },
 };
 
 // ---------------------------------------------------------------------------
@@ -1783,8 +2115,21 @@ async function main() {
   if (made.status !== 0) throw new Error("make-gifs.py failed");
 }
 
-// Run it; an error prints its message and fails.
-main().catch((error) => {
-  console.error(`[media] ${error.message}`);
-  process.exit(1);
-});
+// Run it when called as a script; an error prints its message and fails.
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(`[media] ${error.message}`);
+    process.exit(1);
+  });
+}
+
+// For adding one frame to a story that is already recorded.
+module.exports = {
+  CLUSTER_WINDOWS,
+  WINDOW_TOOL,
+  clusterWindows,
+  reddest,
+  settled,
+  windowTool,
+  windowsHtml,
+};

@@ -359,6 +359,17 @@ function down() {
   removeImages(IMAGE, []);
   removeImages(INSIGHTS_IMAGE, []);
   fs.rmSync(KUBECONFIG_FILE, { force: true });
+
+  // The second cluster is a container of its own, and goes on using memory.
+  const second = spawnSync(
+    'docker ps --quiet --filter "name=^k3d-sandbox-staging-server-0$"',
+    { shell: true, encoding: "utf8" },
+  );
+  if ((second.stdout || "").trim()) {
+    console.log(
+      "\nThe staging cluster is still up. To take it down: npm run k8s:staging:down\n",
+    );
+  }
 }
 
 // npm run k8s:tf:full: a cluster from the files on this PC, the whole Playwright

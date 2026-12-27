@@ -38,6 +38,7 @@ terraform-github
 argocd
 gitops
 sealed-secrets
+k3d
 
 # The phone apps (mobile/ and mobile-runner/): their own packages (about 1 GB),
 # the generated Android projects and the built APKs. No image runs them, and a

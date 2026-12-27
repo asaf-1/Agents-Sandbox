@@ -4,9 +4,10 @@
 
 Insights provides monthly spending analytics for Sandbox Bank: spending by category, cash flow
 and top payees, compared with the previous month (`/app/insights`). The statistics are computed
-by a separate, stateless Node.js service with its own image, Kubernetes workload and Render
-service. The bank handles authentication and authorization, and degrades gracefully when the
-service is unavailable.
+by a separate, stateless Node.js service with its own image and Kubernetes workload. The bank
+handles authentication and authorization, and degrades gracefully when the service is
+unavailable. In the hosted deployment the bank runs the same calculation module in-process, so
+results are immediate.
 
 ```mermaid
 flowchart LR
@@ -49,9 +50,21 @@ note. "This month" is the calendar month in UTC.
   (`sandbox-insights`): only the bank's pods may call it, it may call
   nothing, and its Secret is generated at deploy time or decrypted from Git, and never stored in
   plain text.
-- **On Render** it is a third free service, `agents-sandbox-insights`. Free
-  services sleep after 15 minutes, so the first Insights of the day may say
-  "waking up, try again in a minute".
+- **On Render** the bank runs the service's calculation module
+  (`services/insights/insights.js`) in-process, enabled by `INSIGHTS_BUILT_IN=true` in
+  `render.yaml`. Free services there sleep after 15 minutes and take about a minute to start,
+  so a remote call regularly met a cold start and the page reported Insights as unavailable.
+  One module serves both deployment modes, so the figures are identical. The standalone service,
+  `agents-sandbox-insights`, remains deployed but idle; removing the setting restores the remote
+  call.
+
+### Deployment modes
+
+| Environment                       | Mode       | Where the statistics are computed       |
+| --------------------------------- | ---------- | --------------------------------------- |
+| Local (`npm run dev:all`), Docker | Remote     | The Insights service, on port 4175      |
+| Kubernetes (development, staging) | Remote     | The `sandbox-insights` pods             |
+| Hosted (Render)                   | In-process | The bank, with the service's own module |
 
 ## Getting started
 
@@ -115,18 +128,22 @@ with each call; the service takes only its own three names, behind the secret.
   figure is the sum of the rows the test sent; the secret; the limits).
 - `api-bank-insights.spec.ts`: through the bank, including a service that
   hangs, drops the connection or fails, through a gate the test switches.
+- `react-bank-insights-built-in.spec.ts`: the in-process mode, as on Render. The page shows the
+  month's figures while the remote service never answers, and the seeded defects still follow
+  their run key.
 - `react-bank-insights.spec.ts` and `react-bank-insights-flow.spec.ts`: the
   page, its links, its fallback and its accessibility; the second only
   through the forms.
 - `bank-insights-bugs.spec.ts`: each seeded defect on with its run key, and off
   without it.
 - Guards: `tests/e2e/infra/insights-service.spec.ts` (no packages, 127.0.0.1
-  by default, the faults agree), `render-blueprint.spec.ts`, and the
+  by default, the faults agree), `render-blueprint.spec.ts` (the hosted mode and the module in
+  the bank's image), and the
   Terraform guards for its pod's security settings and network rules.
 
 ## Security and constraints
 
-- Never reads the database or a session, and never keeps a customer's data.
+- The service never reads the database or a session, and never keeps a customer's data.
 - Never answers without the secret, and never listens beyond the machine
   unless a deploy says so.
 - Never affects the bank's availability: a slow or failed service affects Insights only.

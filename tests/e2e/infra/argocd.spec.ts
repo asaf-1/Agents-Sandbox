@@ -1,3 +1,5 @@
+// Running kubectl, which has Kustomize in it.
+import { spawnSync } from "node:child_process";
 // A file's fingerprint, and reading files.
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
@@ -204,6 +206,64 @@ test.describe("ArgoCD in the kind cluster (guard)", () => {
       ),
     );
     expect(naming, "no workflow runs it").toEqual([]);
+  });
+
+  // What ArgoCD does first with these folders, done here before a merge: a wrong line
+  // would otherwise show only in a cluster. kubectl is on this PC and on the pull
+  // request's machine; the container of the daily run has none.
+  test("ArgoCD can build both folders, and the project allows everything in them", () => {
+    test.skip(
+      spawnSync("kubectl", ["version", "--client"]).status !== 0,
+      "kubectl is not on this machine",
+    );
+    expected(
+      "gitops/bank and gitops/staging build; every object is of a kind the project allows and in the bank's namespace; each has the bank and Insights in the version its line names",
+    );
+    const project = readFileSync("gitops/project.yaml", "utf8");
+    const allowed = [...project.matchAll(/^ {6}kind: (\S+)$/gm)].map(
+      (match) => match[1],
+    );
+    for (const folder of ["gitops/bank", "gitops/staging"]) {
+      const built = spawnSync(
+        "kubectl",
+        ["kustomize", "--load-restrictor", "LoadRestrictionsNone", folder],
+        { encoding: "utf8" },
+      );
+      expect(built.stderr, `${folder} builds`).toBe("");
+      expect(built.status, `${folder} builds`).toBe(0);
+
+      const objects = built.stdout.split(/^---$/m).map((text) => ({
+        kind: text.match(/^kind: (\S+)$/m)?.[1] ?? "none",
+        namespace: text.match(/^ {2}namespace: (\S+)$/m)?.[1],
+      }));
+      fact(
+        folder,
+        objects.map((object) => object.kind),
+      );
+      for (const { kind, namespace } of objects) {
+        expect(allowed, `${folder}: the project allows a ${kind}`).toContain(
+          kind,
+        );
+        if (kind !== "Namespace") {
+          expect(namespace, `${folder}: where the ${kind} goes`).toBe(
+            "agents-playground",
+          );
+        }
+      }
+
+      const version = versionIn(
+        readFileSync(`${folder}/kustomization.yaml`, "utf8"),
+      );
+      expect(
+        [...built.stdout.matchAll(/^\s*(?:- )?image: (\S+)$/gm)]
+          .map((match) => match[1])
+          .sort(),
+        `${folder}: both images, in the version its line names`,
+      ).toEqual([
+        `ghcr.io/asaf-1/sandbox-bank:${version}`,
+        `ghcr.io/asaf-1/sandbox-insights:${version}`,
+      ]);
+    }
   });
 
   // Kustomize takes no wildcard: a manifest added to k8s/ and not to this list

@@ -19,6 +19,12 @@
   - the bank's pages; Orders, Users, ProductDetail and Account carry the AI agents' demo surfaces (the HEAL fault `ordersRefreshLabel`, Delete for an Admin, the test flag `productRenderBroken`, the back-office sign-in)
 - `web/src/app.css`
   - the bank's styles; `.detail-overlap` is **load-bearing**: it draws the broken product state's price over the buy area, which the page checker must catch (see [[02 Test Map]])
+- `terraform/`, `kind/`, `k8s/`
+  - the first local cluster, development: Terraform builds it (`npm run k8s:tf:up`); `k8s/` holds the bank's manifests, the only copy
+- `argocd/`, `gitops/`, `sealed-secrets/`
+  - GitOps (since 2026-12-26): ArgoCD's vendored manifest; what it deploys (`gitops/bank/` for development, `gitops/staging/` for staging, each with its own version line) and what it may touch (`gitops/project.yaml`); the controller that opens the secret kept locked in Git
+- `k3d/`
+  - the second local cluster, staging (k3s), and ArgoCD's account in it; `scripts/k8s-staging.js` starts it (`npm run k8s:staging:up`)
 - `mobile-runner/`
   - the test runner's phone app (since 2026-12-20): "Test Runner" on Android, the same Expo and React Native as the bank app, its own `package.json`; six tabs (Dashboard, Run, History, Reports, Triage, Settings); calls the runner's own `/api/*` at `http://127.0.0.1:4300`; built with `npm run mobile:runner:build` (`scripts/mobile/test.js --runner --build`). It sends its version on every call, and a runner that needs a newer app answers 426 (`test-runner/src/app-version.js`), so it shows "Update required". Its live version, "Test Runner Live" (`npm run mobile:runner:live`, `src/address.live.ts`), talks to the live runner; `npm run mobile:runner:phone` builds it for a real phone, signed with the key in `mobile-runner/.phone-key/` (never in git). Both apps keep the box in use and its button above the keyboard (`src/components/keyboard.tsx`). Its 38 Appium tests are in `tests/mobile-runner/` (`npm run test:mobile:runner`), their helpers in `framework/mobile/` (`wdio.runner.conf.ts`, `runnerServer.ts`, `relay.ts`, `runnerApi.ts`, `runnerApp.ts`, `runnerScreens/`); the gate's quick checks are in `tests/e2e/infra/mobile-app.spec.ts`
 - `mobile/`

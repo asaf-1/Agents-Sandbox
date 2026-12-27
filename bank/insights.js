@@ -5,13 +5,18 @@
 // counts. If the service is not set up, slow or down, the bank still answers,
 // with { available: false } and the reason, and nothing else in the bank
 // depends on it.
+//
+// On Render the bank counts by itself, with the service's own counting file
+// (INSIGHTS_BUILT_IN, render.yaml): a free service there falls asleep after 15
+// minutes, and customers met "Insights isn't available right now" (Asaf,
+// 2026-12-27). Everywhere else the service runs beside the bank and is asked
+// as before.
 
 // The history rows.
 const money = require("./money");
 
-// How long the bank waits for the service. Render's free plan puts the service
-// to sleep, and waking it takes about a minute: the page says to try again
-// rather than hold the customer for that long.
+// How long the bank waits for the service. One that sleeps can take a minute to
+// wake: the page says to try again rather than hold the customer for that long.
 const TIMEOUT_MS = 2_000;
 
 // The most rows one call may carry. The service refuses more
@@ -45,6 +50,12 @@ function settings(env = process.env) {
     .replace(/\/+$/, "");
   const secret = String(env.INSIGHTS_SECRET || "");
   return url && secret ? { url, secret } : null;
+}
+
+// Whether the bank counts by itself instead of asking the service. Only the
+// word "true" turns it on; the service's address and secret are then not used.
+function builtIn(env = process.env) {
+  return String(env.INSIGHTS_BUILT_IN || "").trim() === "true";
 }
 
 // This month and the one before, in UTC: "2026-12", and the instants the rows
@@ -117,6 +128,20 @@ async function ask(config, body, fetchImpl) {
   }
 }
 
+// Counts here, with the very file the service runs (services/insights/
+// insights.js), so the figures can't differ. The body goes through JSON first,
+// as it would on its way to the service. The file is loaded only when the
+// setting asks for it; without it the page says so and the bank carries on.
+function countHere(body) {
+  try {
+    const { insights } = require("../services/insights/insights");
+    return { insights: insights(JSON.parse(JSON.stringify(body))) };
+  } catch (error) {
+    console.error("bank: Insights could not be counted here:", error.message);
+    return { reason: "SERVICE_ERROR" };
+  }
+}
+
 // Not one of the customer's accounts.
 class AccountNotFoundError extends Error {}
 
@@ -155,8 +180,9 @@ async function insightsFor(
   }
   const base = { month, account, accounts: owned.map(choice) };
 
-  const config = settings(env);
-  if (!config) return unavailable(base, "NOT_SET_UP");
+  const here = builtIn(env);
+  const config = here ? null : settings(env);
+  if (!here && !config) return unavailable(base, "NOT_SET_UP");
 
   // The rows of both months, from every account in scope.
   const rows = [];
@@ -171,11 +197,12 @@ async function insightsFor(
 
   // The service's own faults armed for this caller, if any.
   const faults = SERVICE_FAULTS.filter((name) => flags[name] === true);
-  const result = await ask(
-    config,
-    { month, transactions: rows, ...(faults.length > 0 ? { faults } : {}) },
-    fetchImpl,
-  );
+  const body = {
+    month,
+    transactions: rows,
+    ...(faults.length > 0 ? { faults } : {}),
+  };
+  const result = here ? countHere(body) : await ask(config, body, fetchImpl);
   if (!result.insights) return unavailable(base, result.reason);
   return { ...base, available: true, insights: result.insights };
 }
@@ -186,6 +213,7 @@ module.exports = {
   REASONS,
   SERVICE_FAULTS,
   TIMEOUT_MS,
+  builtIn,
   insightsFor,
   period,
   settings,

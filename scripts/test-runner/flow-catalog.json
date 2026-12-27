@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 324,
-    "specFiles": 157,
-    "e2eTests": 859,
+    "flows": 326,
+    "specFiles": 158,
+    "e2eTests": 863,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15,
@@ -67,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 859,
+      "testCount": 863,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -159,7 +159,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 321,
+      "testCount": 323,
       "maxShards": 4,
       "needsApp": true,
       "tags": [
@@ -302,7 +302,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 148,
+      "testCount": 150,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -1669,6 +1669,26 @@
       ]
     },
     {
+      "id": "spec-app-react-bank-insights-built-in",
+      "kind": "spec",
+      "name": "app:react-bank-insights-built",
+      "description": "2 checks in tests/e2e/app/react-bank-insights-built-in.spec.ts; seconds",
+      "summary": "The bank's helpers: customers, money, a run key no other test (or other copy of this one) has, and money as pages print it.",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/react-bank-insights-built-in.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/e2e/app/react-bank-insights-built-in.spec.ts",
+      "testCount": 2,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
       "id": "spec-app-react-bank-insights-flow",
       "kind": "spec",
       "name": "app:react-bank-insights-flow",
@@ -2726,7 +2746,7 @@
       "id": "spec-infra-argocd",
       "kind": "spec",
       "name": "infra:argocd",
-      "description": "14 checks in tests/e2e/infra/argocd.spec.ts; under a minute",
+      "description": "15 checks in tests/e2e/infra/argocd.spec.ts; under a minute",
       "summary": "The guard on ArgoCD in the local cluster (2026-12-26): the vendored manifest is the release it says it is, the GitHub canary never installs it, and its first password is never printed.",
       "area": "infra",
       "runner": "playwright",
@@ -2735,7 +2755,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/argocd.spec.ts",
-      "testCount": 14,
+      "testCount": 15,
       "maxShards": 2,
       "needsApp": true,
       "tags": [
@@ -3066,7 +3086,7 @@
       "id": "spec-infra-render-blueprint",
       "kind": "spec",
       "name": "infra:render-blueprint",
-      "description": "4 checks in tests/e2e/infra/render-blueprint.spec.ts; under a minute",
+      "description": "5 checks in tests/e2e/infra/render-blueprint.spec.ts; under a minute",
       "summary": "The guard on render.yaml, the blueprint of the three free services on Render (md/plans/insights-service-plan.md, 8.1): the test runner, the website and the Insights service.",
       "area": "infra",
       "runner": "playwright",
@@ -3075,7 +3095,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/render-blueprint.spec.ts",
-      "testCount": 4,
+      "testCount": 5,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -4867,6 +4887,26 @@
       ]
     },
     {
+      "id": "suite-app-react-bank-insights-built-in-insights-counted-by-the-bank-itself",
+      "kind": "suite",
+      "name": "app:react-bank-insights-built > counted-by",
+      "description": "2 checks in \"Insights counted by the bank itself\"; seconds",
+      "title": "Insights counted by the bank itself",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/app/react-bank-insights-built-in.spec.ts"
+      ],
+      "grep": "Insights counted by the bank itself",
+      "path": "tests/e2e/app/react-bank-insights-built-in.spec.ts",
+      "testCount": 2,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
       "id": "suite-app-react-bank-insights-flow-insights-ui-only",
       "kind": "suite",
       "name": "app:react-bank-insights-flow > ui-only",
@@ -5864,7 +5904,7 @@
       "id": "suite-infra-argocd-argocd-in-the-kind-cluster-guard",
       "kind": "suite",
       "name": "infra:argocd > argo-cd",
-      "description": "14 checks in \"ArgoCD in the kind cluster (guard)\"; under a minute",
+      "description": "15 checks in \"ArgoCD in the kind cluster (guard)\"; under a minute",
       "title": "ArgoCD in the kind cluster (guard)",
       "area": "infra",
       "runner": "playwright",
@@ -5873,7 +5913,7 @@
       ],
       "grep": "ArgoCD in the kind cluster \\(guard\\)",
       "path": "tests/e2e/infra/argocd.spec.ts",
-      "testCount": 14,
+      "testCount": 15,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -6344,7 +6384,7 @@
       "id": "suite-infra-render-blueprint-the-render-blueprint-guard",
       "kind": "suite",
       "name": "infra:render-blueprint > guard",
-      "description": "4 checks in \"The Render blueprint (guard)\"; under a minute",
+      "description": "5 checks in \"The Render blueprint (guard)\"; under a minute",
       "title": "The Render blueprint (guard)",
       "area": "infra",
       "runner": "playwright",
@@ -6353,7 +6393,7 @@
       ],
       "grep": "The Render blueprint \\(guard\\)",
       "path": "tests/e2e/infra/render-blueprint.spec.ts",
-      "testCount": 4,
+      "testCount": 5,
       "maxShards": 1,
       "needsApp": true,
       "tags": [

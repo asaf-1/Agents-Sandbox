@@ -65,8 +65,8 @@ resource "kind_cluster" "this" {
       content {
         role = node.value.role
 
-        # ingress-nginx schedules its controller only onto a node carrying
-        # ingress-ready=true (kind/kind-config.yaml says why).
+        # The front door runs only on a node carrying ingress-ready=true
+        # (kind/kind-config.yaml says why).
         labels = lookup(node.value, "labels", null)
 
         dynamic "extra_port_mappings" {

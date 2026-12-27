@@ -24,13 +24,10 @@ test-runner/src/knowledge-base.json
 # compared byte for byte by the suite; Prettier would rewrap its descriptions.
 bank/schema.graphql
 
-# Vendored, not ours. ingress-nginx/deploy.yaml is upstream's manifest, copied
-# in unchanged, and its SHA256 is recorded in ingress-nginx/VERSION.md so the
-# exact bytes can be checked against the release. Formatting it would change
-# those bytes and make the recorded checksum a lie.
-ingress-nginx/deploy.yaml
-
-# ArgoCD's own manifest, vendored the same way (argocd/VERSION.md).
+# Vendored, not ours. ArgoCD's own manifest is copied in unchanged, and its
+# SHA256 is recorded in argocd/VERSION.md so the exact bytes can be checked
+# against the release. Formatting it would change those bytes and make the
+# recorded checksum a lie.
 argocd/install.yaml
 
 # The Sealed Secrets controller's manifest, vendored too (sealed-secrets/VERSION.md),

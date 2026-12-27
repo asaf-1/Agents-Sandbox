@@ -15,7 +15,7 @@ resources:
 # commit id, in quotes.
 images:
   - name: ghcr.io/asaf-1/sandbox-bank
-    newTag: &version "1fb98d854b000da2ff7953d31205de49af861e3a"
+    newTag: &version "5053f8bd1adb899edd9519fb8ee47a5087f896a4"
   - name: ghcr.io/asaf-1/sandbox-insights
     newTag: *version
 

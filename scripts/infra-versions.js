@@ -20,7 +20,7 @@
 //
 // Never changed, only reported: .github/workflows/pr-validation.yml (kept by
 // hand), @axe-core/playwright (pinned on purpose), npm major versions, GitHub
-// Actions versions, the vendored ingress-nginx, ArgoCD and Sealed Secrets manifests,
+// Actions versions, the vendored ArgoCD and Sealed Secrets manifests, Traefik's image,
 // the second cluster's k3s image in k3d/staging.yaml, the Jaeger image in
 // docker-compose.yml, the Python packages in config/python-requirements.txt,
 // and the tools on this PC. Terraform providers stay with Dependabot; this
@@ -59,7 +59,8 @@ const FILES = {
   runnerWorkflow: ".github/workflows/remote-test-runner.yml",
   tfVersions: ["terraform/versions.tf", "terraform-github/versions.tf"],
   tfLock: "terraform/.terraform.lock.hcl",
-  ingress: "ingress-nginx/VERSION.md",
+  // Traefik, the local cluster's front door, pinned by version and digest (report only).
+  traefik: "traefik/deploy.yaml",
   // ArgoCD's vendored manifest (report only).
   argocd: "argocd/VERSION.md",
   // The Sealed Secrets controller's vendored manifest (report only).
@@ -332,9 +333,11 @@ function readPins() {
     }
   }
 
-  // The ingress-nginx version named in its notes file, when there is one.
-  const ingress = fs.existsSync(path.join(ROOT, FILES.ingress))
-    ? read(FILES.ingress).match(/controller-v(\d+\.\d+\.\d+)/)
+  // Traefik's image, the front door: its version and digest.
+  const traefik = fs.existsSync(path.join(ROOT, FILES.traefik))
+    ? read(FILES.traefik).match(
+        /^\s*image: docker\.io\/library\/traefik:v(\d+\.\d+\.\d+)@(sha256:[0-9a-f]{64})$/m,
+      )
     : null;
 
   // The ArgoCD version named in its notes file, when there is one.
@@ -414,7 +417,7 @@ function readPins() {
     },
     npm,
     actions: [...actions.values()],
-    ingress: ingress ? ingress[1] : null,
+    traefik: traefik ? { version: traefik[1], digest: traefik[2] } : null,
     argocd: argocd ? argocd[1] : null,
     sealedSecrets: sealedSecrets ? sealedSecrets[1] : null,
     k3s: k3s ? { version: k3s[1], digest: k3s[2] } : null,
@@ -1347,7 +1350,7 @@ async function planUpdates(pins, { now = Date.now() } = {}) {
     );
   });
 
-  // Report only: GitHub Actions, ingress-nginx, ArgoCD, k3s, Jaeger, the Python packages,
+  // Report only: GitHub Actions, Traefik, ArgoCD, k3s, Jaeger, the Python packages,
   // the tools on this PC.
   await step("GitHub Actions", async () => {
     // Each Action used: report a newer major.
@@ -1362,18 +1365,20 @@ async function planUpdates(pins, { now = Date.now() } = {}) {
       }
     }
   });
-  await step("ingress-nginx", async () => {
-    // No vendored copy: nothing to check.
-    if (!pins.ingress) return;
-    const releases = (await githubReleases("kubernetes/ingress-nginx")).filter(
-      (r) => r.tag.startsWith("controller-v"),
-    );
-    const pick = pickNewest(releases, cooldown);
-    // A newer controller is out.
-    if (pick && compareVersions(pick.version, pins.ingress) > 0) {
+  // Traefik, the local cluster's front door, from its own GitHub releases. A person
+  // moves the version and its image digest together.
+  await step("Traefik", async () => {
+    // Not pinned: nothing to check.
+    if (!pins.traefik) return;
+    const have = pins.traefik.version;
+    const pick = pickNewest(await githubReleases("traefik/traefik"), cooldown);
+    // A newer release is out: for a person; otherwise current.
+    if (pick && compareVersions(pick.version, have) > 0) {
       reportOnly.push(
-        `ingress-nginx controller-v${pins.ingress}: controller-v${pick.version} is out; ${FILES.ingress} says how to re-vendor it.`,
+        `Traefik ${have}: ${pick.version} is out; move it in ${FILES.traefik} by hand, the version with its image digest (traefik/VERSION.md says how).`,
       );
+    } else {
+      current.push(`Traefik ${have}`);
     }
   });
   // ArgoCD, from its own GitHub releases. A person moves it: the manifest is

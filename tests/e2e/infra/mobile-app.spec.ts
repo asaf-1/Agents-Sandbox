@@ -492,7 +492,7 @@ test.describe("The test runner app's quick guards", () => {
   // or git, and the app talks to the runner on this PC only.
   test("the app stays out of the Docker images and git, and calls only the runner on this PC", () => {
     expected(
-      "the root .dockerignore lists mobile-runner; mobile-runner/.gitignore lists /android, /.android-local, /.phone-key (the phone app's signing key) and *.apk; Appium's driver goes to mobile/.appium/, which git ignores; the app's only address is http://127.0.0.1:4300, and src/address.live.ts's is https://agents-playground-test-runner.onrender.com, read only when APP_TARGET is live",
+      "the root .dockerignore lists mobile-runner; mobile-runner/.gitignore lists /android, /.android-local, /.phone-key (the phone app's signing key) and *.apk; Appium's driver goes to mobile/.appium/, which git ignores; the app's only address is http://127.0.0.1:4300, and src/address.live.ts's is https://agents-playground-test-runner.onrender.com, read only when APP_TARGET is live; app.json takes out the permission to draw over other apps",
     );
     expect(entries(".dockerignore"), "no image needs the app").toContain(
       "mobile-runner",
@@ -526,6 +526,13 @@ test.describe("The test runner app's quick guards", () => {
       `http://127.0.0.1:${port}`,
       "agents-playground-test-runner",
     );
+    // React Native adds "Display over other apps" by itself; nothing here
+    // draws over another app, so the build takes it out (2026-12-27).
+    const settings = JSON.parse(read("mobile-runner/app.json")).expo.android;
+    expect(
+      settings.blockedPermissions,
+      "the app never asks to draw over other apps",
+    ).toContain("android.permission.SYSTEM_ALERT_WINDOW");
   });
 
   // The app and the runner are two versions (Part 5 of the runner app's plan).

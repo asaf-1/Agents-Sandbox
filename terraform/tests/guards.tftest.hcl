@@ -459,8 +459,8 @@ run "the_front_door_is_wired_to_a_controller_and_the_old_way_still_works" {
   }
 
   assert {
-    condition     = strcontains(module.app.applied["50-ingress.yaml"], "ingressClassName: nginx")
-    error_message = "The Ingress names no class, so every controller ignores it and the rule looks broken rather than unassigned."
+    condition     = strcontains(module.app.applied["50-ingress.yaml"], "ingressClassName: traefik")
+    error_message = "The Ingress does not name Traefik's class, so the front door ignores it and the rule looks broken rather than unassigned."
   }
 
   assert {
@@ -490,30 +490,52 @@ run "the_front_door_is_wired_to_a_controller_and_the_old_way_still_works" {
   }
 }
 
-# The vendored ingress-nginx file holds ~30 objects and 29 of them live in a
-# namespace the same file creates. Two different things apply it and both can
-# get the order wrong:
+# Traefik's file, the front door. Two different things apply it and both can get
+# the order wrong:
 #
 #   - Terraform applies documents in PARALLEL. Handled by splitting the
-#     namespace into its own resource that the rest depend on - which was NOT
-#     done at first, and the canary failed on 2026-10-17 with
-#     `namespaces "ingress-nginx" not found` on five objects while others in
-#     the same apply succeeded.
-#   - The canary's kind path runs `kubectl apply -f` on the file, which
-#     applies documents in FILE ORDER. That works only while the Namespace is
-#     the first document in it.
+#     namespace into its own resource that the rest depend on, held by a
+#     precondition on module.ingress.kubectl_manifest.traefik_namespace. It
+#     can't be asserted here: the document list comes from a provider data
+#     source, and the providers are mocked in these tests.
+#   - The canary's kind path runs `kubectl apply -f` on the file, which applies
+#     documents in FILE ORDER. That works only while the Namespace is first.
 #
-# This checks the second, because it depends on upstream's file rather than on
-# our code, and a re-vendor could silently reorder it. The Terraform side is
-# held by a precondition on module.ingress.kubectl_manifest.ingress_nginx_namespace, which
-# cannot be asserted here: the document list comes from a provider data source,
-# and the providers are mocked in these tests.
-run "the_vendored_ingress_file_creates_its_namespace_first" {
+# The other checks are silent when they break: an image without its digest can
+# change under the same version; without an address on each Ingress ArgoCD waits
+# for it forever; and the dashboard would be one more open page.
+run "the_front_door_is_pinned_and_its_file_creates_the_namespace_first" {
   command = plan
 
   assert {
-    condition     = strcontains(substr(file("${path.module}/${local.ingress_nginx_path}"), 0, 400), "kind: Namespace")
-    error_message = "The first document in ${local.ingress_nginx_path} is no longer the Namespace. `kubectl apply -f` on that file applies documents in order, so everything after it would be created before the namespace it declares."
+    condition     = length(regexall("(?m)^kind: ", split("\n---\n", local.traefik_file)[0])) == 1 && strcontains(split("\n---\n", local.traefik_file)[0], "kind: Namespace")
+    error_message = "The first document in ${local.traefik_path} is no longer the Namespace. `kubectl apply -f` on that file applies documents in order, so everything after it would be created before the namespace it lives in."
+  }
+
+  assert {
+    condition     = length(regexall("(?m)^\\s*image: docker\\.io/library/traefik:v\\d+\\.\\d+\\.\\d+@sha256:[0-9a-f]{64}\\s*$", local.traefik_file)) == 1
+    error_message = "Traefik's image must name an exact version and its digest, once."
+  }
+
+  assert {
+    condition     = strcontains(local.traefik_file, "--providers.kubernetesingress.ingressendpoint.hostname=")
+    error_message = "Traefik no longer writes an address on each Ingress, so ArgoCD would call the bank and its own screen Progressing forever."
+  }
+
+  assert {
+    condition     = !strcontains(local.traefik_file, "--api")
+    error_message = "Traefik's dashboard is switched on. Nothing here needs it."
+  }
+
+  assert {
+    condition     = strcontains(local.traefik_file, "runAsNonRoot: true") && strcontains(local.traefik_file, "readOnlyRootFilesystem: true") && strcontains(local.traefik_file, "drop: [\"ALL\"]")
+    error_message = "The front door must run without administrator rights, on a read-only file system, with every capability dropped."
+  }
+
+  # Both addresses ask for the class this file creates.
+  assert {
+    condition     = strcontains(file("${path.module}/${local.argocd_dir}/ingress.yaml"), "ingressClassName: traefik")
+    error_message = "ArgoCD's screen does not ask for Traefik, so argocd.localhost would not open."
   }
 }
 

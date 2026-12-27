@@ -34,7 +34,7 @@ images:
     newName: ghcr.io/asaf-1/sandbox-bank
     # In quotes: a commit id made only of digits would be read as a number, and
     # ArgoCD would refuse the whole file.
-    newTag: &version "1fb98d854b000da2ff7953d31205de49af861e3a"
+    newTag: &version "5053f8bd1adb899edd9519fb8ee47a5087f896a4"
   # The Insights service is built from the same commit, so it takes the same line.
   - name: sandbox-insights
     newName: ghcr.io/asaf-1/sandbox-insights

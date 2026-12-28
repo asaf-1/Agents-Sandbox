@@ -106,3 +106,7 @@ terraform-github/*.tfplan
 # The private key that opens the sealed secrets in gitops/ (scripts/seal-secret.js).
 # It lives on the owner's machine only.
 /gitops/.sealing-key/
+
+# Private archives kept in the repo root, at the user's request 2026-12-28. They
+# stay on this machine and are never pushed.
+/*.rar

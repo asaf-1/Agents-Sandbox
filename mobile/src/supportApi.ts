@@ -55,10 +55,3 @@ export function replyToTicket(
     { body },
   );
 }
-
-// Mark a ticket solved.
-export function solveTicket(id: string): Promise<{ ticket: SupportTicket }> {
-  return request(`/api/bank/support/${encodeURIComponent(id)}`, "PATCH", {
-    status: "solved",
-  });
-}

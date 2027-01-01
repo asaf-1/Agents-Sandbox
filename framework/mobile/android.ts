@@ -8,15 +8,29 @@
 import { APP_ID } from "./app";
 import { adb } from "./adb";
 
-// Scrolls the screen's scrolling part, down (or up) only, until the element
-// with this testID is on the screen, and returns it. Android only shows
+// Something on the screen: an element of a page object (framework/mobile/pom),
+// or its testID.
+export type Part = ReturnType<typeof $> | string;
+
+// The selector of a part, and its testID alone (for a message, and for what
+// Android is asked by name). Asking a part for its selector never needs it to be
+// on the screen.
+async function selectorOf(part: Part): Promise<string> {
+  return typeof part === "string" ? `id=${part}` : String(await part.selector);
+}
+export async function testIDOf(part: Part): Promise<string> {
+  return (await selectorOf(part)).replace(/^id=/, "");
+}
+
+// Scrolls the screen's scrolling part, down (or up) only, until this part is
+// on the screen, and returns it. Android only shows
 // Appium what is on the screen, so a line further down must be scrolled to
 // first. Never Android's own UiScrollable.scrollIntoView: it jumps to the top
 // first, and a swipe at the top is a pull-to-refresh, which reloads the
 // screen (found 2026-12-14: Show older's page vanished). Each swipe waits for
 // Android's answer (whether it can scroll further), never the clock.
-export function scrollTo(testID: string, direction: "down" | "up" = "down") {
-  return scrollToSelector(`id=${testID}`, direction);
+export async function scrollTo(part: Part, direction: "down" | "up" = "down") {
+  return scrollToSelector(await selectorOf(part), direction);
 }
 
 // The same for any selector, for something with no testID of its own.
@@ -71,8 +85,8 @@ export async function settled(testID: string): Promise<void> {
 }
 
 // Pulls a screen down from its top, the way a person refreshes it.
-export async function pullDown(testID: string): Promise<void> {
-  const screen = await $(`id=${testID}`);
+export async function pullDown(page: Part): Promise<void> {
+  const screen = await $(await selectorOf(page));
   await driver.execute("mobile: swipeGesture", {
     elementId: screen.elementId,
     direction: "down",
@@ -151,6 +165,28 @@ export const permissionDialog = {
   },
 };
 
+// Waits until Android's own settings are on the screen, after the app opened them.
+// The app is no longer in front a moment before they show; brought back then, the
+// app would end up behind them (found 2027-01-01).
+export async function androidSettingsShown(): Promise<void> {
+  const settings =
+    'android=new UiSelector().packageName("com.android.settings")';
+  await driver.waitUntil(async () => (await $$(settings).length) > 0, {
+    timeoutMsg: "Android's settings never opened",
+  });
+}
+
+// Android's own question over the app ("Delete payee?"): its yes (the right
+// button) and its no.
+export const alertDialog = {
+  get yes() {
+    return $("id=android:id/button1");
+  },
+  get no() {
+    return $("id=android:id/button2");
+  },
+};
+
 // Whether Android's keyboard is open now.
 export function keyboardShown(): Promise<boolean> {
   return driver.isKeyboardShown();
@@ -221,10 +257,15 @@ export async function seenOverKeyboard(
 // `tall`: a form taller than the screen (the bank's Loans, Edit profile), where
 // a person closes the keyboard and scrolls down to each next box first.
 export async function typeDownTheForm(
-  boxes: string[],
-  button: string,
+  formBoxes: Part[],
+  formButton: Part,
   { tall = false }: { tall?: boolean } = {},
 ): Promise<void> {
+  // Their testIDs, for the messages.
+  const button = await testIDOf(formButton);
+  const boxes: string[] = [];
+  for (const box of formBoxes) boxes.push(await testIDOf(box));
+
   // The form is scrolled to first, with the keyboard closed, as a person does;
   // after that nothing is scrolled by hand, unless the form is tall.
   await scrollTo(boxes[0]);

@@ -7,7 +7,9 @@
 //
 //   npm run test:mobile          the emulator runs with no window
 //   npm run test:mobile:headed   the emulator's window is shown
-//   npm run test:mobile -- --spec tests/mobile/<file>.spec.ts   one file
+//   npm run test:mobile:smoke, :sanity, :functional   one type of test alone
+//                                (the folders in tests/mobile/), and :headed
+//   npm run test:mobile -- --spec tests/mobile/<folder>/<file>.spec.ts   one file
 //   npm run test:mobile:py       the Python phone tests (Part 6): Appium
 //                                started here, then pytest with
 //                                config/pytest-mobile.ini (and :headed)
@@ -713,7 +715,8 @@ async function runPythonTests(passOn) {
 
   // 6. The tests, after a fresh log folder: WebdriverIO, or with --py
   // Appium and pytest. Anything else on the command line goes to them, so one
-  // file runs alone: npm run test:mobile -- --spec tests/mobile/transfer.spec.ts
+  // file runs alone: npm run test:mobile -- --spec
+  // tests/mobile/functional/positive/transfer.spec.ts
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   const testStart = Date.now();

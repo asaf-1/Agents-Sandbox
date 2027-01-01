@@ -12,13 +12,13 @@ accounts and seeded defects, and serves as a system under test for native mobile
 
 Five tabs along the bottom:
 
-| Tab          | What it holds                                                                                                                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Home**     | The total balance, each account and its transactions, recent activity, the notifications bell; pull down to refresh                                                                                    |
-| **Pay**      | Send money (with a check before sending and a receipt), pay a bill (payees, scheduled payments, recent payments), money requests (ask, pay, decline)                                                   |
-| **Cards**    | Order a debit card, see its details, freeze and unfreeze it                                                                                                                                            |
-| **Practice** | The seeded defects: turn one on, then find it in the app; a filter for the ones on now, and one button to turn them all off                                                                            |
-| **More**     | Loans (a live quote, then ask), Insights, crypto (markets, a coin's chart, buy and sell, portfolio, wallet), the shop (products, cart, orders), support, profile, settings, devices, practice progress |
+| Tab          | What it holds                                                                                                                                                                                                                                      |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Home**     | The total balance, each account and its transactions, recent activity, the notifications bell; pull down to refresh                                                                                                                                |
+| **Pay**      | Send money (with a check before sending and a receipt), pay a bill (payees, scheduled payments, recent payments), money requests (ask, pay, decline)                                                                                               |
+| **Cards**    | Order a debit card, see its details, freeze and unfreeze it                                                                                                                                                                                        |
+| **Practice** | The seeded defects: turn one on, then find it in the app; a filter for the ones on now, and one button to turn them all off                                                                                                                        |
+| **More**     | Loans (a live quote, then ask), Insights, crypto (markets, a coin's chart, buy and sell, portfolio, wallet), the shop (products, cart, orders), support (ask, and reply until staff mark it solved), profile, settings, devices, practice progress |
 
 The app implements 29 of the web application's 43 pages. The remaining 14 are staff and
 developer pages (back office, users, audit, GraphQL, API keys) and are intentionally
@@ -97,7 +97,21 @@ npm run test:mobile
   <sub>A real run of the tests on the emulator, at double speed.</sub>
 </p>
 
-The 37 tests (`tests/mobile/*.spec.ts`) cover:
+The suite has 80 tests, organized by type in `tests/mobile/`:
+
+| Suite                 | Tests | Scope                                                                                     |
+| --------------------- | ----- | ----------------------------------------------------------------------------------------- |
+| `smoke`               | 9     | Every screen opens with each part in place and no error; one test per section of the app  |
+| `sanity`              | 34    | Every button, switch, choice and link responds as labeled; one test per screen            |
+| `functional/positive` | 12    | User journeys that succeed                                                                |
+| `functional/negative` | 11    | Refusals, an unreachable or incompatible backend, and the seeded defects                  |
+| `non-functional`      | 14    | Device behavior: keyboard, Back button, rotation, background, permissions, screen readers |
+
+Each of the 34 screens has one page object in `framework/mobile/pom/`, shared by every test that
+uses it. Static checks on every pull request verify that each screen has a page object, a smoke test
+and a sanity test, that no test looks up an element itself, and that every element id exists in the app.
+
+The functional and non-functional tests cover:
 
 | Area             | What the tests check                                                                                                      |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -136,18 +150,19 @@ Prerequisites:
 
 Then:
 
-| Command                                                     | What it does                                            |
-| ----------------------------------------------------------- | ------------------------------------------------------- |
-| `npm run test:mobile`                                       | The phone tests, with the emulator in the background    |
-| `npm run test:mobile:headed`                                | The same, with the emulator's window on screen to watch |
-| `npm run test:mobile -- --spec tests/mobile/<file>.spec.ts` | One test file                                           |
-| `npm run test:mobile:py` (or `test:mobile:py:headed`)       | The 3 Python phone tests                                |
+| Command                                                              | What it does                                            |
+| -------------------------------------------------------------------- | ------------------------------------------------------- |
+| `npm run test:mobile`                                                | The phone tests, with the emulator in the background    |
+| `npm run test:mobile:headed`                                         | The same, with the emulator's window on screen to watch |
+| `npm run test:mobile:smoke` (or `:sanity`, `:functional`)            | One type of test                                        |
+| `npm run test:mobile -- --spec tests/mobile/<folder>/<file>.spec.ts` | One test file                                           |
+| `npm run test:mobile:py` (or `test:mobile:py:headed`)                | The 3 Python phone tests                                |
 
 The first run installs the app's packages (in `mobile/`, never the root's) and
 Appium's Android driver, and builds the app: a few minutes. After that, a
 rebuild after an app change takes about a minute and a half (three when
-`app.json` changed), and all 37 tests about 15 minutes on a running emulator
-(measured 2026-12-20). The Python tests
+`app.json` changed), and all 80 tests about 25 minutes (2027-01-01:
+smoke and sanity together 13, the rest about 12). The Python tests
 need the repo's Python set up once (`npm run py:setup`); the first run then
 installs their pinned packages (`config/python-mobile-requirements.txt`, every
 file checked by its SHA256) into `.venv`. Logs go to `.artifacts/mobile/`.
@@ -172,23 +187,24 @@ uses. Every other build, and so every test, has the PC's address
 
 ## Source layout
 
-| Part                    | Where                                                                      |
-| ----------------------- | -------------------------------------------------------------------------- |
-| The app                 | `mobile/` (its own `package.json`; Expo, React Native)                     |
-| Its screens             | `mobile/src/screens/`                                                      |
-| The website's page list | `mobile/src/webPages.ts`                                                   |
-| Tests                   | `tests/mobile/*.spec.ts`, and `tests/mobile/test_phone.py` in Python       |
-| Screens and helpers     | `framework/mobile/` (the WebdriverIO settings, the bank, the result block) |
-| Python helpers          | `framework/python/mobile_fixtures.py`, `config/pytest-mobile.ini`          |
-| The run script          | `scripts/mobile/test.js`                                                   |
-| The gate's quick checks | `tests/e2e/infra/mobile-app.spec.ts`                                       |
+| Part                    | Where                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| The app                 | `mobile/` (its own `package.json`; Expo, React Native)                                       |
+| Its screens             | `mobile/src/screens/`                                                                        |
+| The website's page list | `mobile/src/webPages.ts`                                                                     |
+| Tests                   | `tests/mobile/`, one folder per type, and `tests/mobile/test_phone.py` in Python             |
+| Page objects            | `framework/mobile/pom/`, one per screen                                                      |
+| Helpers                 | `framework/mobile/` (the WebdriverIO settings, the bank, the shared steps, the result block) |
+| Python helpers          | `framework/python/mobile_fixtures.py`, `config/pytest-mobile.ini`                            |
+| The run script          | `scripts/mobile/test.js`                                                                     |
+| The gate's quick checks | `tests/e2e/infra/mobile-app.spec.ts`, `screen-tests.spec.ts`                                 |
 
 ## Scope and constraints
 
 - It is never on the pull-request gate or the post-merge runs: an emulator is
   too heavy for them. It runs on your PC, or on GitHub when someone presses
-  Run on the test runner's Mobile heading (Mobile Test, about 20 minutes;
-  Mobile Python Test, about 13: most of it is building the app and starting
+  Run on the test runner's Mobile heading (Mobile Test, about 20 minutes; Mobile
+  Smoke Test, Mobile Sanity Test, and Mobile Python Test, about 13: most of it is building the app and starting
   the emulator on a fresh machine). The gate only reads a few files, in
   seconds: every website page is in the app's list (a screen or web only),
   every address the app calls is in the bank's API, only the live build has the

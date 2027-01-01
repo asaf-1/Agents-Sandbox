@@ -270,11 +270,12 @@ test.describe("Test runner suites (guard)", () => {
 
   // The phone app's tests (tests/mobile) have a heading of their own (Asaf,
   // 2026-12-14: "it need to be his own category yes"): every phone test file
-  // lands in its suite by itself, and each suite runs the same script as
-  // npm run test:mobile, never a browser or a deployed address.
+  // lands in its suite by itself, by the folder of its type (2027-01-01), and
+  // each suite runs the same script as npm run test:mobile, never a browser or a
+  // deployed address.
   test("each phone test file belongs to exactly one Mobile suite, the counts add up, and each runs npm run test:mobile's script", async () => {
     expected(
-      "every tests/mobile *.spec.ts is in group-mobile and every test_*.py in group-mobile-python; both under Mobile; their counts are every it( and def test_; each runs scripts/mobile/test.js (--py for Python) with no app served",
+      "every tests/mobile *.spec.ts is in the suite of its folder (smoke, sanity, or functional for the rest) and every test_*.py in group-mobile-python; all under Mobile; their counts are every it( and def test_; each runs scripts/mobile/test.js with its --suite (--py for Python) and no app served",
     );
     const flows = readCatalog().flows as {
       id: string;
@@ -283,13 +284,24 @@ test.describe("Test runner suites (guard)", () => {
       testCount: number;
       needsApp: boolean;
       runner: string;
+      suite?: string;
     }[];
-    const suites = ["group-mobile", "group-mobile-python"].map((id) =>
+    // Each suite, and the folders whose files are its own.
+    const owns: Record<string, RegExp> = {
+      "group-mobile": /^tests\/mobile\/(functional|non-functional)\/.*\.ts$/,
+      "group-mobile-smoke": /^tests\/mobile\/smoke\/.*\.ts$/,
+      "group-mobile-sanity": /^tests\/mobile\/sanity\/.*\.ts$/,
+      "group-mobile-python": /\.py$/,
+    };
+    const suites = Object.keys(owns).map((id) =>
       flows.find((flow) => flow.id === id)!,
     );
-    const files = readdirSync("tests/mobile")
-      .filter((file) => /\.spec\.ts$|^test_\w+\.py$/.test(file))
-      .map((file) => `tests/mobile/${file}`);
+    const files = readdirSync("tests/mobile", {
+      recursive: true,
+      encoding: "utf8",
+    })
+      .map((file) => `tests/mobile/${file.replaceAll("\\", "/")}`)
+      .filter((file) => /\.spec\.ts$|\/test_\w+\.py$/.test(file));
     fact("phone test files", files.length);
 
     await test.step("each file in exactly one suite, by its kind", () => {
@@ -298,35 +310,37 @@ test.describe("Test runner suites (guard)", () => {
         expect(
           owners.map((suite) => suite.id),
           `${file} belongs to one phone suite`,
-        ).toEqual([
-          file.endsWith(".py") ? "group-mobile-python" : "group-mobile",
-        ]);
+        ).toEqual(Object.keys(owns).filter((id) => owns[id].test(file)));
+        expect(owners, `${file} is in the folder of a type`).toHaveLength(1);
       }
     });
 
-    await test.step("both under the Mobile heading", () => {
+    await test.step("all under the Mobile heading", () => {
       for (const suite of suites) {
         expect(suite.category, `${suite.id} is under Mobile`).toBe("mobile");
       }
     });
 
     await test.step("the counts are every phone test", () => {
-      const count = (pattern: RegExp, wanted: (file: string) => boolean) =>
-        files
-          .filter(wanted)
+      for (const suite of suites) {
+        const tests = files
+          .filter((file) => owns[suite.id].test(file))
           .reduce(
             (total, file) =>
-              total + (readFileSync(file, "utf8").match(pattern) || []).length,
+              total +
+              (
+                readFileSync(file, "utf8").match(
+                  file.endsWith(".py")
+                    ? /^\s*def test_\w+\s*\(/gm
+                    : /^\s*it\(\s*["'`]/gm,
+                ) || []
+              ).length,
             0,
           );
-      const typescript = count(/^\s*it\(\s*["'`]/gm, (f) => f.endsWith(".ts"));
-      const python = count(/^\s*def test_\w+\s*\(/gm, (f) => f.endsWith(".py"));
-      fact("ts / py", `${typescript} / ${python}`);
-      expect(suites[0].testCount, "every WebdriverIO phone test").toBe(
-        typescript,
-      );
-      expect(suites[1].testCount, "every Python phone test").toBe(python);
-      expect(typescript, "there are phone tests").toBeGreaterThan(0);
+        fact(suite.id, tests);
+        expect(tests, `${suite.id} has tests`).toBeGreaterThan(0);
+        expect(suite.testCount, `${suite.id}'s count`).toBe(tests);
+      }
     });
 
     await test.step("each runs scripts/mobile/test.js, with Node and no shell, and no app served", () => {
@@ -336,7 +350,7 @@ test.describe("Test runner suites (guard)", () => {
         expect(argv, `${suite.id}'s command`).toEqual(
           suite.runner === "appium-python"
             ? ["mobile-test", "--py"]
-            : ["mobile-test"],
+            : ["mobile-test", "--suite", suite.suite],
         );
         expect(
           args[0].replace(/\\/g, "/"),

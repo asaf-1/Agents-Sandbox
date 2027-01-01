@@ -2,15 +2,17 @@
 // `npm run test:mobile` (scripts/mobile/test.js), which first makes sure the
 // emulator is up and the app is built, then starts WebdriverIO with this file.
 //
-// Before the tests: a fresh bank of this run's own, and the phone's
+// Before the tests: a fresh bank of this run's own with its Insights service,
+// and the phone's
 // 127.0.0.1:4173 (the app's bank address) forwarded to it with `adb reverse`.
-// After the tests: the forward removed and the bank stopped. Appium itself is
+// After the tests: the forward removed, the bank and the service stopped. Appium itself is
 // started and stopped by WebdriverIO's Appium service.
 
 // Paths.
 import path from "node:path";
 // adb and the phone's forward to the bank, a clean screen, the app's id, the
-// run's own bank, and the [RESULT] block.
+// run's own bank and its Insights service, and the [RESULT] block.
+import { startInsightsServer } from "../helpers/insightsServer";
 import { PHONE_BANK_PORT, adb, forwardBank } from "./adb";
 import { startOnCleanScreen } from "./android";
 import { APP_ID } from "./app";
@@ -32,8 +34,9 @@ const APK = path.join(
 );
 const OUT = path.join(ROOT, ".artifacts", "mobile");
 
-// Stops this run's bank (set by onPrepare).
+// Stop this run's bank and its Insights service (set by onPrepare).
 let stopBank: (() => Promise<void>) | null = null;
+let stopInsights: (() => Promise<void>) | null = null;
 
 // The emulator and the app just built. testIDs are plain resource-ids (no
 // package prefix), so Appium must not add one to "id=" lookups. Written as its own
@@ -55,6 +58,17 @@ export const config: WebdriverIO.Config = {
   // One emulator, so one test file at a time.
   runner: "local",
   specs: ["../../tests/mobile/**/*.spec.ts"],
+  // The same files by type, for one type alone: npm run test:mobile:smoke,
+  // test:mobile:sanity, and test:mobile:functional (the journeys, the refusals
+  // and how the app behaves on a phone).
+  suites: {
+    smoke: ["../../tests/mobile/smoke/**/*.spec.ts"],
+    sanity: ["../../tests/mobile/sanity/**/*.spec.ts"],
+    functional: [
+      "../../tests/mobile/functional/**/*.spec.ts",
+      "../../tests/mobile/non-functional/**/*.spec.ts",
+    ],
+  },
   maxInstances: 1,
 
   // Appium on this PC only, started by the Appium service below.
@@ -82,9 +96,18 @@ export const config: WebdriverIO.Config = {
   outputDir: OUT,
   waitforTimeout: 15_000,
 
-  // Before any test: the run's own bank, and the phone pointed at it.
+  // Before any test: the run's own bank, with the service that counts Insights
+  // (without it the app can only say that Insights can't answer), and the phone
+  // pointed at the bank.
   onPrepare: async () => {
-    const bank = await startBankServer();
+    const insights = await startInsightsServer();
+    stopInsights = insights.stop;
+    const bank = await startBankServer({
+      settings: {
+        INSIGHTS_URL: insights.baseURL,
+        INSIGHTS_SECRET: insights.secret,
+      },
+    });
     stopBank = bank.stop;
     process.env.MOBILE_BANK_URL = bank.baseURL;
     forwardBank(bank.port);
@@ -93,7 +116,7 @@ export const config: WebdriverIO.Config = {
     );
   },
 
-  // After every test: the forward removed and the bank stopped.
+  // After every test: the forward removed, the bank and the service stopped.
   onComplete: async () => {
     try {
       adb("reverse", "--remove", `tcp:${PHONE_BANK_PORT}`);
@@ -101,6 +124,7 @@ export const config: WebdriverIO.Config = {
       // The emulator may already be gone.
     }
     if (stopBank) await stopBank();
+    if (stopInsights) await stopInsights();
   },
 
   // Before a file's first test, in both apps' runs: nothing left on the screen.

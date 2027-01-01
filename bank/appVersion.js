@@ -38,7 +38,7 @@ function older(a, b) {
 }
 
 // The oldest version from BANK_OLDEST_APP_VERSION, which only the phone test's
-// own bank sets (tests/mobile/app-version.spec.ts), else the default. A value
+// own bank sets (tests/mobile/functional/negative/app-version.spec.ts), else the default. A value
 // not like 1.2.3 stops the bank at start with a sentence, never a guess.
 function readOldest() {
   const fromEnv = String(process.env.BANK_OLDEST_APP_VERSION || "").trim();

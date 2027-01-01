@@ -343,6 +343,8 @@ When the phone app changes (`mobile/`, `framework/mobile/`, `tests/mobile/`, `sc
 npm.cmd run test:mobile
 ```
 
+All 80 take about 25 minutes. One type of test: `npm.cmd run test:mobile:smoke`, `test:mobile:sanity` or `test:mobile:functional`.
+
 For workflow YAML, use a locally available Actionlint binary or the already-cached image. Do not download a tool without approval.
 
 ```powershell

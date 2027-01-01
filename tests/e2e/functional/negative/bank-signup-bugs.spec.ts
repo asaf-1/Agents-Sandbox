@@ -31,7 +31,7 @@ import { BankApi } from "../../../../framework/api/BankApi";
 // signup"). Each is armed for one run key only and touches only the account of
 // whoever armed it. Every test makes its own people, and shows the bug with the
 // run key and the right answer without it. First through the bank's API, then on
-// the website; in the phone app: tests/mobile/signup-bugs.spec.ts.
+// the website; in the phone app: tests/mobile/functional/negative/signup-bugs.spec.ts.
 
 // Opens a browser of its own for each person: their cookies are theirs.
 const test = base.extend<{ visitor: () => Promise<APIRequestContext> }>({

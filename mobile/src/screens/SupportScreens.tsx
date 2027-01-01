@@ -1,7 +1,7 @@
 // Support: the customer's tickets and opening a new one, then one ticket
-// with its messages, a reply box, and Mark solved. Staff answer on the
-// website. testIDs as on the website's support pages
-// (web/src/pages/SupportPage.tsx, TicketPage.tsx).
+// with its messages and a reply box. Staff answer and mark it solved on the
+// website: the bank takes that from staff only. testIDs as on the website's
+// support pages (web/src/pages/SupportPage.tsx, TicketPage.tsx).
 
 // React's state, the phone's parts, navigation, and the icons.
 import { useState } from "react";
@@ -12,12 +12,7 @@ import {
   type RouteProp,
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import {
-  CircleCheckBig,
-  LifeBuoy,
-  MessageCirclePlus,
-  Reply,
-} from "lucide-react-native";
+import { LifeBuoy, MessageCirclePlus, Reply } from "lucide-react-native";
 // The bank's calls, the loader, dates, the shared parts, the look.
 import { BankError } from "../api";
 import {
@@ -25,7 +20,6 @@ import {
   listTickets,
   openTicket,
   replyToTicket,
-  solveTicket,
 } from "../supportApi";
 import { useLoad } from "../useLoad";
 import { longDay } from "../money";
@@ -152,12 +146,12 @@ export function TicketScreen() {
   );
   // The reply being typed, and its problem.
   const [reply, setReply] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   // Send the reply; the answer is the ticket with it.
   async function send() {
-    setBusy("reply");
+    setBusy(true);
     setProblem(null);
     try {
       setData(await replyToTicket(ticketId, reply.trim()));
@@ -165,21 +159,7 @@ export function TicketScreen() {
     } catch (caught) {
       setProblem(caught instanceof BankError ? caught.message : String(caught));
     } finally {
-      setBusy(null);
-    }
-  }
-
-  // Mark it solved.
-  async function solve() {
-    if (!data) return;
-    setBusy("solve");
-    try {
-      const { ticket } = await solveTicket(ticketId);
-      setData({ ...data, ticket });
-    } catch (caught) {
-      setProblem(caught instanceof BankError ? caught.message : String(caught));
-    } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
 
@@ -219,7 +199,7 @@ export function TicketScreen() {
             </View>
           ))}
 
-          {/* Reply, or mark it solved. */}
+          {/* Reply, until staff mark it solved. */}
           {ticket.status !== "solved" ? (
             <>
               <Field
@@ -235,16 +215,8 @@ export function TicketScreen() {
                 testID="ticket-send"
                 title="Send reply"
                 icon={Reply}
-                busy={busy === "reply"}
+                busy={busy}
                 onPress={send}
-              />
-              <Button
-                testID="ticket-solve"
-                title="Mark solved"
-                kind="ghost"
-                icon={CircleCheckBig}
-                busy={busy === "solve"}
-                onPress={solve}
               />
             </>
           ) : (

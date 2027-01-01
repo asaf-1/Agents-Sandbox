@@ -6,6 +6,8 @@ const { hashSeed, seededRandom } = require("./market");
 const { notify } = require("./notify");
 // The error for an Idempotency-Key reused with a different request.
 const { IdempotencyMismatchError } = require("./idempotency");
+// The planted race bug's wait for the other transfer.
+const { waitForTheOther } = require("./raceWindow");
 
 // Data access for money: accounts, transfers and their transactions. Amounts
 // are whole cents. A balance only changes in a statement that checks and
@@ -42,9 +44,6 @@ function starterAccountsFor(seed) {
 }
 // A customer may hold at most 10 accounts.
 const MAX_ACCOUNTS = 10;
-// How long the planted race bug waits between reading a balance and writing
-// it, so two transfers sent together reliably both pass the check.
-const RACE_WINDOW_MS = 250;
 
 // Thrown when the balance does not cover a payment, and for an eleventh
 // account.
@@ -416,7 +415,7 @@ async function transfer(
     if (cents(rows[0].balance_cents) < amountCents) {
       throw new InsufficientFundsError("insufficient funds");
     }
-    await new Promise((resolve) => setTimeout(resolve, RACE_WINDOW_MS));
+    await waitForTheOther(`transfer from ${from.id}`);
   }
 
   // The move itself, in one transaction.

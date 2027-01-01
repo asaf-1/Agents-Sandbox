@@ -126,6 +126,7 @@
         "tests/e2e/functional/negative/bank-signup-bugs.spec.ts",
         "tests/backend/api/bank-insights-bugs-api.spec.ts",
         "tests/backend/api/bank-money-bugs-api.spec.ts",
+        "tests/backend/api/bank-race-window.spec.ts",
         "tests/backend/api/bank-signup-bugs-api.spec.ts"
       ],
       "maxShards": 2,

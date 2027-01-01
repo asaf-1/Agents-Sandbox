@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 512,
-    "specFiles": 293,
-    "e2eTests": 980,
+    "flows": 513,
+    "specFiles": 294,
+    "e2eTests": 981,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15,
@@ -67,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 980,
+      "testCount": 981,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -220,11 +220,12 @@
         "tests/e2e/functional/negative/bank-signup-bugs.spec.ts",
         "tests/backend/api/bank-insights-bugs-api.spec.ts",
         "tests/backend/api/bank-money-bugs-api.spec.ts",
+        "tests/backend/api/bank-race-window.spec.ts",
         "tests/backend/api/bank-signup-bugs-api.spec.ts"
       ],
       "grep": null,
       "path": null,
-      "testCount": 56,
+      "testCount": 57,
       "maxShards": 2,
       "needsApp": true,
       "tags": [
@@ -1391,6 +1392,26 @@
       ],
       "grep": null,
       "path": "tests/backend/api/bank-order-bugs.spec.ts",
+      "testCount": 1,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "app"
+      ]
+    },
+    {
+      "id": "spec-app-bank-race-window",
+      "kind": "spec",
+      "name": "app:bank-race-window",
+      "description": "1 check in tests/backend/api/bank-race-window.spec.ts; seconds",
+      "summary": "The planted race bugs (two transfers at once, two people buying the last item) need two requests to read the same old number.",
+      "area": "app",
+      "runner": "playwright",
+      "specs": [
+        "tests/backend/api/bank-race-window.spec.ts"
+      ],
+      "grep": null,
+      "path": "tests/backend/api/bank-race-window.spec.ts",
       "testCount": 1,
       "maxShards": 1,
       "needsApp": true,

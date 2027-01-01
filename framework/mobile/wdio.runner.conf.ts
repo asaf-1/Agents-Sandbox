@@ -39,6 +39,17 @@ const runnerAndroid = {
 export const config: WebdriverIO.Config = {
   ...bankApp,
   specs: ["../../tests/mobile-runner/**/*.spec.ts"],
+  // The same files by type, for one type alone: npm run
+  // test:mobile:runner:smoke, :sanity and :functional (the journeys, the
+  // refusals and how the app behaves on a phone).
+  suites: {
+    smoke: ["../../tests/mobile-runner/smoke/**/*.spec.ts"],
+    sanity: ["../../tests/mobile-runner/sanity/**/*.spec.ts"],
+    functional: [
+      "../../tests/mobile-runner/functional/**/*.spec.ts",
+      "../../tests/mobile-runner/non-functional/**/*.spec.ts",
+    ],
+  },
   capabilities: [runnerAndroid],
   onPrepare: undefined,
   onComplete: undefined,

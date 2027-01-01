@@ -6,14 +6,15 @@ import { scrollTo, type Part } from "./android";
 import { step } from "./resultBlock";
 import { Tabs } from "./pom/shell/Tabs";
 
-// The app's spinner, on any screen: every screen shows one while it asks the
-// bank, with a testID that ends in "-loading".
-const SPINNER = 'android=new UiSelector().resourceIdMatches(".*-loading")';
+// The app's spinner, on any screen: every screen shows one while it asks its
+// server, with a testID that ends in "-loading" in the bank's app and is "loading"
+// in the Test Runner app.
+const SPINNER = 'android=new UiSelector().resourceIdMatches("(.*-)?loading")';
 
 // A screen object: its whole page, as every one has.
 export type AnyPage = { page: Exclude<Part, string> };
 
-// Waits until a screen is open and no longer asks the bank, so what is looked
+// Waits until a screen is open and no longer asks its server, so what is looked
 // for next is there without a wait, and nothing above it is scrolled past.
 export async function isOpen(name: string, screen: AnyPage): Promise<void> {
   await expect(screen.page).toBeDisplayed({ message: `${name} is open` });

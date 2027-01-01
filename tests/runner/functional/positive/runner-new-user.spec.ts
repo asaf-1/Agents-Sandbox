@@ -33,7 +33,7 @@ import { UsersPage } from "../../../../framework/runner/pom/UsersPage";
 // another day (Asaf, 2026-12-20: "the create new user e2e workflow and other
 // scenarios"). Each test has a runner of its own, set up like the live one: only
 // invited people, and an owner whose account is in the runner's settings. The
-// same in the phone app: tests/mobile-runner/new-user.spec.ts. Accounts kept in a
+// same in the phone app: tests/mobile-runner/functional/positive/new-user.spec.ts. Accounts kept in a
 // database: runner-accounts-website.spec.ts. The form
 // filled in wrong: runner-new-user-negative.spec.ts.
 

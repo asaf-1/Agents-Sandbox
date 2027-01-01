@@ -276,7 +276,7 @@ function readPort(problems) {
 }
 
 // TR_OLDEST_APP_VERSION: the oldest phone app served. Only the phone tests' own
-// runners set it (tests/mobile-runner/app-version.spec.ts); everywhere else it is
+// runners set it (tests/mobile-runner/functional/negative/app-version.spec.ts); everywhere else it is
 // the version written in app-version.js.
 function readOldestAppVersion(problems) {
   const oldest = env("TR_OLDEST_APP_VERSION");

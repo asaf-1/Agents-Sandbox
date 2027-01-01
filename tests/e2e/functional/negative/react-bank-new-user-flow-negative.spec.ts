@@ -17,7 +17,7 @@ import { SignUpPage } from "../../../../framework/pom/auth/SignUpPage";
 // workflow and other scenarios"). The same is tested in the bank's phone app
 // (tests/mobile/functional/positive/new-user.spec.ts), on the test runner's website
 // (tests/runner/functional/negative/runner-new-user-negative.spec.ts) and in its app
-// (tests/mobile-runner/new-user.spec.ts). Each field's own rules are in
+// (tests/mobile-runner/functional/negative/new-user-negative.spec.ts). Each field's own rules are in
 // react-bank-accounts.spec.ts and react-bank-profile-form.spec.ts.
 
 test.describe("A new customer (UI only)", { tag: "@ui-only" }, () => {

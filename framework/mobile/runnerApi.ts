@@ -177,9 +177,9 @@ export class RunnerApi {
   async logs(
     account: RunnerAccount,
     id: number,
-  ): Promise<{ name: string; conclusion: string; text: string }[]> {
+  ): Promise<{ id: number; name: string; conclusion: string; text: string }[]> {
     const { jobs } = await this.read<{
-      jobs: { name: string; conclusion: string; text: string }[];
+      jobs: { id: number; name: string; conclusion: string; text: string }[];
     }>(account, `/api/runs/${id}/logs`);
     return jobs;
   }

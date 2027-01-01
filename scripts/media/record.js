@@ -699,7 +699,7 @@ async function tracing(page) {
     process.execPath,
     [
       path.join(ROOT, "scripts", "tracing", "test-traced.js"),
-      "tests/e2e/app/bank-money-bugs.spec.ts",
+      "tests/e2e/functional/negative/bank-money-bugs.spec.ts",
       "-g",
       "bankPayeeIdor",
     ],

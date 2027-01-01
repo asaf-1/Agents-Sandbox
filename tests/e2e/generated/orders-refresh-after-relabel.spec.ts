@@ -23,6 +23,10 @@ import {
   expect,
   expected,
 } from "../../../framework/fixtures/resultBlock";
+/** Names a run key no other test has. */
+import { uniqueRunKey } from "../../../framework/helpers/testData";
+// The bank's API, every call in one place.
+import { BankApi } from "../../../framework/api/BankApi";
 
 test.describe("Orders Refresh", () => {
   // Skipped on purpose (fixme): the healer demo described above.
@@ -33,8 +37,8 @@ test.describe("Orders Refresh", () => {
       "with ordersRefreshLabel armed, the 'Refresh' button reloads the orders and the table stays",
     );
     // Arm the planted HEAL fault for this test only.
-    const runKey = `healer-demo-${Date.now()}`;
-    await page.request.post("/api/test/flags", {
+    const runKey = uniqueRunKey("orders-refresh");
+    await new BankApi(page.request).testHooks.armFlags({
       data: { runKey, flags: { ordersRefreshLabel: "Reload" } },
     });
     await page.goto(`/app/orders?runKey=${runKey}`);

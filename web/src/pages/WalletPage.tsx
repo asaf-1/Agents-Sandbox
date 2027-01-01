@@ -25,10 +25,32 @@ import {
   type SendPreview,
   type SwapPreview,
 } from "../tradingApi";
-// The test's runKey, who is signed in, and the money key.
-import { useRunKey } from "../useAppFlags";
+// The test's runKey and flags, who is signed in, and the money key.
+import { useAppFlags, useRunKey } from "../useAppFlags";
 import { useBankSession } from "../useBankSession";
 import { MONEY_KEY } from "../useMoney";
+
+// The fields each form shows a message under.
+const SEND_FIELDS = ["toAddress", "quantity"];
+const SWAP_FIELDS = ["toSymbol", "quantity"];
+
+// What a refusal says, by field. A refusal about none of the form's fields (not
+// enough coin, a demo account, a memo that is too long) goes under `general`,
+// which the form shows above its button, so the bank's reason is never lost.
+//
+// INTENTIONAL DEFECT (bankWalletSilentRefusal, REPORT): with the flag armed
+// that reason is dropped, so the button seems to do nothing. The page had this
+// bug for real until 2027-01-01.
+function refusalOf(
+  error: Error,
+  fields: string[],
+  silent: boolean,
+): Record<string, string> {
+  const errors = error instanceof ApiError ? fieldErrors(error) : {};
+  if (fields.some((field) => errors[field])) return errors;
+  if (silent && error instanceof ApiError) return errors;
+  return { ...errors, general: Object.values(errors)[0] ?? error.message };
+}
 
 // Wallets: receive an address, send coin to somebody else's, and swap one coin
 // straight into another. None of this touches a bank account -- it is coin
@@ -36,6 +58,8 @@ import { MONEY_KEY } from "../useMoney";
 export function WalletPage() {
   // The runKey, the cache, who is signed in, and their settings.
   const runKey = useRunKey();
+  // The planted bug this page reads.
+  const silent = useAppFlags(runKey)?.bankWalletSilentRefusal ?? false;
   const queryClient = useQueryClient();
   const { account, user, isLoading } = useBankSession();
   const settings = account?.settings;
@@ -75,11 +99,7 @@ export function WalletPage() {
       setSent(null);
     },
     onError: (error: Error) =>
-      setSendErrors(
-        error instanceof ApiError
-          ? fieldErrors(error)
-          : { quantity: error.message },
-      ),
+      setSendErrors(refusalOf(error, SEND_FIELDS, silent)),
   });
 
   // Send it; on success, clear the form, say whether it landed, and refresh.
@@ -103,11 +123,7 @@ export function WalletPage() {
       queryClient.invalidateQueries({ queryKey: MONEY_KEY });
     },
     onError: (error: Error) =>
-      setSendErrors(
-        error instanceof ApiError
-          ? fieldErrors(error)
-          : { toAddress: error.message },
-      ),
+      setSendErrors(refusalOf(error, SEND_FIELDS, silent)),
   });
 
   // --- Swap ---------------------------------------------------------------
@@ -131,11 +147,7 @@ export function WalletPage() {
       setSwapped(null);
     },
     onError: (error: Error) =>
-      setSwapErrors(
-        error instanceof ApiError
-          ? fieldErrors(error)
-          : { quantity: error.message },
-      ),
+      setSwapErrors(refusalOf(error, SWAP_FIELDS, silent)),
   });
 
   // Swap it; on success, clear the amount, say what was swapped, and refresh.
@@ -155,11 +167,7 @@ export function WalletPage() {
       queryClient.invalidateQueries({ queryKey: MONEY_KEY });
     },
     onError: (error: Error) =>
-      setSwapErrors(
-        error instanceof ApiError
-          ? fieldErrors(error)
-          : { quantity: error.message },
-      ),
+      setSwapErrors(refusalOf(error, SWAP_FIELDS, silent)),
   });
 
   // Signed out: the heading and the sign-in card.
@@ -315,6 +323,13 @@ export function WalletPage() {
               </dl>
             )}
 
+            {/* Any other reason the bank gave. */}
+            {sendErrors.general && (
+              <p role="alert" className="callout" data-testid="send-error">
+                {sendErrors.general}
+              </p>
+            )}
+
             {/* Check the address first; once checked, Send it. */}
             <button
               type="submit"
@@ -434,6 +449,13 @@ export function WalletPage() {
                   </dd>
                 </div>
               </dl>
+            )}
+
+            {/* Any other reason the bank gave. */}
+            {swapErrors.general && (
+              <p role="alert" className="callout" data-testid="swap-error">
+                {swapErrors.general}
+              </p>
             )}
 
             {/* See the price first; once priced, Swap it. */}

@@ -1,5 +1,5 @@
 // The sign-in status page's actions (/app/account): the back-office sign-in
-// form and Sign out, for the healing page object in pom/AccountPage.ts.
+// form and Sign out, for the healing page object in pom/you/AccountPage.ts.
 
 // The shape of a page profile.
 import type { PageProfile } from "./types";

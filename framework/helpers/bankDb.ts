@@ -15,8 +15,8 @@ import { fact } from "../fixtures/resultBlock";
 // For tests that drive the bank's own modules with no server: a fresh
 // Sandbox Bank database (PGlite, in memory, every migration applied), a
 // customer in it, and a database whose "save the answer" step fails once.
-// Used by tests/e2e/app/bank-retry-safety.spec.ts (feedback-fixes plan, Part 1),
-// and by tests/e2e/app/bank-sandbox-name.spec.ts for a bank from before a
+// Used by tests/backend/api/bank-retry-safety.spec.ts (feedback-fixes plan, Part 1),
+// and by tests/backend/api/bank-sandbox-name.spec.ts for a bank from before a
 // migration (bankBefore).
 
 // The bank's small database interface (bank/db.js): query, exec, transaction.

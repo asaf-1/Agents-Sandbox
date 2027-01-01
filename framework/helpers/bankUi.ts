@@ -5,6 +5,18 @@ import { expect, fact } from "../fixtures/resultBlock";
 // The demo people, the passwords, and a unique email. None of these calls the
 // API: they are plain values.
 import { DEMO, DEMO_PASSWORD, PASSWORD, uniqueEmail } from "./bank";
+// The page objects of the screens used here, shared with the other tests.
+import { AccountMenu } from "../pom/shell/AccountMenu";
+import { AdminUsersPage } from "../pom/back-office/AdminUsersPage";
+import { LoansPage } from "../pom/money/LoansPage";
+import { RequestsPage } from "../pom/money/RequestsPage";
+import { LoanRequestsPage } from "../pom/back-office/LoanRequestsPage";
+import { SupportPage } from "../pom/you/SupportPage";
+import { TicketPage } from "../pom/you/TicketPage";
+import { BankPage } from "../pom/money/BankPage";
+import { LoginPage } from "../pom/auth/LoginPage";
+import { ProfilePage } from "../pom/you/ProfilePage";
+import { SignUpPage } from "../pom/auth/SignUpPage";
 
 // Helpers for the UI-only bank specs (md/plans/ui-only-tests-plan.md, Part A).
 // Each one does what a person does, through the page: it fills a form, clicks
@@ -27,18 +39,15 @@ export async function signUpWithForm(
   page: Page,
   fullName: string,
 ): Promise<string> {
+  const profilePage = new ProfilePage(page);
+  const signUpPage = new SignUpPage(page);
   const email = uniqueEmail("ui");
   // The form's five fields, then Create account.
-  await page.goto("/app/signup");
-  await page.getByTestId("signup-fullName").fill(fullName);
-  await page.getByTestId("signup-email").fill(email);
-  await page.getByTestId("signup-password").fill(PASSWORD);
-  await page.getByTestId("signup-confirmPassword").fill(PASSWORD);
-  await page.getByTestId("signup-acceptTerms").check();
-  await page.getByTestId("signup-submit").click();
+  await signUpPage.goto();
+  await signUpPage.signUp(fullName, email, PASSWORD);
   // The profile says welcome: the account exists and this page is signed in.
   await expect(
-    page.getByTestId("profile-welcome"),
+    profilePage.welcome,
     `the new customer ${fullName} is welcomed on the profile`,
   ).toBeVisible();
   fact("customer", email);
@@ -52,12 +61,12 @@ export async function signInWithForm(
   email: string,
   password = PASSWORD,
 ): Promise<void> {
-  await page.goto("/app/login");
-  await page.getByTestId("login-email").fill(email);
-  await page.getByTestId("login-password").fill(password);
-  await page.getByTestId("login-submit").click();
+  const loginPage = new LoginPage(page);
+  const profilePage = new ProfilePage(page);
+  await loginPage.goto();
+  await loginPage.logIn(email, password);
   await expect(
-    page.getByTestId("profile-email"),
+    profilePage.email,
     `the profile shows ${email} signed in`,
   ).toHaveText(email);
   fact("signed in", email);
@@ -66,11 +75,12 @@ export async function signInWithForm(
 // Logs out from the account menu on the top bar, then checks the menu offers
 // Log in again (signed out), and closes it.
 export async function logOutWithMenu(page: Page): Promise<void> {
-  await page.getByTestId("account-menu-trigger").click();
-  await page.getByTestId("account-menu-logout").click();
-  await page.getByTestId("account-menu-trigger").click();
+  const accountMenu = new AccountMenu(page);
+  await accountMenu.triggerButton.click();
+  await accountMenu.logoutMenuItem.click();
+  await accountMenu.triggerButton.click();
   await expect(
-    page.getByTestId("account-menu-login"),
+    accountMenu.loginLink,
     "the menu offers Log in again: signed out",
   ).toBeVisible();
   await page.keyboard.press("Escape");
@@ -91,8 +101,9 @@ export async function signInStaffWithForm(
 // The signed-in customer's accounts, read from the Bank page's cards in the
 // order shown (Checking first, then Savings, for a new customer).
 export async function accountsOnPage(page: Page): Promise<AccountOnPage[]> {
-  await page.goto("/app/bank");
-  const cards = page.locator('[data-testid^="bank-account-card-"]');
+  const bankPage = new BankPage(page);
+  await bankPage.goto();
+  const cards = bankPage.allAccountCards;
   // Wait for the first card, then read every card.
   await expect(cards.first(), "the Bank page shows the accounts").toBeVisible();
   const accounts: AccountOnPage[] = [];
@@ -101,9 +112,9 @@ export async function accountsOnPage(page: Page): Promise<AccountOnPage[]> {
     const id = testId.replace("bank-account-card-", "");
     accounts.push({
       id,
-      name: await page.getByTestId(`account-name-${id}`).innerText(),
-      number: await page.getByTestId(`account-number-${id}`).innerText(),
-      balance: await page.getByTestId(`account-balance-${id}`).innerText(),
+      name: await bankPage.name(id).innerText(),
+      number: await bankPage.number(id).innerText(),
+      balance: await bankPage.balance(id).innerText(),
     });
   }
   fact(
@@ -119,9 +130,10 @@ export async function findOnBankUsers(
   page: Page,
   email: string,
 ): Promise<string> {
-  await page.goto("/app/admin/users");
-  await page.getByTestId("admin-search").fill(email);
-  const row = page.locator('[data-testid^="admin-row-"]');
+  const adminUsersPage = new AdminUsersPage(page);
+  await adminUsersPage.goto();
+  await adminUsersPage.searchInput.fill(email);
+  const row = adminUsersPage.allRows;
   await expect(row, `Bank users finds one row for ${email}`).toHaveCount(1);
   const id = await idFromTestId(row, "admin-row-");
   fact("userId", id);
@@ -148,4 +160,105 @@ export async function idFromTestId(
 ): Promise<string> {
   const testId = (await locator.getAttribute("data-testid")) ?? "";
   return testId.slice(prefix.length);
+}
+
+// --- Flows more than one test file walks, each through the page only ----------
+
+// The customer asks for a loan on the Loans screen and sees it Pending. Returns
+// the loan's id.
+export async function askForLoan(
+  page: Page,
+  amount: string,
+  purpose: string,
+): Promise<string> {
+  const loansPage = new LoansPage(page);
+  await loansPage.goto();
+  await loansPage.amountInput.fill(amount);
+  await loansPage.termSelect.selectOption("24");
+  await expect(
+    loansPage.quoteMonthly,
+    "the live quote shows a monthly payment",
+  ).toHaveText(/^\$[\d,]+\.\d{2}$/);
+  await loansPage.purposeInput.fill(purpose);
+  await loansPage.submitButton.click();
+  await expect(
+    loansPage.sent,
+    "the page says the request was sent",
+  ).toBeVisible();
+  const row = loansPage.allRows;
+  await expect(row, "the loan is listed once").toHaveCount(1);
+  const id = await idFromTestId(row, "loan-row-");
+  await expect(
+    loansPage.status(id),
+    "a new loan waits as Pending",
+  ).toContainText("Pending");
+  fact("loanId", id);
+  return id;
+}
+
+// The demo Admin opens Loan requests and picks Approve or Reject on one loan
+// from its menu. The dialog that asks first is left open.
+export async function openDecision(
+  admin: Page,
+  loanId: string,
+  action: "approve" | "reject",
+): Promise<void> {
+  const adminLoanRequestsPage = new LoanRequestsPage(admin);
+  await signInStaffWithForm(admin, DEMO.admin);
+  await adminLoanRequestsPage.goto();
+  await expect(
+    adminLoanRequestsPage.row(loanId),
+    "the loan waits on Loan requests",
+  ).toBeVisible();
+  await adminLoanRequestsPage.actionsButton(loanId).click();
+  const decision =
+    action === "approve"
+      ? adminLoanRequestsPage.approveMenuItem(loanId)
+      : adminLoanRequestsPage.rejectMenuItem(loanId);
+  await decision.click();
+}
+
+// The customer asks another account for money on the Requests screen. Returns
+// the request's id.
+export async function askWithForm(
+  page: Page,
+  payerNumber: string,
+  amount: string,
+  memo: string,
+): Promise<string> {
+  const requestsPage = new RequestsPage(page);
+  await requestsPage.goto();
+  await requestsPage.fromInput.fill(payerNumber);
+  await requestsPage.amountInput.fill(amount);
+  await requestsPage.memoInput.fill(memo);
+  await requestsPage.submitButton.click();
+  await expect(
+    requestsPage.sent,
+    "the form says the request was sent, with its amount",
+  ).toContainText(`$${amount}`);
+  // A new customer's "You asked" table holds this one request.
+  const row = requestsPage.allOutgoingRows;
+  await expect(row, "You asked lists one request").toHaveCount(1);
+  const id = await idFromTestId(row, "outgoing-row-");
+  fact("requestId", id);
+  return id;
+}
+
+// The customer opens a ticket on the Support screen and lands on it. Returns
+// the ticket's id.
+export async function sendTicket(
+  page: Page,
+  subject: string,
+  message: string,
+): Promise<string> {
+  const supportPage = new SupportPage(page);
+  const ticketPage = new TicketPage(page);
+  await supportPage.goto();
+  await supportPage.subjectInput.fill(subject);
+  await supportPage.bodyInput.fill(message);
+  await supportPage.submitButton.click();
+  await expect(ticketPage.status, "the ticket opens, Open").toHaveText("Open");
+  const id = page.url().split("/support/")[1];
+  fact("ticketId", id);
+  return id;
 }

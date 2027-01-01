@@ -25,7 +25,7 @@ const REQUEST_ID = /^[A-Za-z0-9._-]{8,64}$/;
 
 // The test hook that closes the database, so a test can watch the ready check
 // fail for real. It exists only when BANK_TEST_HOOKS is "true", which only the
-// short-lived server in tests/e2e/app/api-bank-health.spec.ts sets; on Render,
+// short-lived server in tests/backend/api/api-bank-health.spec.ts sets; on Render,
 // in the cluster and in the suite's own server the address answers 404.
 const TEST_HOOKS = process.env.BANK_TEST_HOOKS === "true";
 const CLOSE_DATABASE = "/api/bank/test/close-database";

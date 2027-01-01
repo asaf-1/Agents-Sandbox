@@ -52,6 +52,7 @@ test.describe("The [RESULT] block guard", () => {
     );
     const files = [
       "tests/e2e",
+      "tests/backend",
       "tests/runner",
       "tests/visual",
       "tests/tracing",

@@ -177,7 +177,7 @@ test.describe("The picker", () => {
     const block = catalog().flows.find(
       (flow) =>
         flow.kind === "suite" &&
-        flow.path === "tests/e2e/app/react-bank-cards.spec.ts",
+        flow.path === "tests/e2e/functional/positive/react-bank-cards.spec.ts",
     );
     if (!block) throw new Error("the cards spec has no describe block");
     fact("block", block.id);

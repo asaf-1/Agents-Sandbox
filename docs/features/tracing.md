@@ -77,7 +77,7 @@ arguments as `npx playwright test`, and needs Jaeger up and port 4173 free (it
 starts its own site, with tracing on):
 
 ```bash
-npm run test:traced -- tests/e2e/app/bank-money-bugs.spec.ts -g bankPayeeIdor
+npm run test:traced -- tests/e2e/functional/negative/bank-money-bugs.spec.ts -g bankPayeeIdor
 ```
 
 - **Each test gets its own trace.** The fixture every spec already uses

@@ -7,7 +7,7 @@
 //   npm run graphql:schema          write it
 //   npm run graphql:schema:check    fail if it is stale
 //
-// tests/e2e/app/api-schema-files.spec.ts runs the same comparison, so a change
+// tests/backend/api/api-schema-files.spec.ts runs the same comparison, so a change
 // to the schema that forgets this file fails the suite.
 
 // Files, paths, and the function that prints the schema the server runs.

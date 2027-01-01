@@ -13,6 +13,8 @@ import {
 } from "../../../framework/fixtures/appTest";
 /** A runKey of the test's own. */
 import { uniqueRunKey } from "../../../framework/helpers/bank";
+// The bank's API, every call in one place.
+import { BankApi } from "../../../framework/api/BankApi";
 
 test.describe("non-functional quality gates", () => {
   // The live check answers in under a second, the orders load in under four,
@@ -26,10 +28,11 @@ test.describe("non-functional quality gates", () => {
     expected(
       "the live check 200 in under 1000 ms; /app/orders with 3 orders in under 4000 ms; the first product's page valid at 390x844",
     );
+    const bankApi = new BankApi(request);
 
     await test.step("the live check is quick", async () => {
       const start = Date.now();
-      const live = await request.get("/api/bank/health/live");
+      const live = await bankApi.health.getBankLive();
       const ms = Date.now() - start;
       fact("live ms", ms);
       expect(live.status(), "the live check answers 200").toBe(200);
@@ -47,7 +50,7 @@ test.describe("non-functional quality gates", () => {
 
     await test.step("a product page holds together at phone size", async () => {
       await page.setViewportSize({ width: 390, height: 844 });
-      const catalogue = await (await request.get("/api/products")).json();
+      const catalogue = await (await bankApi.backOffice.getProducts()).json();
       await productPage.goto(catalogue.products[0].id);
       const validation = await new PageValidationAgent(
         page,
@@ -68,6 +71,7 @@ test.describe("non-functional quality gates", () => {
     expected(
       "in slow mode (7 s) no order rows after 2500 ms and 'Loading orders…' shown; with productRenderBroken armed, the product page is not valid, naming a NaN token and a non-finite number",
     );
+    const bankApi = new BankApi(request);
 
     await test.step("slow mode is still loading after 2.5 seconds", async () => {
       await ordersPage.goto(uniqueRunKey("nonfunctional-slow"));
@@ -89,11 +93,11 @@ test.describe("non-functional quality gates", () => {
 
     await test.step("the broken product page fails the checker", async () => {
       const runKey = uniqueRunKey("nonfunctional-broken");
-      await request.post("/api/test/flags", {
+      await bankApi.testHooks.armFlags({
         data: { runKey, flags: { productRenderBroken: true } },
       });
       try {
-        const catalogue = await (await request.get("/api/products")).json();
+        const catalogue = await (await bankApi.backOffice.getProducts()).json();
         await productPage.goto(catalogue.products[0].id, runKey);
         const validation = await new PageValidationAgent(
           page,
@@ -111,9 +115,7 @@ test.describe("non-functional quality gates", () => {
           "the price that is not a number",
         ).toBe(true);
       } finally {
-        await request.delete(
-          `/api/test/flags?runKey=${encodeURIComponent(runKey)}`,
-        );
+        await bankApi.testHooks.clearFlags(runKey);
       }
     });
   });

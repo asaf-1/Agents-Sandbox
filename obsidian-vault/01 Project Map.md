@@ -46,7 +46,9 @@
 - `framework/agents/validation/`
   - reusable page contracts plus generic page validation
 - `framework/pom/`
-  - page objects for home, dashboard, and product pages plus the shared `SelfHealingPage` base layer
+  - one page object per screen of the bank website (43 screens and 11 shared parts), in a folder per section: `money`, `exchange`, `shop`, `you`, `back-office`, `developers`, `practice`, `home`, `auth`, and `shell` for the parts on many screens; `SelfHealingPage` is the base of the five self-healing ones
+- `framework/api/`
+  - the bank's API for the tests (since 2027-01-01): `new BankApi(request).cards.createCard(...)`, 18 classes with the 113 operations of `bank/openapi.json`, plus `TestHooksApi` and `SiteApi` for the 9 addresses the contract doesn't list
 - `framework/fixtures/baseTest.ts`
   - Playwright fixture layer that injects the current self-healing page objects into tests
 - `framework/data/scenarioPayloads.ts`
@@ -54,13 +56,17 @@
 - `framework/reporting/scenarioArtifacts.ts`
   - report, screenshot, and trace writing
 - `tests/e2e/sanity/`
-  - fast smoke coverage
+  - one test per screen: its buttons, drop-downs, dialogs and links each respond; the bank canary is here too
+- `tests/e2e/smoke/`
+  - one test per screen: it renders, every part is in place, nothing fails; nothing is pressed
+- `tests/backend/api/`
+  - the API tests, 47 files, with no browser
 - `tests/e2e/functional/`
   - positive and negative business behavior coverage
 - `tests/e2e/non-functional/`
   - local latency, responsive, and render-quality checks
-- `tests/e2e/contracts/`
-  - API contract governance checks
+- `tests/e2e/infra/`
+  - the repository's own checks; they read files
 - `tests/e2e/scenarios/`
   - healing, recovery, diagnosis, contract validation, real-agent proof, and patch-proposal demonstrations
   - `auth-session.spec.ts` — cookie session / login flow coverage (4 tests)

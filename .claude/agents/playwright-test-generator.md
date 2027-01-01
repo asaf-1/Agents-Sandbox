@@ -34,6 +34,16 @@ application behavior.
     (`page.waitForResponse`), or a page's data (`waitForTestIds` in
     `framework/helpers/pageLoaded.ts`). `tests/e2e/infra/no-flaky-waits.spec.ts`
     fails the build on any of these.
+  - **Iron rule (2027-01-01): page objects, and folders by type.** One page
+    object per screen, shared by every test: `framework/pom/<section>/<Screen>Page.ts`
+    (menu, bell and other shared parts in `framework/pom/shell/`). Look for it
+    first; never one per test and never a second one for a screen. The test
+    itself has no `getByTestId` or `locator`: what is missing is added to the
+    page object. Save the file in the folder of its type: `tests/backend/api`,
+    `tests/e2e/smoke`, `tests/e2e/sanity`, `tests/e2e/functional/positive`,
+    `tests/e2e/functional/negative` or `tests/e2e/non-functional`, one type per
+    file. Every screen has a smoke test (it renders, every part in its place,
+    nothing pressed) and a sanity test (its buttons, drop-downs and links work).
 
    <example-generation>
    For following plan:

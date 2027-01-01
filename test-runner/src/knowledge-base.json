@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "source": "practice.js (BUGS) and the specs under tests/e2e that name each flag",
+  "source": "practice.js (BUGS) and the specs under tests/backend and tests/e2e that name each flag",
   "notes": [
     {
       "id": "fault:rbacBug",
@@ -13,7 +13,8 @@
       "meaning": "The page shows Delete to an Admin only, but the server answers 200 and deletes the user for an Editor too. Hiding a control is not a permission check: anything the UI refuses must also be refused by the API, because a request can be sent without the UI.",
       "hint": "Sign in as an Editor and try to delete a user you created. Watch what the server answers, not what the page shows.",
       "specs": [
-        "tests/e2e/app/react-users-delete.spec.ts",
+        "tests/e2e/functional/negative/react-users-delete.spec.ts",
+        "tests/e2e/functional/positive/react-users-delete-positive.spec.ts",
         "tests/e2e/scenarios/rbac.spec.ts"
       ]
     },
@@ -28,7 +29,7 @@
       "meaning": "The page adds the row before the server has agreed (an optimistic update). The server answers 409, so the row rolls back. The bug is that nothing tells the person it failed — the row simply disappears.",
       "hint": "Create a user and watch the row closely for a second after you submit.",
       "specs": [
-        "tests/e2e/app/react-users.spec.ts"
+        "tests/e2e/functional/negative/react-users.spec.ts"
       ]
     },
     {
@@ -42,7 +43,7 @@
       "meaning": "The debounced search closes over the previous query, so it always runs one keystroke behind. It looks right if you type slowly, which is why it survives manual testing.",
       "hint": "Type a few letters quickly, then a few more. Compare what is in the box with what is in the table.",
       "specs": [
-        "tests/e2e/app/react-users.spec.ts"
+        "tests/e2e/functional/negative/react-users.spec.ts"
       ]
     },
     {
@@ -56,7 +57,7 @@
       "meaning": "The date is formatted as de-DE (15.01.26) while the rest of the page is en-US. 01.02.26 is the first of February in one and the second of January in the other, so the same string means two different days.",
       "hint": "Look at how the date is punctuated, and compare it with the rest of the site.",
       "specs": [
-        "tests/e2e/app/react-users.spec.ts"
+        "tests/e2e/functional/negative/react-users.spec.ts"
       ]
     },
     {
@@ -70,7 +71,7 @@
       "meaning": "The Name input has visible text beside it but nothing connecting the two — no `for`/`id` pair and no `aria-label`. Anyone not looking at the screen hears an unnamed text box. axe reports it as a `label` violation.",
       "hint": "The field looks labelled on screen. Run an accessibility check over the dialog, or try it with a screen reader.",
       "specs": [
-        "tests/e2e/app/react-a11y.spec.ts"
+        "tests/e2e/non-functional/react-a11y.spec.ts"
       ]
     },
     {
@@ -84,10 +85,10 @@
       "meaning": "Refresh becomes Reload. The button still works and its `data-testid` is unchanged, so this is not a fault to report — it is a test that should have been written against the test id instead of the visible text. The one case here where the right answer is to fix the test.",
       "hint": "Nothing is broken for a person here. Think about what it does to a test that finds the button by its words.",
       "specs": [
-        "tests/e2e/app/react-orders.spec.ts",
-        "tests/e2e/app/react-practice-mode.spec.ts",
-        "tests/e2e/app/react-practice-pick.spec.ts",
         "tests/e2e/functional/negative/functional-negative.spec.ts",
+        "tests/e2e/functional/negative/react-orders.spec.ts",
+        "tests/e2e/functional/positive/react-practice-mode.spec.ts",
+        "tests/e2e/functional/positive/react-practice-pick.spec.ts",
         "tests/e2e/generated/orders-refresh-after-relabel.spec.ts",
         "tests/e2e/scenarios/real-agent-proof.spec.ts",
         "tests/e2e/scenarios/ui-change-healing.spec.ts",
@@ -105,9 +106,9 @@
       "meaning": "`price` is sent as \"19.99\" rather than 19.99. JavaScript hides it — the page prints it the same either way — but anything doing arithmetic concatenates instead of adding, and the response violates the OpenAPI schema the API publishes about itself.",
       "hint": "The page still looks fine. Read the raw JSON, and compare it with the published schema at /api/docs.",
       "specs": [
-        "tests/e2e/app/api-openapi-contract.spec.ts",
-        "tests/e2e/app/api-practice-mode.spec.ts",
-        "tests/e2e/app/api-practice-pick.spec.ts",
+        "tests/backend/api/api-openapi-contract.spec.ts",
+        "tests/backend/api/api-practice-mode.spec.ts",
+        "tests/backend/api/api-practice-pick.spec.ts",
         "tests/e2e/scenarios/api-error-diagnosis.spec.ts",
         "tests/e2e/scenarios/failure-classification-and-patch-proposal.spec.ts"
       ]
@@ -123,9 +124,10 @@
       "meaning": "The amount is checked for \"not zero\" instead of \"above zero\", in the form and again on the server. Send -50 and the sender gains 50 while the recipient loses it.",
       "hint": "Try an amount that is not a sensible amount of money.",
       "specs": [
-        "tests/e2e/app/api-practice-mode.spec.ts",
-        "tests/e2e/app/bank-money-bugs.spec.ts",
-        "tests/e2e/app/react-practice-mode.spec.ts"
+        "tests/backend/api/api-practice-mode.spec.ts",
+        "tests/backend/api/bank-money-bugs-api.spec.ts",
+        "tests/e2e/functional/negative/bank-money-bugs.spec.ts",
+        "tests/e2e/functional/positive/react-practice-mode.spec.ts"
       ]
     },
     {
@@ -139,7 +141,7 @@
       "meaning": "The button stays enabled while the request is in flight, and each click sends a fresh idempotency key, so the server treats them as two separate transfers. The key exists precisely to stop this, and the page defeats it.",
       "hint": "Press Confirm twice, quickly, the way an impatient person does on a slow connection.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts"
+        "tests/e2e/functional/negative/bank-money-bugs.spec.ts"
       ]
     },
     {
@@ -153,8 +155,8 @@
       "meaning": "Check-then-act: the balance is read, checked, and written back later without an \"only if there is still enough\" condition. Both requests read the same balance, both pass, and the account goes negative. Clicking slowly never finds this.",
       "hint": "One at a time is always fine. Send two large ones at the same instant.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts",
-        "tests/e2e/app/react-practice-mode.spec.ts"
+        "tests/backend/api/bank-money-bugs-api.spec.ts",
+        "tests/e2e/functional/positive/react-practice-mode.spec.ts"
       ]
     },
     {
@@ -168,7 +170,7 @@
       "meaning": "The transfer really happened — the receipt is right and a reload shows the truth. The cached balances are simply never refreshed, so the page keeps showing numbers that are no longer true.",
       "hint": "Make a transfer, then go back to the overview without reloading the page.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts"
+        "tests/e2e/functional/negative/bank-money-bugs.spec.ts"
       ]
     },
     {
@@ -182,7 +184,7 @@
       "meaning": "The period ends at the start of the \"to\" day instead of the start of the day after, so everything on that final day is dropped. The answer looks completely reasonable, which is why it survives.",
       "hint": "Filter to a range whose last day you know has a transaction in it.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts"
+        "tests/backend/api/bank-money-bugs-api.spec.ts"
       ]
     },
     {
@@ -196,7 +198,7 @@
       "meaning": "The total skips the last row. On a statement with many rows the difference is small enough to look like a rounding quirk rather than a missing entry.",
       "hint": "Add the rows up by hand and compare with the Total line.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts"
+        "tests/backend/api/bank-money-bugs-api.spec.ts"
       ]
     },
     {
@@ -210,7 +212,7 @@
       "meaning": "The monthly payment is cut off rather than rounded, so every month is a fraction short and the final month never settles. A balance is still owed at the end of the term.",
       "hint": "Scroll to the last month of the schedule and look at what is left.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts"
+        "tests/backend/api/bank-money-bugs-api.spec.ts"
       ]
     },
     {
@@ -224,7 +226,7 @@
       "meaning": "The delete looks the payee up by id and never checks whose it is. Knowing the id is enough. This is an IDOR: the object is referenced directly, and ownership is assumed rather than verified.",
       "hint": "Two customers, one payee id. The UI will never offer you this — send the request yourself.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts"
+        "tests/backend/api/bank-money-bugs-api.spec.ts"
       ]
     },
     {
@@ -238,7 +240,7 @@
       "meaning": "The count query counts every notification rather than the unread ones, so marking them read changes nothing. The list is right; only the number is wrong.",
       "hint": "Read your notifications, then look at the badge again.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts"
+        "tests/backend/api/bank-money-bugs-api.spec.ts"
       ]
     },
     {
@@ -252,7 +254,7 @@
       "meaning": "The claim updates the request without the condition \"only while it is still pending\", so a second payment goes through and the money moves twice for one request.",
       "hint": "Pay a request, then try to pay the same one again.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts"
+        "tests/backend/api/bank-money-bugs-api.spec.ts"
       ]
     },
     {
@@ -266,7 +268,7 @@
       "meaning": "The reply keeps the ticket on \"answered\" instead of setting it back to \"open\", so it never returns to the support queue. The customer sees their message; staff never do.",
       "hint": "Reply to a ticket that staff have already answered, then look at it from the support inbox.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts"
+        "tests/backend/api/bank-money-bugs-api.spec.ts"
       ]
     },
     {
@@ -280,7 +282,7 @@
       "meaning": "The nested resolver loads the counterparty without checking who is asking. The top-level query is guarded; the field underneath it is not. In GraphQL the caller picks the shape, so every field needs its own check.",
       "hint": "Ask a transaction for the details of whoever is on the other side of it.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts"
+        "tests/backend/api/bank-money-bugs-api.spec.ts"
       ]
     },
     {
@@ -294,7 +296,7 @@
       "meaning": "The error shaper passes the original error straight through, so the answer carries the internal message and a stack trace — file paths, library versions, and the shape of the database.",
       "hint": "Make something fail unexpectedly and read the whole error, not just its message.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts"
+        "tests/backend/api/bank-money-bugs-api.spec.ts"
       ]
     },
     {
@@ -308,7 +310,7 @@
       "meaning": "The depth limit is skipped, and the cost limit beside it. Because the caller writes the query and types can point back at each other, a short request can ask for an enormous amount of work. A depth limit is the cheapest guard against that, and a cost limit catches the wide queries it misses.",
       "hint": "Follow a relationship back and forth: account to transaction to account, and keep going.",
       "specs": [
-        "tests/e2e/app/bank-money-bugs.spec.ts"
+        "tests/backend/api/bank-money-bugs-api.spec.ts"
       ]
     },
     {
@@ -322,9 +324,9 @@
       "meaning": "`priceMicros` is sent with quotes around it. The page renders it identically, so only a schema check or arithmetic catches it — which is exactly what a contract test is for.",
       "hint": "The market page looks fine. Read the raw JSON and check it against the published schema.",
       "specs": [
-        "tests/e2e/app/api-bank-market.spec.ts",
-        "tests/e2e/app/api-openapi-contract.spec.ts",
-        "tests/e2e/app/api-practice-mode.spec.ts"
+        "tests/backend/api/api-bank-market.spec.ts",
+        "tests/backend/api/api-openapi-contract.spec.ts",
+        "tests/backend/api/api-practice-mode.spec.ts"
       ]
     },
     {
@@ -338,7 +340,7 @@
       "meaning": "The expiry on the quote is never checked, so a stale price is honoured. In a market that moves every second, that is money made or lost for free — and in the right direction, every time.",
       "hint": "Ask for a price, then wait past the countdown before confirming.",
       "specs": [
-        "tests/e2e/app/api-bank-trading.spec.ts"
+        "tests/backend/api/api-bank-trading.spec.ts"
       ]
     },
     {
@@ -352,7 +354,7 @@
       "meaning": "The sign on the unrealised figure is flipped. The size is right, which is what makes it slip past: the number looks plausible, and only the direction is wrong.",
       "hint": "Buy something, then compare what you paid with what the page says you are up or down.",
       "specs": [
-        "tests/e2e/app/api-bank-trading.spec.ts"
+        "tests/backend/api/api-bank-trading.spec.ts"
       ]
     },
     {
@@ -366,7 +368,7 @@
       "meaning": "The quote shows the value before the fee as the total, while the trade charges the real one. The customer agrees to one number and gets another.",
       "hint": "Note what the quote says you will receive, then check what actually arrives in your account.",
       "specs": [
-        "tests/e2e/app/api-bank-trading.spec.ts"
+        "tests/backend/api/api-bank-trading.spec.ts"
       ]
     },
     {
@@ -380,8 +382,8 @@
       "meaning": "The address's checksum is never verified. The send reports success, the coin leaves your wallet, and no wallet holds that address — the history row says it never landed. This is the one bug here that cannot be undone.",
       "hint": "Change one character in the middle of a valid address and send to it.",
       "specs": [
-        "tests/e2e/app/api-bank-wallet.spec.ts",
-        "tests/e2e/app/react-bank-wallet.spec.ts"
+        "tests/backend/api/api-bank-wallet.spec.ts",
+        "tests/e2e/functional/negative/react-bank-wallet-negative.spec.ts"
       ]
     },
     {
@@ -395,8 +397,23 @@
       "meaning": "The decimal is multiplied as a float and then cut off, so 0.29 becomes 0.28999999. Binary floating point cannot hold most decimals exactly — the same reason 0.1 + 0.2 is 0.30000000000000004. The fix is to read the digits as text, which is what the correct path does.",
       "hint": "Type 0.29 and read back what the preview says you are sending.",
       "specs": [
-        "tests/e2e/app/api-bank-wallet.spec.ts",
-        "tests/e2e/app/react-bank-wallet.spec.ts"
+        "tests/backend/api/api-bank-wallet.spec.ts",
+        "tests/e2e/functional/negative/react-bank-wallet-negative.spec.ts",
+        "tests/e2e/sanity/react-practice-progress-sanity.spec.ts"
+      ]
+    },
+    {
+      "id": "fault:bankWalletSilentRefusal",
+      "kind": "fault",
+      "flag": "bankWalletSilentRefusal",
+      "title": "The bank refuses a swap or a send, and the page says nothing",
+      "family": "Error handling",
+      "verdict": "REPORT",
+      "where": "/app/wallet — send or swap",
+      "meaning": "The bank refuses correctly (409, There isn't enough to cover that) and no coin moves, but the page only shows messages that belong to a field and drops every other one, so the button seems to do nothing. A refusal the user never sees is a bug too: check what the page says, not only that the money is safe.",
+      "hint": "Swap far more coin than you hold, and look for the page to tell you why it didn't happen.",
+      "specs": [
+        "tests/e2e/functional/negative/react-bank-wallet-negative.spec.ts"
       ]
     },
     {
@@ -410,7 +427,7 @@
       "meaning": "The query that ends the other sessions skips the most recently used one, so the number the page reports is one short and a device the customer meant to sign out stays signed in. With one other device it looks like nothing happened at all; the gap only shows with two or more.",
       "hint": "Sign in from three browsers, press the button in one, and count what is left on the other two.",
       "specs": [
-        "tests/e2e/app/bank-security-bugs.spec.ts"
+        "tests/backend/api/bank-security-bugs.spec.ts"
       ]
     },
     {
@@ -424,7 +441,7 @@
       "meaning": "The next date is worked out by adding one to the month and keeping the day, and JavaScript rolls a 31st that does not exist over into the month after: January 31 plus one month becomes March 3, so February is never paid. The fix is to clamp the day to the length of the next month, which is what the correct path does.",
       "hint": "Schedule a monthly payment for the 31st of a month, advance your clock past it, and read the next date it shows.",
       "specs": [
-        "tests/e2e/app/bank-schedule-bugs.spec.ts"
+        "tests/backend/api/bank-schedule-bugs.spec.ts"
       ]
     },
     {
@@ -438,7 +455,7 @@
       "meaning": "The limit is compared with the single purchase instead of the day's total, so every purchase under the limit goes through and the day's spending climbs past it. The correct path adds today's approved purchases first. A limit that only looks at one transaction is the most common way a 'daily' limit turns out not to be daily.",
       "hint": "Set a daily limit, then pay a few amounts that are each below it but together above it.",
       "specs": [
-        "tests/e2e/app/bank-card-bugs.spec.ts"
+        "tests/backend/api/bank-card-bugs.spec.ts"
       ]
     },
     {
@@ -452,7 +469,7 @@
       "meaning": "The comparison for a sell points the wrong way: it fills when the price is at or below the limit instead of at or above it. The customer asked for at least that price and gets less. A buy order is unaffected, which is why it is easy to miss until somebody sells.",
       "hint": "Buy some coin, then place a sell order with a limit far above today's price and watch what happens on your next click.",
       "specs": [
-        "tests/e2e/app/bank-order-bugs.spec.ts"
+        "tests/backend/api/bank-order-bugs.spec.ts"
       ]
     },
     {
@@ -466,7 +483,7 @@
       "meaning": "The scope check skips one write endpoint, POST /api/bank/payees, so a key that may only read can add a payee. Every other change is refused. A permission check with one exception is the hardest kind to notice, because the rule works everywhere you happen to try first.",
       "hint": "Make a key with the read scope and try each write endpoint with it. All but one answer 403.",
       "specs": [
-        "tests/e2e/app/bank-key-bugs.spec.ts"
+        "tests/backend/api/bank-key-bugs.spec.ts"
       ]
     },
     {
@@ -480,7 +497,7 @@
       "meaning": "The server's length check is skipped, and nothing behind it says no: the memo columns in the database have no length constraint of their own (bank/schema.sql). One check in the app is the only line of defence, so when it slips, 5,000 characters land in the history and the statement. A constraint in the database would have refused it.",
       "hint": "The page says how long a memo may be. Send a much longer one through the API, then read it back from the history.",
       "specs": [
-        "tests/e2e/app/bank-data-bugs.spec.ts"
+        "tests/backend/api/bank-data-bugs.spec.ts"
       ]
     },
     {
@@ -494,7 +511,7 @@
       "meaning": "GraphQL refuses mutations to a read key by reading the document, and one mutation, chargeCard, is let through. REST still answers 403 for the very same charge, so a test that only checks REST never sees it. Two doors to one rule need the rule in both.",
       "hint": "Make a read key on /app/developer. REST refuses every change it tries; try the same changes as GraphQL mutations.",
       "specs": [
-        "tests/e2e/app/bank-data-bugs.spec.ts"
+        "tests/backend/api/bank-data-bugs.spec.ts"
       ]
     },
     {
@@ -508,7 +525,7 @@
       "meaning": "The page after a cursor starts one row late, so the first row of every next page is on no page at all. Each page looks complete and total is right, which is what hides it: only collecting every page and counting shows the gap.",
       "hint": "Page through an account's history two rows at a time, collect every id, and compare with total.",
       "specs": [
-        "tests/e2e/app/bank-data-bugs.spec.ts"
+        "tests/backend/api/bank-data-bugs.spec.ts"
       ]
     },
     {
@@ -522,7 +539,7 @@
       "meaning": "The stock is read before the payment with no lock, the request waits, and the new stock is written as 'what I read minus what I bought'. Both checkouts read 1, both pass, both write 0: two orders, two payments, one item. The stock still reads 0, so nothing on the page looks wrong; only counting the orders shows it. The correct path locks the product row and takes the stock 'only if there is still enough'.",
       "hint": "One checkout at a time is always fine. Put the last one in two customers' carts and pay with both at the same instant.",
       "specs": [
-        "tests/e2e/app/bank-shop-bugs.spec.ts"
+        "tests/backend/api/bank-shop-bugs.spec.ts"
       ]
     },
     {
@@ -536,7 +553,7 @@
       "meaning": "The total the page showed is meant as a check: if it differs from the server's own total, nothing is charged and the new total comes back. With the bug the server charges the number the browser sent instead, so editing the request buys an $820 miner for $1. The order's lines still say $820, which is how a reviewer spots it. Never trust a price that came from the client.",
       "hint": "Checkout sends the total you were shown. Send a different one and read what your account was charged.",
       "specs": [
-        "tests/e2e/app/bank-shop-bugs.spec.ts"
+        "tests/backend/api/bank-shop-bugs.spec.ts"
       ]
     },
     {
@@ -550,7 +567,7 @@
       "meaning": "The rule lives only in the page: the button is hidden, and the server never checks the status, so the API takes it into the cart and checkout sells it. A rule enforced only in the browser is not a rule; the server has to say no too.",
       "hint": "The page hides Add to cart on a Backordered product. Try adding one through the API.",
       "specs": [
-        "tests/e2e/app/bank-shop-bugs.spec.ts"
+        "tests/backend/api/bank-shop-bugs.spec.ts"
       ]
     },
     {
@@ -564,7 +581,7 @@
       "meaning": "The refund does not check whether the order was already refunded, so the second one pays the whole total back again and puts the stock back twice. refundedCents ends up at twice the total, which is the evidence.",
       "hint": "Refund an order, then send the same refund again.",
       "specs": [
-        "tests/e2e/app/bank-backoffice-bugs.spec.ts"
+        "tests/backend/api/bank-backoffice-bugs.spec.ts"
       ]
     },
     {
@@ -578,7 +595,7 @@
       "meaning": "Any of the four steps is accepted from any step, so a placed order becomes delivered without ever being packed or shipped, and a delivered one can go back to packed -- which also makes it refundable again. The correct path allows only the next step.",
       "hint": "An order goes placed, packed, shipped, delivered, one step at a time. Ask for a step that is not the next one.",
       "specs": [
-        "tests/e2e/app/bank-backoffice-bugs.spec.ts"
+        "tests/backend/api/bank-backoffice-bugs.spec.ts"
       ]
     },
     {
@@ -592,7 +609,7 @@
       "meaning": "The refund route checks 'is this staff?' instead of 'is this an Admin?', so Support -- read-only everywhere else -- can send money back. Moving an order still refuses Support, which is why it is easy to miss: the rule is right everywhere you look first.",
       "hint": "The page hides Refund from Support. Send the refund through the API while signed in as Support.",
       "specs": [
-        "tests/e2e/app/bank-backoffice-bugs.spec.ts"
+        "tests/backend/api/bank-backoffice-bugs.spec.ts"
       ]
     },
     {
@@ -606,7 +623,7 @@
       "meaning": "A key is tied to the request it was first used with. The same key with a different amount should be refused (422), because the client is asking for a new payment by mistake. With the bug the first result comes back as if the new payment went through -- the client believes money moved that never did.",
       "hint": "Send a transfer with an Idempotency-Key. Then send a different amount with the same key and read the answer.",
       "specs": [
-        "tests/e2e/app/bank-rules-bugs.spec.ts"
+        "tests/backend/api/bank-rules-bugs.spec.ts"
       ]
     },
     {
@@ -620,7 +637,7 @@
       "meaning": "GraphQL requests are never written to the log, so only the REST transfer shows up. The log looks complete to anyone who tests one door. Two doors to one action need the record in both -- the same lesson as every other GraphQL bug here.",
       "hint": "Make the same transfer once through REST and once through GraphQL, then read the audit log as an Admin.",
       "specs": [
-        "tests/e2e/app/bank-rules-bugs.spec.ts"
+        "tests/backend/api/bank-rules-bugs.spec.ts"
       ]
     },
     {
@@ -634,8 +651,8 @@
       "meaning": "The money goes back to the account but no history row is written, so the balance no longer equals the sum of the history. The customer's statement is short by the refund, and the books check lists the account as out of balance. Every balance change needs its record in the same transaction.",
       "hint": "Refund a shop order, then compare the account's balance with its history, or open the Books page as an Admin.",
       "specs": [
-        "tests/e2e/app/bank-rules-bugs.spec.ts",
-        "tests/e2e/app/react-bank-rules.spec.ts"
+        "tests/backend/api/bank-rules-bugs.spec.ts",
+        "tests/e2e/functional/negative/react-bank-rules-negative.spec.ts"
       ]
     },
     {
@@ -649,8 +666,8 @@
       "meaning": "The service adds the opening row to money in, so a new customer's first month shows their whole starting balance as income, while the note on the same page says the opening balance isn't money in. It is real money, so the figure looks plausible; only reading the rule next to it gives it away.",
       "hint": "Sign up, open Insights, and read Money in next to the page's own note on what counts.",
       "specs": [
-        "tests/e2e/app/bank-insights-bugs.spec.ts",
-        "tests/e2e/app/react-bank-insights-built-in.spec.ts"
+        "tests/backend/api/api-bank-insights-built-in.spec.ts",
+        "tests/backend/api/bank-insights-bugs-api.spec.ts"
       ]
     },
     {
@@ -664,7 +681,7 @@
       "meaning": "Each share is divided by money in instead of by what was spent, so the column adds up to spending as a share of income: 30%, or 240%, never 100%. The bars and amounts are right, so only adding the column catches it. A share of a whole has to be divided by that whole.",
       "hint": "Spend money two or three ways, add some money in, then add up the percentages next to the bars.",
       "specs": [
-        "tests/e2e/app/bank-insights-bugs.spec.ts"
+        "tests/e2e/functional/negative/bank-insights-bugs.spec.ts"
       ]
     },
     {
@@ -678,7 +695,7 @@
       "meaning": "With both accounts shown, a move between them never left you, so it is neither spending nor income. The service stops pairing its two sides, so the move counts once as Transfers and again as money in, and the 'left out' line disappears. Each account on its own still looks right, which is where most people check.",
       "hint": "Move money between your own two accounts, then compare All accounts with each account on its own.",
       "specs": [
-        "tests/e2e/app/bank-insights-bugs.spec.ts"
+        "tests/backend/api/bank-insights-bugs-api.spec.ts"
       ]
     },
     {
@@ -692,7 +709,7 @@
       "meaning": "A refund is stored as plus and should lower Shop. The service adds its size instead, so a refunded order counts as spending twice. It takes a second person, staff, to set up, which is why it is rarely tried.",
       "hint": "Buy something in the shop, have an Admin refund it, then compare Shop on Insights with what you kept.",
       "specs": [
-        "tests/e2e/app/bank-insights-bugs.spec.ts"
+        "tests/backend/api/bank-insights-bugs-api.spec.ts"
       ]
     },
     {
@@ -706,7 +723,7 @@
       "meaning": "The bank checks that the id is a real account, not that it is yours, so another customer's spending, payees and income come back. The page only offers your own accounts, so it never shows there; only a request with someone else's id does. Every other route asks 'is this account the caller's?'; this one forgot.",
       "hint": "Sign up twice, in two browsers. Signed in as the first, ask Insights about the second customer's account id.",
       "specs": [
-        "tests/e2e/app/bank-insights-bugs.spec.ts"
+        "tests/backend/api/bank-insights-bugs-api.spec.ts"
       ]
     },
     {
@@ -720,7 +737,7 @@
       "meaning": "Sign-up stores the email as typed, but log-in lowers it before looking it up, so the two never match: the account exists and can't be entered. The email column compares letter for letter, so Maya.New@ and maya.new@ also become two accounts. One identifier needs one rule everywhere it is written or read.",
       "hint": "Sign up with capital letters in your email, log out, then log in with exactly what you typed.",
       "specs": [
-        "tests/e2e/app/bank-more-bugs.spec.ts"
+        "tests/backend/api/bank-more-bugs.spec.ts"
       ]
     },
     {
@@ -734,7 +751,7 @@
       "meaning": "The loan is saved as rejected and the customer is told so, but the money is paid in as if it were approved, with a loan payment row in the history. The status is right everywhere you look first; only the balance shows it.",
       "hint": "Ask for a loan as a customer, reject it as an Admin, then read the customer's balance and history.",
       "specs": [
-        "tests/e2e/app/bank-more-bugs.spec.ts"
+        "tests/backend/api/bank-more-bugs.spec.ts"
       ]
     },
     {
@@ -748,7 +765,7 @@
       "meaning": "The tier adds up every order the customer placed, refunded ones too, so money that came back still buys the bigger discount, and checkout charges the lower price. The rule is that refunds are left out. The cart, the product page and checkout read the same tier through REST and GraphQL.",
       "hint": "Spend past a loyalty tier in one order, have an Admin refund it, then put something in the cart and read the discount.",
       "specs": [
-        "tests/e2e/app/bank-more-bugs.spec.ts"
+        "tests/backend/api/bank-more-bugs.spec.ts"
       ]
     },
     {
@@ -762,7 +779,7 @@
       "meaning": "An alert should fire once and be marked fired. It is never marked, so every request checks it again and adds another notification, and the alert still reads as armed. A state change that never happens repeats forever.",
       "hint": "Set an alert the price has already passed, then use the bank for a minute and count the bell's notifications.",
       "specs": [
-        "tests/e2e/app/bank-more-bugs.spec.ts"
+        "tests/backend/api/bank-more-bugs.spec.ts"
       ]
     },
     {
@@ -776,7 +793,7 @@
       "meaning": "Only the bank may undo a bank freeze, so the customer's unfreeze should be refused with CARD_FROZEN_BY_BANK. The check is skipped, so the card works again. The page disables the button, which hides it from anyone who only clicks; both doors, the cards route and GraphQL's updateCard, skip the same check.",
       "hint": "Have an Admin freeze your card. The Cards page won't let you unfreeze it; send the unfreeze through the API.",
       "specs": [
-        "tests/e2e/app/bank-more-bugs.spec.ts"
+        "tests/backend/api/bank-more-bugs.spec.ts"
       ]
     },
     {
@@ -790,7 +807,8 @@
       "meaning": "Sign-up stores only the first 8 characters of the password, and signs you in at once, so everything looks fine until the next log-in, which checks the whole password and refuses it. The first 8 characters open the account. A sign-up test that stops at 'signed in' never sees it: log out and come back.",
       "hint": "Create an account with a long password, log out, and log in again with exactly what you typed.",
       "specs": [
-        "tests/e2e/app/bank-signup-bugs.spec.ts"
+        "tests/backend/api/bank-signup-bugs-api.spec.ts",
+        "tests/e2e/functional/negative/bank-signup-bugs.spec.ts"
       ]
     },
     {
@@ -804,7 +822,8 @@
       "meaning": "The server no longer checks acceptTerms, so it answers 201 and opens the account. The website's form still asks, which hides it from anyone who only uses the page; the phone app leaves the check to the server, so there it shows. A rule that only the page enforces is not enforced.",
       "hint": "The website won't send the form without the terms. Send the same sign-up yourself, without them.",
       "specs": [
-        "tests/e2e/app/bank-signup-bugs.spec.ts"
+        "tests/backend/api/bank-signup-bugs-api.spec.ts",
+        "tests/e2e/functional/negative/bank-signup-bugs.spec.ts"
       ]
     },
     {
@@ -818,7 +837,8 @@
       "meaning": "The bank should hold an email only after 5 wrong passwords in a row. The limit is 1, so the first slip already starts the hold, and the right password straight after it is refused too, for a minute. Tests that only try one wrong password, or only count up to the hold, both miss it: try wrong, then right.",
       "hint": "Mistype your password once, then type it right.",
       "specs": [
-        "tests/e2e/app/bank-signup-bugs.spec.ts"
+        "tests/backend/api/bank-signup-bugs-api.spec.ts",
+        "tests/e2e/functional/negative/bank-signup-bugs.spec.ts"
       ]
     },
     {
@@ -832,7 +852,8 @@
       "meaning": "Log out only removes the cookie from your browser. The session itself stays good on the server, so anyone who copied the cookie is still in, and Devices lists the session you ended. The page looks signed out either way; only the devices list, or replaying the old cookie, shows it.",
       "hint": "Log out, log in again, and count your devices.",
       "specs": [
-        "tests/e2e/app/bank-signup-bugs.spec.ts"
+        "tests/backend/api/bank-signup-bugs-api.spec.ts",
+        "tests/e2e/functional/negative/bank-signup-bugs.spec.ts"
       ]
     },
     {
@@ -846,7 +867,8 @@
       "meaning": "The phone is left out of what is stored, but the server's answer repeats what you sent, so the page shows it as saved. Every other field is kept. Only a reload, or reading the profile again, shows the old number: trust what is read back, not what the save answered.",
       "hint": "Save a phone number on your profile, then reload the page.",
       "specs": [
-        "tests/e2e/app/bank-signup-bugs.spec.ts"
+        "tests/backend/api/bank-signup-bugs-api.spec.ts",
+        "tests/e2e/functional/negative/bank-signup-bugs.spec.ts"
       ]
     }
   ]

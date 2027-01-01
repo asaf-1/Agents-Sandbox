@@ -62,7 +62,7 @@ The repository uses a compact, local-first QA demo with deterministic failure mo
 
 - `npx playwright test tests/e2e/scenarios/ui-change-healing.spec.ts`
 - `npx playwright test tests/e2e/functional/negative/functional-negative.spec.ts`
-- `npx playwright test tests/e2e/contracts/api-contract-governance.spec.ts`
+- `npx playwright test tests/backend/api/api-contract-governance.spec.ts`
 - `npm run test:e2e`
 - `docker build -t ai-agentic-project-prepush .`
 
@@ -117,7 +117,7 @@ Validation:
   - Passed on April 15, 2026
 - `npx playwright test tests/e2e/functional/negative/functional-negative.spec.ts`
   - Passed on April 15, 2026
-- `npx playwright test tests/e2e/contracts/api-contract-governance.spec.ts`
+- `npx playwright test tests/backend/api/api-contract-governance.spec.ts`
   - Passed on April 15, 2026
 - `npm run test:e2e`
   - Passed on April 15, 2026 with 11/11 tests green after the category-based reorganization

@@ -20,9 +20,9 @@ import {
 // The guard on the test runner's suites (scripts/test-runner/flow-groups.json):
 // one suite per test type, the way a QA team's catalogue reads (Asaf,
 // 2026-11-20), each under one of the runner's five headings. The bank's tests
-// split three ways (API, End-to-End, Seeded Defect) by their file names, so a
-// new test file must land in exactly one of them, or the suite that should
-// run it would quietly miss it.
+// split three ways (API, End-to-End, Seeded Defect) by their folders and file
+// names, so a new test file must land in exactly one of them, or the suite that
+// should run it would quietly miss it.
 
 // The suites as the file writes them.
 type Group = {
@@ -44,6 +44,28 @@ const CATEGORIES = [
   "agents",
   "mobile",
 ];
+
+// The folders, by kind of test, that hold the bank's own test files.
+const BANK_FOLDERS = [
+  "tests/backend/api",
+  "tests/e2e/smoke",
+  "tests/e2e/sanity",
+  "tests/e2e/functional/positive",
+  "tests/e2e/functional/negative",
+  "tests/e2e/non-functional",
+];
+
+// Whether a path is one of the bank's own test files: api-*, bank-* or react-*
+// in those folders. The canary is the Smoke Test suite's own.
+function isBankFile(file: string): boolean {
+  const cut = file.lastIndexOf("/");
+  const name = file.slice(cut + 1);
+  return (
+    BANK_FOLDERS.includes(file.slice(0, cut)) &&
+    /^(api|bank|react)-.*\.spec\.ts$/.test(name) &&
+    name !== "bank-canary.spec.ts"
+  );
+}
 
 // Whether a suite's spec filters pick this file, by the runner's own rule.
 function picks(group: Group, file: string): boolean {
@@ -91,15 +113,16 @@ test.describe("Test runner suites (guard)", () => {
   // counted twice.
   test("each bank test file belongs to exactly one of API, End-to-End and Seeded Defect", async () => {
     expected(
-      "every tests/e2e/app spec is picked by exactly one of group-api, group-e2e and group-seeded-defects",
+      "every api-, bank- and react- spec in the folders by kind is picked by exactly one of group-api, group-e2e and group-seeded-defects",
     );
     const three = ["group-api", "group-e2e", "group-seeded-defects"].map((id) =>
       GROUPS.find((group) => group.id === id)!,
     );
-    const files = readdirSync("tests/e2e/app")
-      .filter((file) => file.endsWith(".spec.ts"))
-      .map((file) => `tests/e2e/app/${file}`);
+    const files = BANK_FOLDERS.flatMap((folder) =>
+      readdirSync(folder).map((file) => `${folder}/${file}`),
+    ).filter(isBankFile);
     fact("bank test files", files.length);
+    expect(files.length, "the folders were read").toBeGreaterThan(100);
     for (const file of files) {
       const owners = three.filter((group) => picks(group, file));
       expect(
@@ -115,7 +138,7 @@ test.describe("Test runner suites (guard)", () => {
   // can't pass unseen.
   test("the API, End-to-End and Seeded Defect counts add up to every bank test", async () => {
     expected(
-      "each of the three counts above 0; together they equal the tests in tests/e2e/app and tests/e2e/contracts",
+      "each of the three counts above 0; together they equal the tests in the bank's own files",
     );
     const flows = readCatalog().flows;
     const count = (id: string) =>
@@ -123,9 +146,7 @@ test.describe("Test runner suites (guard)", () => {
     const bankTests = flows
       .filter(
         (flow: { kind: string; path: string }) =>
-          flow.kind === "spec" &&
-          (flow.path.startsWith("tests/e2e/app/") ||
-            flow.path.startsWith("tests/e2e/contracts/")),
+          flow.kind === "spec" && isBankFile(flow.path),
       )
       .reduce(
         (total: number, flow: { testCount: number }) => total + flow.testCount,

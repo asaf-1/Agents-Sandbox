@@ -434,7 +434,7 @@ async function fillQuote(
       body: buying
         ? `Paid from ${account.rows[0].number}.`
         : `Paid into ${account.rows[0].number}.`,
-      link: "/app/portfolio",
+      link: "/portfolio",
       amountCents: buying ? -quote.netCents : quote.netCents,
     });
 

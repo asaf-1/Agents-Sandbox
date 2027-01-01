@@ -10,7 +10,7 @@
 //   npm run db:schema          write them
 //   npm run db:schema:check    fail if any of them is stale
 //
-// The check is also a test (tests/e2e/app/api-schema-files.spec.ts), so a
+// The check is also a test (tests/backend/api/api-schema-files.spec.ts), so a
 // migration that changes the database without regenerating these fails the
 // suite instead of quietly leaving the documents behind.
 

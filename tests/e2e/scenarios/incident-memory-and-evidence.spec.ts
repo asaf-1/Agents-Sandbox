@@ -12,6 +12,8 @@ import {
 import { EvidenceCollectionAgent } from "../../../framework/agents/evidence/EvidenceCollectionAgent";
 import { homePageContract } from "../../../framework/agents/validation/contracts";
 import { IncidentMemoryStore } from "../../../framework/memory/IncidentMemoryStore";
+/** The home page's page object, shared with the other tests. */
+import { HomePage } from "../../../framework/pom/home/HomePage";
 
 /**
  * The memory store writes one incident to its own file, reads it back, and
@@ -90,7 +92,7 @@ test("collects page evidence and writes local incident artifacts", async ({
   const collector = new EvidenceCollectionAgent();
 
   await page.goto("/app");
-  await page.getByTestId("app-heading").waitFor({ state: "visible" });
+  await new HomePage(page).heading.waitFor({ state: "visible" });
 
   // Collect evidence for a made-up stale selector on the home page.
   const result = await collector.collect({

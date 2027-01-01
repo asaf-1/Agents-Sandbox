@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 // 2020-12); ajv-formats adds formats like date-time.
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
+// Playwright's expect, for the check that fails the test.
+import { expect } from "@playwright/test";
 // The shape of one wrong-type field, shared with the diagnosis agents.
 import type { SchemaMismatch } from "../agents/diagnosis/types";
 
@@ -71,4 +73,13 @@ export function typeMismatches(name: string, body: unknown): SchemaMismatch[] {
         receivedType: jsonTypeOf(value),
       };
     });
+}
+
+// Fails the test unless an answer matches a named schema of openapi.json, with
+// every mismatch in the message.
+export function expectSchema(name: string, body: unknown) {
+  const validate = ajv.compile({
+    $ref: `openapi.json#/components/schemas/${name}`,
+  });
+  expect(validate(body), JSON.stringify(validate.errors, null, 2)).toBe(true);
 }

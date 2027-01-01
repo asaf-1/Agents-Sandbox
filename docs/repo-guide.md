@@ -28,7 +28,7 @@ Pipeline: `senior leader → pod plan → planner/generator or diagnostician →
 - A Vite + React + TypeScript SPA at `/app` (Sandbox Bank, with the back office's Orders, Users, Products + detail, and Sign-in status) using React Router, TanStack Query, React Hook Form + Zod, and Radix UI — built to `public/app` and served by the same Node server with a client-side routing fallback
 - An OpenAPI 3.1 spec (`bank/openapi.json`) served at `/api/openapi.json` with Swagger UI at `/api/docs`
 - The bank's API under `/api/bank` with its own health checks (`/api/bank/health/live` and `/ready`), plus the back office's routes for orders loading (stable, slow, flaky), products, users with RBAC-gated changes (Delete is Admin-only), the back-office sign-in (`/api/login`, `/api/logout`, `/api/session`), and a per-runKey drift flag store (`/api/test/flags`), and a test-only `POST /api/bank/test/products` that makes a product of one test's own (off on the live site, where `NODE_ENV=production`)
-- A Playwright suite of `864` tests (862 run + 2 opt-in skips), 43 of them UI-only (`@ui-only`: everything through the page, never the API), covering sanity, functional positive/negative, non-functional quality, API contracts, OpenAPI schema contracts, self-healing, diagnosis, orchestration, policy/planning, QA/staging repair flows, authentication/session and RBAC scenarios, the React `/app` surface and its injected defects, OpenAI narrative-enrichment fallback paths, and a real-agent proof with an opt-in live OpenAI smoke — plus `18` Vitest component/unit tests (Testing Library + MSW), k6 load tests in six stages (`tests/k6/`), and a Python suite of `15` tests (pytest and Playwright for Python, `tests/python/`, its API tests through the bank's own Python SDK in `framework/python/bank_sdk/`; see `docs/features/ui-only-and-python-tests.md`)
+- A Playwright suite of `975` tests (973 run + 2 opt-in skips), 57 of them UI-only (`@ui-only`: everything through the page, never the API), covering a smoke and a sanity test for every screen, functional positive/negative, non-functional quality, API contracts, OpenAPI schema contracts, self-healing, diagnosis, orchestration, policy/planning, QA/staging repair flows, authentication/session and RBAC scenarios, the React `/app` surface and its injected defects, OpenAI narrative-enrichment fallback paths, and a real-agent proof with an opt-in live OpenAI smoke — plus `18` Vitest component/unit tests (Testing Library + MSW), k6 load tests in six stages (`tests/k6/`), and a Python suite of `15` tests (pytest and Playwright for Python, `tests/python/`, its API tests through the bank's own Python SDK in `framework/python/bank_sdk/`; see `docs/features/ui-only-and-python-tests.md`)
 - The Insights service (`services/insights/`): the bank's first microservice, a Node program with no packages that works out a customer's spending statistics for `/app/insights`. The bank calls it with a shared secret and waits 2 seconds at most (`bank/insights.js`); it runs beside the bank on the PC (`npm run dev:all`), in Docker (profile `services`), in the kind cluster (`k8s/25-`, `35-`, `45-insights-*.yaml`) and in-process on Render, where a free service would sleep (`INSIGHTS_BUILT_IN` in `render.yaml`); see `docs/features/insights.md`
 - The phone app (`mobile/`, since 2026-12-13): Sandbox Bank as an Android app, built with React Native and Expo, with its own `package.json` so the root install, the gate and the images never carry it. Five tabs hold 29 of the website's 43 pages (`mobile/src/webPages.ts` lists them all); its 37 Appium tests (WebdriverIO, UiAutomator2) live in `tests/mobile/` with their helpers in `framework/mobile/`, plus 3 in Python (`tests/mobile/test_phone.py`, Appium's Python client, helpers in `framework/python/mobile_fixtures.py`), and run on the PC on an Android emulator with `npm run test:mobile` and `npm run test:mobile:py`, each run on a bank of its own; the PR gate only reads files for it (`tests/e2e/infra/mobile-app.spec.ts`); the app sends its version (`X-App-Version`, from `mobile/app.json`) on every call and the bank refuses one older than its `oldestAppVersion` (`bank/appVersion.js`, on `/api/bank/status`) with 426, so the app shows "Update required"; `npm run mobile:live` builds a second app, "Sandbox Bank Live", which talks to the live bank (its address is in `mobile/src/address.live.ts` only, and no test ever uses it); see `docs/features/mobile-app.md`
 - Both phone apps (since 2026-12-21): on every screen with text boxes, the box in use and its form's button stay above the keyboard (`src/components/keyboard.tsx`, the same file in both apps); on the bank's Loans and Edit profile, taller than the screen, the button sits in a bar right above the keyboard. `tests/mobile/keyboard.spec.ts` and `tests/mobile-runner/keyboard.spec.ts` tap every box of every form; a quick check in `tests/e2e/infra/mobile-app.spec.ts` keeps it in place. The Test Runner app says "Waking up the test runner" while the live runner's first answer is slow (`tests/mobile-runner/waking-up.spec.ts`).
@@ -124,7 +124,7 @@ Grouped by what you are trying to do. Every one of these is a script in
 | `npm test`                    | Alias for the full Playwright suite                                                                                                                                                                                                                            |
 | `npm run test:e2e`            | Full Playwright regression                                                                                                                                                                                                                                     |
 | `npm run test:unit`           | Vitest component and unit tests                                                                                                                                                                                                                                |
-| `npm run test:ui-only`        | The 43 UI-only tests (`@ui-only`); `test:ui-only:headed` shows Chrome, one test at a time                                                                                                                                                                      |
+| `npm run test:ui-only`        | The 57 UI-only tests (`@ui-only`); `test:ui-only:headed` shows Chrome, one test at a time                                                                                                                                                                      |
 | `npm run py:setup`            | Makes `.venv/` and installs the Python suite's pinned packages (exact versions and hashes)                                                                                                                                                                     |
 | `npm run test:py`             | The Python suite (pytest and Playwright for Python) on its own fresh bank; `test:py:headed` shows Chrome                                                                                                                                                       |
 | `npm run test:mobile`         | The phone app's Appium tests on an Android emulator (builds the app when it changed, starts the emulator when none runs); `test:mobile:headed` shows the emulator's window; `test:mobile:py` runs the 3 Python phone tests                                     |
@@ -132,7 +132,8 @@ Grouped by what you are trying to do. Every one of these is a script in
 | `npm run mobile:runner:build` | Builds the Test Runner app (`mobile-runner/`) into an APK for the emulator, only when its files changed                                                                                                                                                        |
 | `npm run mobile:live`         | Builds the second version of the bank's app, which talks to the live bank (`.artifacts/live/`); `mobile:runner:live` does it for the Test Runner app                                                                                                           |
 | `npm run mobile:runner:phone` | Builds the Test Runner app for a real Android phone (its chip and the emulator's), talking to the live runner, signed with a key kept in `mobile-runner/.phone-key/` (made on the first build, never in git), and copies it to the Desktop as `TestRunner.apk` |
-| `npm run test:sanity`         | Fastest confidence check, one spec                                                                                                                                                                                                                             |
+| `npm run test:smoke`          | Smoke suite: every screen renders, with no error in the page, the console or the network                                                                                                                                                                       |
+| `npm run test:sanity`         | Sanity suite: the controls of every screen respond                                                                                                                                                                                                             |
 | `npm run test:canary`         | The bank canary, run after a merge                                                                                                                                                                                                                             |
 | `npm run k6:baseline`         | A k6 load test on a fresh bank on this PC (also `load`, `stress`, `spike`, `soak`, `breakpoint`; the test runner runs them on GitHub too; see `docs/features/load-tests.md`)                                                                                   |
 | `npm run format`              | Prettier, write                                                                                                                                                                                                                                                |
@@ -170,7 +171,8 @@ checks its rules on a made-up process list.
 | ---------------------------------- | ----------------------------------------------------------------------------- |
 | `npm run test:functional:positive` | Healthy user journeys                                                         |
 | `npm run test:functional:negative` | Error paths and bad input                                                     |
-| `npm run test:nonfunctional`       | Latency budgets, mobile layout, broken-page detector                          |
+| `npm run test:nonfunctional`       | Accessibility, latency budgets, mobile layout, broken-page detector           |
+| `npm run test:backend`             | The API suite: REST, GraphQL and the OpenAPI contract                         |
 | `npm run test:contract`            | The bank's core API replies and their fields                                  |
 | `npm run test:visual`              | Screenshot comparison (opt-in; a saved picture for Windows and one for Linux) |
 | `npm run test:generated`           | Specs written by the generator agent                                          |
@@ -257,15 +259,26 @@ Note the argument is the flow **id** (`group-sanity`), not the display name
 
 ## Test Layout
 
-- `tests/e2e/sanity/`
-- `tests/e2e/functional/positive/`
-- `tests/e2e/functional/negative/`
-- `tests/e2e/non-functional/`
-- `tests/e2e/contracts/`
-- `tests/e2e/scenarios/`
+The bank website's tests are organized by type (since 2027-01-01):
+
+- `tests/backend/api/`: the API: REST, GraphQL and the OpenAPI contract, without a browser
+- `tests/e2e/smoke/`: one test per screen: it renders, every part is in place, and nothing fails in the page, the console or the network; nothing is pressed
+- `tests/e2e/sanity/`: one test per screen: its buttons, drop-downs, dialogs and links each respond; plus the bank canary
+- `tests/e2e/functional/positive/`: user journeys and features that succeed
+- `tests/e2e/functional/negative/`: refusals, invalid input, outages and the seeded defects
+- `tests/e2e/non-functional/`: accessibility, latency and responsive layout
+- `tests/e2e/infra/`: the repository's own checks, which read files only
+- `tests/e2e/scenarios/`: the AI agents' scenarios
 - `tests/e2e/generated/` (official-agent output; run with `npm run test:generated`)
 - `tests/mobile/` (the phone app's Appium tests, WebdriverIO, run with `npm run test:mobile`; and `test_phone.py` in Python, run with `npm run test:mobile:py`; not Playwright or the Python suite, so `npm test` and `npm run test:py` never load them)
 - `tests/mobile-runner/` (the Test Runner app's Appium tests, run with `npm run test:mobile:runner`; same tools, same emulator)
+
+### Test architecture
+
+- **Page objects** (`framework/pom/<section>/<Screen>Page.ts`): one per screen, shared by every test that uses it. Parts that appear on many screens (menu, notification bell, account menu) are in `framework/pom/shell/`. Tests never look up an element themselves.
+- **API client** (`framework/api/`): `new BankApi(request).cards.createCard(...)`, one class per area of the bank, with a method for each of the 113 operations in `bank/openapi.json`, named after its `operationId`. `TestHooksApi` and `SiteApi` hold the few addresses outside the specification. Tests never write an address by hand.
+- **Helpers** (`framework/helpers/`): steps that several tests share, such as registering a customer or buying a coin.
+- **Static checks:** `tests/e2e/infra/screen-tests.spec.ts` (every screen has one page object, a smoke test and a sanity test, and no test looks up an element itself) and `tests/e2e/infra/bank-api.spec.ts` (the API client matches the specification, and no test writes an address by hand).
 
 ## Obsidian Vault
 
@@ -353,7 +366,8 @@ npm run obsidian:closeout -- --title <title> --summary <summary>
 - `framework/agents/repair/`: `PatchPlanner`, `PatchApplier`, `RepairVerifier` — QA/staging-only repair flow
 - `framework/orchestrator/`: `IncidentRouter`, `AgentRegistry`, `PolicyEngine`, `ExecutionPlanner`
 - `framework/memory/IncidentMemoryStore.ts`: local deterministic incident history
-- `framework/pom/`: self-healing page objects for the bank's Home, Orders, Users, Product and Account pages
+- `framework/pom/`: the page objects, one per screen, grouped by section of the bank; Home, Orders, Users, Product and Account are self-healing (`SelfHealingPage.ts`)
+- `framework/api/`: the typed API client, one class per area of the bank, matching `bank/openapi.json`
 - `scripts/test-runner/`: pipeline side of the runner — flow discovery, the committed flow catalog, plan resolution, the shard executor, and the `gh`-based dispatch CLI
 - `test-runner/`: the standalone Test Runner web app (own server, own UI, own login/sign-up, own Dockerfile). Independent of `server.js`
 - `.github/workflows/remote-test-runner.yml`: the GitHub-hosted runner (plan, sharded matrix, merged report)
@@ -368,6 +382,6 @@ npm run obsidian:closeout -- --title <title> --summary <summary>
 - `tests/e2e/generated/`: home for official-agent (generator) output; run with `npm run test:generated`
 - `specs/`: planner output (test plans)
 - `md/PORTABLE_AGENT_ADOPTION_GUIDE.md`: workspace-agnostic guide for adopting these agents anywhere
-- `tests/e2e/`: category folders plus scenario and `app/` specs (`864` Playwright tests across the `default`/`authenticated`/`setup` projects, plus `18` Vitest component/unit tests under `web/src/`; the live OpenAI proof and the healer-demo fixme are skipped unless explicitly enabled)
+- `tests/backend/` and `tests/e2e/`: the Playwright suites, one folder per test type (`975` Playwright tests across the `default`/`authenticated`/`setup` projects, plus `18` Vitest component/unit tests under `web/src/`; the live OpenAI proof and the healer-demo fixme are skipped unless explicitly enabled)
 - `obsidian-vault/Snapshots/`: point-in-time session-state snapshots for cold resume across sessions or agent handoffs (write via the `/snapshot` skill)
 - `obsidian-vault/STATUS.md`: the latest session status, rewritten by `/docs` and read back by `/recall` at the start of the next session

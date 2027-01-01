@@ -16,6 +16,8 @@ import {
 /** Arms a planted bug for one runKey, and makes a runKey of the test's own. */
 import { armFlags } from "../../../framework/helpers/flags";
 import { uniqueRunKey } from "../../../framework/helpers/bank";
+// The bank's API, every call in one place.
+import { BankApi } from "../../../framework/api/BankApi";
 
 /**
  * The bank's planted HEAL fault: ordersRefreshLabel renames /app/orders'
@@ -123,9 +125,7 @@ test("heals the renamed Refresh button and reloads the orders", async ({
       report,
       scenario,
     });
-    await request.delete(
-      `/api/test/flags?runKey=${encodeURIComponent(runKey)}`,
-    );
+    await new BankApi(request).testHooks.clearFlags(runKey);
   }
   fact("report", report.finalStatus);
 

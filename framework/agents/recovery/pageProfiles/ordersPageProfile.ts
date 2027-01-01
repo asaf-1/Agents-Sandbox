@@ -1,5 +1,5 @@
 // The back office's Orders page actions (/app/orders), for the healing page
-// object in pom/OrdersPage.ts.
+// object in pom/back-office/OrdersPage.ts.
 
 // The shape of a page profile.
 import type { PageProfile } from "./types";

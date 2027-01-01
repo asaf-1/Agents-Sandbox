@@ -28,7 +28,7 @@ import { BUGS } from "../../../bank/practice.js";
 // and its planted faults are the three the bank sends. Its security settings
 // and network rules in Kubernetes are guarded in
 // terraform/tests/guards.tftest.hcl, and the secret by
-// tests/e2e/app/api-insights-service.spec.ts.
+// tests/backend/api/api-insights-service.spec.ts.
 
 // The repository root, and the service's folder.
 const ROOT = path.resolve(__dirname, "..", "..", "..");

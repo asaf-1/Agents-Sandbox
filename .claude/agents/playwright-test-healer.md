@@ -52,3 +52,7 @@ Key principles:
   thing instead (an element, an answer, a page's data:
   `framework/helpers/pageLoaded.ts`). `tests/e2e/infra/no-flaky-waits.spec.ts`
   fails the build on any of these.
+- **Iron rule (2027-01-01): page objects.** A stale locator is fixed in the
+  screen's page object (`framework/pom/`), which every test shares, never by a
+  lookup written inside the test. Nothing else in the page object is removed or
+  renamed.

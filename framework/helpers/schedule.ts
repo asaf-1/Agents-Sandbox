@@ -2,6 +2,8 @@
 import { expect, type APIRequestContext } from "@playwright/test";
 // Adds a line to the running test's [RESULT] block.
 import { fact } from "../fixtures/resultBlock";
+// The bank's API, every call in one place.
+import { BankApi } from "../api/BankApi";
 
 // Helpers for the scheduled-payments specs (phase A2): calendar arithmetic
 // on "YYYY-MM-DD" UTC days, the same as bank/schedule.js, and the clock calls.
@@ -113,7 +115,7 @@ export interface Scheduled {
 
 // Reads the signed-in customer's clock.
 export async function readClock(request: APIRequestContext): Promise<Clock> {
-  const response = await request.get("/api/bank/clock");
+  const response = await new BankApi(request).bills.getBankClock();
   expect(response.status(), await response.text()).toBe(200);
   return response.json();
 }
@@ -130,7 +132,8 @@ export async function advanceClockTo(
   // At most 366 days per call, until the clock reaches the day.
   while (today < day) {
     const days = Math.min(366, daysBetween(today, day));
-    const response = await request.post(`/api/bank/clock/advance${query}`, {
+    const response = await new BankApi(request).bills.advanceBankClock({
+      query: query,
       data: { days },
     });
     expect(response.status(), await response.text()).toBe(200);
@@ -155,7 +158,7 @@ export async function scheduleBill(
     "scheduled",
     `${input.amountCents} cents ${input.repeat ?? "once"} from ${input.firstDue}`,
   );
-  const response = await request.post("/api/bank/scheduled-payments", {
+  const response = await new BankApi(request).bills.createScheduledPayment({
     data: { memo: "", repeat: "once", ...input },
   });
   expect(response.status(), await response.text()).toBe(201);
@@ -166,7 +169,7 @@ export async function scheduleBill(
 export async function listScheduled(
   request: APIRequestContext,
 ): Promise<{ payments: Scheduled[]; today: string }> {
-  const response = await request.get("/api/bank/scheduled-payments");
+  const response = await new BankApi(request).bills.listScheduledPayments();
   expect(response.status(), await response.text()).toBe(200);
   return response.json();
 }

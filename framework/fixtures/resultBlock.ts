@@ -8,7 +8,7 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
-// For turning a test's full file path into a short one, like tests/e2e/app/x.spec.ts.
+// For turning a test's full file path into a short one, like tests/e2e/smoke/x.spec.ts.
 import { relative } from "node:path";
 // Tracing's test side: a trace per test, its header, its Jaeger link.
 import {

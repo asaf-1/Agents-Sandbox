@@ -100,7 +100,7 @@ export class PatchProposalAgent {
         return {
           classification: category,
           likelyFileTargets: [
-            "framework/pom/HomePage.ts",
+            "framework/pom/home/HomePage.ts",
             "framework/agents/recovery/GenericLocatorHealer.ts",
             "web/src/pages/HomePage.tsx",
           ],
@@ -138,7 +138,7 @@ export class PatchProposalAgent {
           likelyFileTargets: [
             "web/src/components/CreateUserDialog.tsx",
             "framework/agents/recovery/GenericLocatorHealer.ts",
-            "framework/pom/UsersPage.ts",
+            "framework/pom/back-office/UsersPage.ts",
           ],
           likelyFixArea: input.pageLabel || "modal trigger and dialog contract",
           qaAutoMitigationEligible: true,
@@ -153,7 +153,7 @@ export class PatchProposalAgent {
           classification: category,
           likelyFileTargets: [
             "web/src/App.tsx",
-            "framework/pom/HomePage.ts",
+            "framework/pom/home/HomePage.ts",
             "tests/e2e/scenarios/generic-self-healing.spec.ts",
           ],
           likelyFixArea: "navigation target wiring",
@@ -215,7 +215,7 @@ export class PatchProposalAgent {
           classification: category,
           likelyFileTargets: [
             "framework/data/scenarioPayloads.ts",
-            "tests/e2e/contracts/api-contract-governance.spec.ts",
+            "tests/backend/api/api-contract-governance.spec.ts",
           ],
           likelyFixArea: input.apiRoute || "API request payload formation",
           qaAutoMitigationEligible: false,
@@ -246,7 +246,7 @@ export class PatchProposalAgent {
           classification: category,
           likelyFileTargets: [
             "server.js",
-            "tests/e2e/contracts/api-contract-governance.spec.ts",
+            "tests/backend/api/api-contract-governance.spec.ts",
           ],
           likelyFixArea: input.apiRoute || "server route behavior",
           qaAutoMitigationEligible: false,

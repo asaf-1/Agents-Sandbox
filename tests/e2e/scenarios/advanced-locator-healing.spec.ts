@@ -100,7 +100,7 @@ test("heals row-menu, menu item, dialog select, dialog button, opener, and dialo
     fact("row menu", rowMenuRecovery.finalStatus);
     expect(rowMenuRecovery.finalStatus, "the row menu heal").toBe("recovered");
     await expect(
-      page.getByTestId("user-menu-USR-002"),
+      usersPage.menu("USR-002"),
       "Bob Harbor's menu is open",
     ).toBeVisible();
 
@@ -141,7 +141,7 @@ test("heals row-menu, menu item, dialog select, dialog button, opener, and dialo
     fact("select", selectRecovery.finalStatus);
     expect(selectRecovery.finalStatus, "the select heal").toBe("recovered");
     await expect(
-      page.getByTestId("user-edit-role"),
+      usersPage.editRoleSelect,
       "the role picked is Admin",
     ).toHaveValue("Admin");
 
@@ -202,7 +202,7 @@ test("heals row-menu, menu item, dialog select, dialog button, opener, and dialo
     fact("field", fieldRecovery.finalStatus);
     expect(fieldRecovery.finalStatus, "the field heal").toBe("recovered");
     await expect(
-      page.getByTestId("users-create-name"),
+      usersPage.createNameInput,
       "the name is in the field",
     ).toHaveValue("QA Agent");
 

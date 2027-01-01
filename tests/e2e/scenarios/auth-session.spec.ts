@@ -22,6 +22,8 @@ import {
 } from "../../../framework/fixtures/appTest";
 // A run key of the test's own, so no two tests (or copies of one) share one.
 import { uniqueRunKey } from "../../../framework/helpers/bank";
+// The bank's API, every call in one place.
+import { BankApi } from "../../../framework/api/BankApi";
 
 test.describe("Auth session", () => {
   // A run key of each test's own, new for every test, every copy and every
@@ -33,9 +35,7 @@ test.describe("Auth session", () => {
 
   // After each test, clear only the flags this test armed.
   test.afterEach(async ({ page }) => {
-    await page.request.delete(
-      `/api/test/flags?runKey=${encodeURIComponent(runKey)}`,
-    );
+    await new BankApi(page.request).testHooks.clearFlags(runKey);
   });
 
   test.describe("signed out", () => {
@@ -83,10 +83,7 @@ test.describe("Auth session", () => {
     await expect(accountPage.signedInAs, "the saved session").toHaveText(
       "Signed in as Alice Northwind (Admin)",
     );
-    await expect(
-      page.getByTestId("backoffice-signout"),
-      "with Sign out",
-    ).toBeVisible();
+    await expect(accountPage.signoutButton, "with Sign out").toBeVisible();
   });
 
   // With an expired session armed for this test, the page says so and offers
@@ -100,7 +97,7 @@ test.describe("Auth session", () => {
     );
     // Arm the flags under this test's own run key, and open the page with it.
     fact("runKey", runKey);
-    await page.request.post("/api/test/flags", {
+    await new BankApi(page.request).testHooks.armFlags({
       data: { runKey, flags: { authRequired: true, sessionExpired: true } },
     });
 

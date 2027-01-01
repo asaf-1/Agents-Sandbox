@@ -1,5 +1,7 @@
 // Playwright's test tools as `setup`, with the [RESULT] block printed after it.
 import { expected, test as setup } from "../../framework/fixtures/resultBlock";
+// The bank's API, every call in one place.
+import { BankApi } from "../../framework/api/BankApi";
 
 // Where the Admin session is saved for the `authenticated` project to load.
 const ADMIN_STORAGE = ".artifacts/auth/admin.json";
@@ -15,7 +17,7 @@ setup("authenticate as admin", async ({ page }) => {
     "set-session 2xx for Admin, and the cookie saved to .artifacts/auth/admin.json",
   );
   // Ask the test hook for an Admin session; stop here if it refuses.
-  const response = await page.request.post("/api/test/set-session", {
+  const response = await new BankApi(page.request).testHooks.setSession({
     data: { role: "Admin" },
   });
   if (!response.ok()) {

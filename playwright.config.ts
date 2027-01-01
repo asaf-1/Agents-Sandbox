@@ -58,7 +58,10 @@ const channel =
     : undefined;
 
 export default defineConfig({
-  testDir: path.join(ROOT, "tests/e2e"),
+  // The website's tests live in tests/e2e and tests/backend. The other folders
+  // under tests/ have a config of their own.
+  testDir: path.join(ROOT, "tests"),
+  testMatch: /[\\/]tests[\\/](e2e|backend)[\\/].*\.spec\.ts$/,
   tsconfig: path.join(ROOT, "tsconfig.json"),
   outputDir: path.join(ROOT, ".artifacts/test-results"),
   fullyParallel: true,

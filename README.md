@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Playwright-1.66-2EAD33?logo=playwright&logoColor=white" alt="Playwright 1.66" />
   <img src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white" alt="OpenAPI 3.1" />
   <img src="https://img.shields.io/badge/Vitest-5-6E9F18?logo=vitest&logoColor=white" alt="Vitest 5" />
-  <img src="https://img.shields.io/badge/tests-864%20passing-brightgreen" alt="864 tests passing" />
+  <img src="https://img.shields.io/badge/tests-975%20passing-brightgreen" alt="975 tests passing" />
   <img src="https://img.shields.io/badge/Python-pytest%20%2B%20Playwright-3776AB?logo=python&logoColor=white" alt="Python: pytest and Playwright" />
   <img src="https://img.shields.io/badge/Appium-Android%20app-662D91?logo=appium&logoColor=white" alt="Appium: the Android app" />
   <img src="https://img.shields.io/badge/CI-4x4%20sharded-1f6feb" alt="CI 4x4 sharded" />
@@ -69,8 +69,8 @@ npm start
 | `npm run dev:all`                                                          | Serve the application together with the Insights service   |
 | `npm run build`                                                            | Build the React surface to `public/app`                    |
 | `npm run dev:web`                                                          | Vite dev server for the React surface                      |
-| `npm test`                                                                 | Full Playwright regression: 864 tests                      |
-| `npm run test:ui-only` (or `test:ui-only:headed`)                          | 43 UI-only end-to-end tests, headless or headed            |
+| `npm test`                                                                 | Full Playwright regression: 975 tests                      |
+| `npm run test:ui-only` (or `test:ui-only:headed`)                          | 57 UI-only end-to-end tests, headless or headed            |
 | `npm run py:setup`, then `npm run test:py` (or `test:py:headed`)           | Python suite: pytest and Playwright for Python             |
 | `npm run test:mobile` (or `test:mobile:headed`)                            | Appium suite of the banking app, on an Android emulator    |
 | `npm run test:mobile:py` (or `test:mobile:py:headed`)                      | The same app, tested with Appium's Python client           |
@@ -78,7 +78,10 @@ npm start
 | `npm run mobile:live`, `npm run mobile:runner:live`                        | Build either app against the live environment              |
 | `npm run mobile:runner:phone`                                              | Signed Test Runner build for a physical Android device     |
 | `npm run test:unit`                                                        | Vitest + Testing Library + MSW                             |
-| `npm run test:sanity`                                                      | Smoke check, a single spec                                 |
+| `npm run test:smoke`                                                       | Smoke suite: every screen renders without errors           |
+| `npm run test:sanity`                                                      | Sanity suite: the controls of every screen respond         |
+| `npm run test:functional:positive` (or `:negative`)                        | Functional suites: user journeys, and error handling       |
+| `npm run test:backend`                                                     | API suite: 47 spec files against the REST and GraphQL APIs |
 | `npm run test:canary`                                                      | Post-merge canary suite                                    |
 | `npm run k6:stress` (or `baseline`, `load`, `spike`, `soak`, `breakpoint`) | k6 performance test against an isolated local instance     |
 | `npm run k8s:k9s`                                                          | Live view of the local Kubernetes cluster in k9s           |
@@ -115,7 +118,7 @@ Agent scenarios, per-category runs, and the rest are in
 
 | Feature                                | Description                                                                                                                                                                                                                                                                                                    |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sandbox Bank**                       | Full-stack banking and crypto-exchange application: accounts on PostgreSQL, cards, loans, trading, an e-commerce checkout with a back office, an audit log, a GraphQL API and a responsive layout. Contains 59 seeded defects, activated individually by difficulty level, with progress tracking per account. |
+| **Sandbox Bank**                       | Full-stack banking and crypto-exchange application: accounts on PostgreSQL, cards, loans, trading, an e-commerce checkout with a back office, an audit log, a GraphQL API and a responsive layout. Contains 60 seeded defects, activated individually by difficulty level, with progress tracking per account. |
 | **Remote test runner**                 | Self-service web application for test execution on GitHub Actions: filtered suite selection, live run status, trend reports and failure triage. Invitation-based registration, with accounts persisted in Neon.                                                                                                |
 | **Kubernetes, Terraform and canaries** | Infrastructure as code: a kind cluster provisioned with Terraform, the test suite running in-cluster as Kubernetes Jobs, a canary deployment to a real cluster after every merge, and repository settings managed as code.                                                                                     |
 | **Android banking app**                | Native client for Sandbox Bank, built with React Native and Expo, covering every customer page. Tested with Appium and WebdriverIO on an emulator, in TypeScript and Python.                                                                                                                                   |
@@ -129,9 +132,10 @@ Agent scenarios, per-category runs, and the rest are in
 | **Distributed tracing**                | OpenTelemetry instrumentation of every request and database query, correlated with the test steps on one timeline in Jaeger. Disabled by default.                                                                                                                                                              |
 | **Exploratory testing**                | Automated crawl with five user roles, or an AI-driven session (`/bug-hunt`). Findings carry confidence labels, and each run is scored against the seeded defects.                                                                                                                                              |
 | **Security scanning**                  | OWASP ZAP passive baseline scan of the web application, and Trivy scans of the infrastructure code. Report-only.                                                                                                                                                                                               |
-| **UI-only and Python suites**          | 43 end-to-end tests that use the UI exclusively, for every screen and both sides of each flow; and a pytest suite with Playwright for Python and a typed Python SDK for the API.                                                                                                                               |
+| **UI-only and Python suites**          | 57 end-to-end tests that use the UI exclusively, covering complete customer journeys, every screen, both sides of each flow and their error paths; and a pytest suite with Playwright for Python and a typed Python SDK for the API.                                                                           |
 | **Database**                           | PostgreSQL with versioned migrations: Neon in production, PGlite in memory for local and test environments.                                                                                                                                                                                                    |
 | **Defect injection**                   | Deterministic faults, scoped to a single test through a `runKey`, across selectors, asynchronous state, i18n, accessibility, authentication and API contracts. Disabled by default.                                                                                                                            |
+| **Test architecture**                  | Suites organized by test type: API, smoke, sanity, functional (positive and negative) and non-functional. One shared page object per screen, a typed API client that mirrors the OpenAPI specification, and smoke and sanity coverage for all 43 screens. Enforced by static checks.                           |
 | **Test isolation**                     | Every test provisions its own data, so suites run in parallel, in any order and repeatedly. Enforced by a static check.                                                                                                                                                                                        |
 | **Deterministic synchronization**      | No fixed waits, network-idle waits or forced actions: tests synchronize on application state. Enforced by a static check of tests, scripts and workflows.                                                                                                                                                      |
 | **Structured test results**            | Every test logs a `[RESULT]` block with its expected outcome, API calls and status codes, identifiers and final page. Secrets are redacted.                                                                                                                                                                    |
@@ -139,7 +143,7 @@ Agent scenarios, per-category runs, and the rest are in
 ## Sandbox Bank
 
 A practice environment for test engineers: a banking application with a crypto
-exchange, simulated funds, persistent accounts and 59 seeded defects. The practice
+exchange, simulated funds, persistent accounts and 60 seeded defects. The practice
 guide explains the approach; the progress page lists the defects by level, activates
 one at a time and stores the results per account. A per-user clock advances the date,
 so that scheduled payments can be verified without waiting.

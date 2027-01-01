@@ -23,6 +23,8 @@ import {
   signUpCustomer,
   uniqueRunKey,
 } from "../../../../framework/helpers/bank";
+// The bank's API, every call in one place.
+import { BankApi } from "../../../../framework/api/BankApi";
 
 // The planted HEAL fault and the AI agents' broken product state, each armed
 // for this test only.
@@ -35,9 +37,10 @@ test("functional negative coverage surfaces a renamed control and broken renderi
   expected(
     "with ordersRefreshLabel armed, no 'Refresh' button by name (the test id stays); with productRenderBroken armed, the product page is not valid, naming a non-finite number and a visual overlap",
   );
+  const bankApi = new BankApi(request);
   const runKey = uniqueRunKey("functional-negative");
   fact("runKey", runKey);
-  await request.post("/api/test/flags", {
+  await bankApi.testHooks.armFlags({
     data: {
       runKey,
       flags: { ordersRefreshLabel: "Reload", productRenderBroken: true },
@@ -48,6 +51,8 @@ test("functional negative coverage surfaces a renamed control and broken renderi
     await test.step("the Refresh button is renamed Reload", async () => {
       await ordersPage.goto(runKey);
       await expect(
+        // Looked up by its words on purpose, not through the page object: this
+        // is the lookup the healer repairs.
         page.getByRole("button", { name: "Refresh" }),
         "no button by the old name",
       ).toHaveCount(0);
@@ -58,7 +63,7 @@ test("functional negative coverage surfaces a renamed control and broken renderi
     });
 
     await test.step("the broken product page fails the checker", async () => {
-      const catalogue = await (await request.get("/api/products")).json();
+      const catalogue = await (await bankApi.backOffice.getProducts()).json();
       await productPage.goto(catalogue.products[0].id, runKey);
       const validation = await new PageValidationAgent(
         page,
@@ -79,9 +84,7 @@ test("functional negative coverage surfaces a renamed control and broken renderi
       ).toBe(true);
     });
   } finally {
-    await request.delete(
-      `/api/test/flags?runKey=${encodeURIComponent(runKey)}`,
-    );
+    await bankApi.testHooks.clearFlags(runKey);
   }
 });
 
@@ -94,9 +97,10 @@ test("functional negative coverage surfaces validation and retryable service fai
   expected(
     "a user with no name 400 'name is required.'; a transfer with the amount as text 400 VALIDATION_FAILED naming amountCents; two 503s on /api/orders show the error with Retry and 0 rows",
   );
+  const bankApi = new BankApi(page.request);
 
   await test.step("a back-office user with no name is refused", async () => {
-    const response = await page.request.post("/api/users", {
+    const response = await bankApi.backOffice.createUser({
       data: invalidBackOfficeUser,
     });
     expect(response.status(), "refused").toBe(400);
@@ -109,7 +113,7 @@ test("functional negative coverage surfaces validation and retryable service fai
     // A customer of the test's own, from Checking to their own Savings.
     await signUpCustomer(page.request, "Negative Customer");
     const { accounts } = await moneyAccounts(page.request);
-    const response = await page.request.post("/api/bank/transfers", {
+    const response = await bankApi.accounts.makeTransfer({
       data: textAmountTransfer(accounts[0].id, accounts[1].number),
     });
     const body = await response.json();

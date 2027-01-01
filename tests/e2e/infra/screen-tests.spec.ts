@@ -316,3 +316,106 @@ test.describe("Every screen of the test runner's website (guard)", () => {
     ).toEqual([]);
   });
 });
+
+// The same rule for the test runner's phone app (Asaf, 2027-01-01: "now move to
+// the mobiler runner"): one page object per screen in framework/mobile/runner/pom,
+// a smoke and a sanity test for each, and no test that finds a part by itself. Its
+// tests need an emulator and run on the PC only; these checks only read files.
+
+// The app's sign-in screen, which has the website's name for it here.
+const SAME_NAME: Record<string, string> = { AuthPage: "SignInPage" };
+
+test.describe("Every screen of the test runner's phone app (guard)", () => {
+  // One page object each, and the quick tests that open it and press it.
+  test("every screen of the runner's phone app has one page object, a smoke test and a sanity test", () => {
+    expected(
+      "each screen in mobile-runner/App.tsx has one file in framework/mobile/runner/pom, and is used in tests/mobile-runner/smoke and in tests/mobile-runner/sanity",
+    );
+    const app = readFileSync("mobile-runner/App.tsx", "utf8");
+    // The frame around the six tabs is not a screen of its own.
+    const names = [
+      ...new Set(
+        [...app.matchAll(/(?:component=\{|<)(\w+)Screen\b/g)]
+          .map((match) => `${match[1]}Page`)
+          .filter((name) => name !== "TabsPage")
+          .map((name) => SAME_NAME[name] ?? name),
+      ),
+    ].sort();
+    fact("screens", names);
+    expect(names.length, "the app's screens were read").toBeGreaterThan(11);
+    const objects = sources("framework/mobile/runner/pom");
+    for (const name of names) {
+      expect(
+        objects.filter((file) => file.endsWith(`/${name}.ts`)),
+        `${name} has one page object`,
+      ).toHaveLength(1);
+    }
+    for (const kind of ["smoke", "sanity"]) {
+      const text = sources(`tests/mobile-runner/${kind}`)
+        .map((file) => readFileSync(file, "utf8"))
+        .join("\n");
+      const missing = names.filter((name) => !text.includes(`new ${name}(`));
+      expect(missing, `every screen has a ${kind} test`).toEqual([]);
+    }
+  });
+
+  // A lookup in a test, or an id the app no longer gives, is found here in
+  // milliseconds and not in a run of the emulator.
+  test("no test of the runner's phone app finds a part by itself, and every part's id is one the app gives", () => {
+    expected(
+      "no $(...), $$(...), id= or scrollTo with a written id in tests/mobile-runner; every id in framework/mobile/runner/pom is a testID in mobile-runner/",
+    );
+    const lookup =
+      /(?<![\w`])\$\$?\(|["'`]id=|\b(scrollTo|press|settled)\(\s*["'`]/;
+    const tests = sources("tests/mobile-runner");
+    fact("test files", tests.length);
+    expect(tests.length, "the files were found").toBeGreaterThan(25);
+    expect(
+      tests.filter((file) => lookup.test(readFileSync(file, "utf8"))),
+      "the part belongs in the screen's page object",
+    ).toEqual([]);
+
+    // The app's own code, where each testID is given.
+    const app = ["mobile-runner/App.tsx", ...sources("mobile-runner/src")]
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
+    const parts = sources("framework/mobile/runner/pom").flatMap((file) =>
+      [
+        ...readFileSync(file, "utf8").matchAll(
+          /\$\(["`]id=([^"`]+)["`]\)|new Dropdown\("([^"]+)"\)/g,
+        ),
+      ].map((match) => ({ file, id: match[1] ?? match[2] })),
+    );
+    fact("parts", parts.length);
+    expect(parts.length, "the parts were read").toBeGreaterThan(100);
+    // An id is written in the app whole, as the start of a template, or as the id
+    // of a part that adds an end of its own to it ("-value", "-show", "-clear", a
+    // choice's own).
+    const given = (id: string): boolean => {
+      const start = id.split("${")[0];
+      if (start !== id) {
+        return (
+          app.includes(`\`${start}`) ||
+          app.includes(`"${start}`) ||
+          app.includes(`"${start.replace(/-$/, "")}"`)
+        );
+      }
+      if (app.includes(`"${id}"`)) return true;
+      const cut = id.lastIndexOf("-");
+      if (cut < 1) return false;
+      const before = id.slice(0, cut);
+      return (
+        (app.includes(`}${id.slice(cut)}\``) || app.includes(`"${before}"`)) &&
+        given(before)
+      );
+    };
+    const unknown = parts.filter(
+      // A drop-down's own parts start with the id it was given.
+      ({ id }) => !id.startsWith("${this.id}") && !given(id),
+    );
+    expect(
+      unknown.map(({ file, id }) => `${file}: ${id}`),
+      "the app gives this testID",
+    ).toEqual([]);
+  });
+});

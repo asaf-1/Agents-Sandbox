@@ -119,11 +119,26 @@ outcome: the test results, why tests failed, and the pass rate run by run.
 
 ## Test suite
 
-38 Appium tests (WebdriverIO, UiAutomator2) in `tests/mobile-runner/`, on the
+57 Appium tests (WebdriverIO, UiAutomator2) in `tests/mobile-runner/`, on the
 same emulator as the bank app's. Each test starts a runner of its own in stub
 mode (a simulated GitHub API, so that no pipeline is triggered) and signs up its own users, and
 a small relay between the phone and that runner counts the app's calls, can cut
 the line, and can hold an answer the way a sleeping server does.
+
+| Suite                 | Tests | Scope                                                                                         |
+| --------------------- | ----- | --------------------------------------------------------------------------------------------- |
+| `smoke`               | 5     | Every screen opens with each part in place and no error                                       |
+| `sanity`              | 14    | Every button, drop-down, choice and link responds as labeled; one test per screen             |
+| `functional/positive` | 14    | User journeys that succeed                                                                    |
+| `functional/negative` | 9     | Refusals, an unreachable or incompatible backend, and restricted access                       |
+| `non-functional`      | 15    | Device behavior: keyboard, Back button, rotation, background, pull to refresh, tab bar layout |
+
+Each of the 12 screens has one page object in `framework/mobile/runner/pom/`, shared by every test
+that uses it. Static checks on every pull request verify that each screen has a page object, a smoke
+test and a sanity test, that no test looks up an element itself, and that every element id exists in
+the app.
+
+The functional and non-functional tests cover:
 
 | What                | Checked                                                                                                                   |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -135,10 +150,12 @@ the line, and can hold an answer the way a sleeping server does.
 | Versions and waking | "Update required" for an app too old; "Waking up the test runner" while the first answer is slow                          |
 
 ```powershell
-npm run test:mobile:runner
+npm run test:mobile:runner          # all 57
+npm run test:mobile:runner:smoke    # one type: smoke, sanity or functional
 ```
 
-About 15 minutes on this PC (`test:mobile:runner:headed` shows the emulator).
+About 22 minutes on this PC: smoke 2, sanity 5, the rest 14 (measured 2027-01-01;
+`test:mobile:runner:headed` shows the emulator).
 On a pull request no emulator runs: quick checks read the app's files in
 seconds. Every entry in the runner's menu is a screen in the app, every call
 the app makes is one the runner answers, and only the live build has the live

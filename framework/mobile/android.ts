@@ -70,18 +70,29 @@ export async function scrollToSelector(
 
 // Waits until an element is where it was a moment ago: a list still gliding
 // after a swipe takes the next press as "stop", not as a press.
-export async function settled(testID: string): Promise<void> {
+export async function settled(part: Part): Promise<void> {
+  const selector = await selectorOf(part);
   let before = "";
   await driver.waitUntil(
     async () => {
-      const { x, y } = await $(`id=${testID}`).getLocation();
+      const { x, y } = await $(selector).getLocation();
       const now = `${x},${y}`;
       const same = now === before;
       before = now;
       return same;
     },
-    { interval: 100, timeoutMsg: `${testID} never stopped moving` },
+    { interval: 100, timeoutMsg: `${selector} never stopped moving` },
   );
+}
+
+// Scrolls to a part, waits for the list to stop, and presses it.
+export async function press(
+  part: Part,
+  direction: "down" | "up" = "down",
+): Promise<void> {
+  await scrollTo(part, direction);
+  await settled(part);
+  await $(await selectorOf(part)).click();
 }
 
 // Pulls a screen down from its top, the way a person refreshes it.
@@ -214,9 +225,11 @@ export function keyboardTop(): number | null {
 // part, ends at the keyboard's top exactly (Android cuts it there), so it must
 // end above it. Fails with what it found.
 export async function seenOverKeyboard(
-  testIDs: string[],
+  parts: Part[],
   why: string,
 ): Promise<void> {
+  const testIDs: string[] = [];
+  for (const part of parts) testIDs.push(await testIDOf(part));
   let found = "";
   await driver
     .waitUntil(
@@ -289,6 +302,20 @@ export async function pressKeyboardAction(
   action: "next" | "done",
 ): Promise<void> {
   await driver.execute("mobile: performEditorAction", { action });
+}
+
+// Turns the phone, and waits until the app is really drawn that way: its screen
+// is wider than it is high, or the other way round.
+export async function turnPhone(way: "LANDSCAPE" | "PORTRAIT"): Promise<void> {
+  await driver.setOrientation(way);
+  const app = $("id=android:id/content");
+  await driver.waitUntil(
+    async () => {
+      const { width, height } = await app.getSize();
+      return way === "LANDSCAPE" ? width > height : height > width;
+    },
+    { interval: 100, timeoutMsg: `the app was never drawn in ${way}` },
+  );
 }
 
 // Presses Android's Home button: the app goes to the background.

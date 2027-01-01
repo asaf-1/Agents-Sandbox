@@ -50,9 +50,9 @@ function readPng(png: Buffer) {
 // The width and height of what is drawn inside an element, in the screen's own
 // pixels. The background is the element's top left corner.
 export async function drawnSize(
-  selector: string,
+  part: ReturnType<typeof $>,
 ): Promise<{ width: number; height: number }> {
-  const element = await $(selector);
+  const element = await part;
   const picture = await driver.takeElementScreenshot(element.elementId);
   const { width, height, channels, rows } = readPng(
     Buffer.from(picture, "base64"),
@@ -72,7 +72,8 @@ export async function drawnSize(
       }
     }
   }
-  if (!xs.length) throw new Error(`nothing is drawn in ${selector}`);
+  if (!xs.length)
+    throw new Error(`nothing is drawn in ${String(element.selector)}`);
   const size = (of: number[]) =>
     of.reduce((a, b) => Math.max(a, b)) -
     of.reduce((a, b) => Math.min(a, b)) +

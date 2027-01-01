@@ -337,6 +337,8 @@ When the test runner's phone app changes (`mobile-runner/`, `tests/mobile-runner
 npm.cmd run test:mobile:runner
 ```
 
+All 57 take about 22 minutes. One type of test: `npm.cmd run test:mobile:runner:smoke`, `test:mobile:runner:sanity` or `test:mobile:runner:functional`.
+
 When the phone app changes (`mobile/`, `framework/mobile/`, `tests/mobile/`, `scripts/mobile/`), run its tests on the PC; they are never on the PR gate:
 
 ```powershell

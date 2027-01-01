@@ -1,6 +1,6 @@
 // The test runner's phone app (mobile-runner/) as its tests see it: opening it
-// on a runner of the test's own, signing in, pressing a line of a list, and
-// leaving and coming back. framework/mobile/wdio.runner.conf.ts clears the app
+// on a runner of the test's own, signing in, and leaving and coming back.
+// framework/mobile/wdio.runner.conf.ts clears the app
 // before each test and stops the test's runner after it.
 
 // adb's forward, Android's own parts, the runner, the relay in front of it, the
@@ -10,16 +10,14 @@ import {
   appInFront,
   bringAppBack,
   closeApp,
-  scrollTo,
   scrollToSelector,
-  settled,
 } from "./android";
 import { step } from "./resultBlock";
 import { RunnerApi, type RunnerAccount } from "./runnerApi";
 import { Relay } from "./relay";
 import { startRunnerServer } from "./runnerServer";
-import { SignInScreen } from "./runnerScreens/SignInScreen";
-import { RunnerTabs } from "./runnerScreens/RunnerTabs";
+import { DashboardPage } from "./runner/pom/DashboardPage";
+import { SignInPage } from "./runner/pom/SignInPage";
 
 // The app's Android id (mobile-runner/app.json, android.package), and the port
 // it calls on the phone (RUNNER_URL in mobile-runner/src/api.ts).
@@ -108,11 +106,11 @@ export async function stopRunner(): Promise<void> {
 // drawn goes past it.
 export function signInToRunner(account: RunnerAccount): Promise<void> {
   return step(`sign ${account.username} in by typing`, async () => {
-    await new SignInScreen().signIn(account.username, account.password);
-    await expect(new RunnerTabs().dashboardRuns).toBeDisplayed({
+    await new SignInPage().signIn(account.username, account.password);
+    await expect(new DashboardPage().runs).toBeDisplayed({
       message: "the Dashboard shows its numbers after the sign-in",
     });
-    await expect($("id=flow-group-smoke")).toBeDisplayed({
+    await expect(new DashboardPage().suite("group-smoke")).toBeDisplayed({
       message: "and the suites to run",
     });
   });
@@ -134,14 +132,4 @@ export function textOnScreen(text: string) {
 }
 export function scrollToText(text: string) {
   return scrollToSelector(withText(text));
-}
-
-// Scrolls to a line, waits for the list to stop, and presses it.
-export async function pressLine(
-  testID: string,
-  direction: "down" | "up" = "down",
-): Promise<void> {
-  await scrollTo(testID, direction);
-  await settled(testID);
-  await $(`id=${testID}`).click();
 }

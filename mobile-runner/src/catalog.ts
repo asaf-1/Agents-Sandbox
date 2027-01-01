@@ -116,6 +116,8 @@ const SUITE_ICONS: Record<string, { icon: IconName; tone: Tone }> = {
   "group-perf-breakpoint": { icon: "alert", tone: "warn" },
   "group-agents": { icon: "cpu", tone: "warn" },
   "group-mobile": { icon: "phone", tone: "info" },
+  "group-mobile-smoke": { icon: "play", tone: "ok" },
+  "group-mobile-sanity": { icon: "flask", tone: "cyan" },
   "group-mobile-python": { icon: "python", tone: "info" },
 };
 
@@ -280,7 +282,12 @@ const TYPES: Pick[] = [
   {
     key: "mobile",
     label: "Mobile",
-    suites: ["group-mobile", "group-mobile-python"],
+    suites: [
+      "group-mobile",
+      "group-mobile-smoke",
+      "group-mobile-sanity",
+      "group-mobile-python",
+    ],
   },
 ];
 const PARTS: Pick[] = [

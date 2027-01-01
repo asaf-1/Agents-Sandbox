@@ -840,7 +840,8 @@ function discoverPythonFiles() {
     });
 }
 
-// The phone app's test files (tests/mobile), each with its runner and test
+// The phone app's test files (tests/mobile, in folders by type since
+// 2027-01-01), each with its runner and test
 // count: a *.spec.ts file is WebdriverIO ("appium", one test per `it(`), a
 // test_*.py file is Python ("appium-python", one per `def test_`). Read from
 // the files, like the Python suite's, so a new phone test joins its suite
@@ -852,13 +853,12 @@ function discoverMobileFiles() {
   // Missing: none.
   if (!fs.existsSync(absoluteRoot)) return [];
 
-  // Each test file, in name order.
+  // Each test file, in any folder, in name order.
   return fs
-    .readdirSync(absoluteRoot)
-    .filter(
-      (name) =>
-        /^[A-Za-z0-9-]+\.spec\.ts$/.test(name) ||
-        /^test_[A-Za-z0-9_]+\.py$/.test(name),
+    .readdirSync(absoluteRoot, { recursive: true })
+    .map(toPosix)
+    .filter((name) =>
+      /(^|\/)([A-Za-z0-9-]+\.spec\.ts|test_[A-Za-z0-9_]+\.py)$/.test(name),
     )
     .sort()
     .map((name) => {
@@ -934,12 +934,20 @@ function buildFlows(files, unitFileCount, pythonFiles = [], mobileFiles = []) {
   for (const group of groups) {
     // A Python suite: the files of its type, found by name, so a new
     // tests/python/test_*.py file joins its suite with no edit here.
-    // A phone suite takes every phone file of its runner the same way.
+    // A phone suite takes the phone files of its runner the same way: those its
+    // filters pick, or every one when it names none.
     const python =
       group.runner === "pytest"
         ? pythonFiles.filter((file) => file.type === group.pythonType)
         : group.runner === "appium" || group.runner === "appium-python"
-          ? mobileFiles.filter((file) => file.runner === group.runner)
+          ? mobileFiles.filter(
+              (file) =>
+                file.runner === group.runner &&
+                (!group.specs?.length ||
+                  group.specs.some((filter) =>
+                    specFilterPicks(filter, file.specPath),
+                  )),
+            )
           : null;
 
     // The group's test count.
@@ -983,6 +991,8 @@ function buildFlows(files, unitFileCount, pythonFiles = [], mobileFiles = []) {
       // the command and the runner's time estimate.
       stage: group.runner === "k6" ? group.stage : undefined,
       seconds: group.runner === "k6" ? group.seconds : undefined,
+      // A phone suite's name in framework/mobile/wdio.conf.ts, for the command.
+      suite: group.runner === "appium" ? group.suite : undefined,
       tags: group.tags || [],
       warning:
         group.runner === "playwright-visual" ? VISUAL_WARNING : undefined,

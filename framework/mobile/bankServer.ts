@@ -4,7 +4,7 @@
 // framework/python/bank_server.py start one. Its output goes to
 // .artifacts/mobile/bank.log. framework/mobile/wdio.conf.ts starts it before
 // the tests and stops it after. A test that needs a bank set up its own way
-// (tests/mobile/app-version.spec.ts: a bank that serves only newer apps)
+// (onBankThatNeedsNewerApp in framework/mobile/steps.ts)
 // starts a second one with its own settings and log, and stops it itself.
 
 // Child processes, a socket (to find a free port), files, waiting for an

@@ -124,3 +124,103 @@ test.describe("Every screen's tests (guard)", () => {
     );
   });
 });
+
+// The same rule for the bank's phone app (Asaf, 2027-01-01: "they getting the
+// same treatment as the website right?"): one object per screen in
+// framework/mobile/pom, a smoke and a sanity test for each, and no test that
+// finds a part of a screen by itself. Its tests need an emulator and never run on
+// a pull request; these checks only read files.
+
+// The screens that share an object with the form they belong to: a check before
+// sending, and a receipt.
+const SAME_OBJECT: Record<string, string> = {
+  ReviewPage: "TransferPage",
+  ReceiptPage: "TransferPage",
+  BillReviewPage: "BillPayPage",
+  BillReceiptPage: "BillPayPage",
+};
+
+// Every .ts or .tsx file under a folder.
+function sources(folder: string): string[] {
+  return readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.tsx?$/.test(file))
+    .map((file) => `${folder}/${file.replaceAll("\\", "/")}`);
+}
+
+// Every screen of the phone app, by the name of its object.
+function phoneScreens(): string[] {
+  const app = readFileSync("mobile/App.tsx", "utf8");
+  // The app calls them LoginScreen; the page object is LoginPage, as on the
+  // website.
+  const names = [...app.matchAll(/(?:component=\{|<)(\w+)Screen\b/g)].map(
+    (match) => SAME_OBJECT[`${match[1]}Page`] ?? `${match[1]}Page`,
+  );
+  return [...new Set(names)].sort();
+}
+
+test.describe("Every phone screen's tests (guard)", () => {
+  // One object each, and the quick tests that open it and press it.
+  test("every phone screen has one object, a smoke test and a sanity test", () => {
+    expected(
+      "each screen in mobile/App.tsx has one file in framework/mobile/pom/<section>/, and is used in tests/mobile/smoke and in tests/mobile/sanity",
+    );
+    const objects = sources("framework/mobile/pom");
+    const names = phoneScreens();
+    fact("screens", names.length);
+    expect(names.length, "the app's screens were read").toBeGreaterThan(30);
+    for (const name of names) {
+      expect(
+        objects.filter((file) => file.endsWith(`/${name}.ts`)),
+        `${name} has one object`,
+      ).toHaveLength(1);
+    }
+    for (const kind of ["smoke", "sanity"]) {
+      const text = sources(`tests/mobile/${kind}`)
+        .map((file) => readFileSync(file, "utf8"))
+        .join("\n");
+      const missing = names.filter((name) => !text.includes(`new ${name}(`));
+      expect(missing, `every screen has a ${kind} test`).toEqual([]);
+    }
+  });
+
+  // A lookup in a test, or an id the app no longer gives, is found here in
+  // milliseconds and not in a run of the emulator.
+  test("no phone test finds a part by itself, and every part's id is one the app gives", () => {
+    expected(
+      "no $(...), $$(...), id= or scrollTo with a written id in tests/mobile; every id in framework/mobile/pom is a testID in mobile/",
+    );
+    const lookup = /(?<![\w`])\$\$?\(|["'`]id=|\bscrollTo\(\s*["'`]/;
+    const tests = sources("tests/mobile");
+    fact("test files", tests.length);
+    expect(
+      tests.filter((file) => lookup.test(readFileSync(file, "utf8"))),
+      "the part belongs in the screen's object",
+    ).toEqual([]);
+
+    // The app's own code, where each testID is given.
+    const app = ["mobile/App.tsx", ...sources("mobile/src")]
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
+    const parts = sources("framework/mobile/pom").flatMap((file) =>
+      [
+        ...readFileSync(file, "utf8").matchAll(/\$\(["`]id=([^"`]+)["`]\)/g),
+      ].map((match) => ({ file, id: match[1] })),
+    );
+    fact("parts", parts.length);
+    expect(parts.length, "the parts were read").toBeGreaterThan(200);
+    // A whole id is written in the app as it is. One with a changing end
+    // (card-freeze-<id>) is there as its start: in a template, given to a row of
+    // choices that adds the end, or written out line by line (More's lines).
+    const unknown = parts.filter(({ id }) => {
+      const start = id.split("${")[0];
+      if (start === id) return !app.includes(`"${id}"`);
+      const name = start.replace(/-$/, "");
+      const given = [`\`${start}\${`, `"${name}"`, `"${start}`];
+      return !given.some((text) => app.includes(text));
+    });
+    expect(
+      unknown.map(({ file, id }) => `${file}: ${id}`),
+      "the app gives this testID",
+    ).toEqual([]);
+  });
+});

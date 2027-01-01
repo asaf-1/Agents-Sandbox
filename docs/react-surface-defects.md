@@ -142,7 +142,7 @@ written reference; `bank/practice.js` is the one the code reads.
   already have an account, all in `bank/routes.js`. They have no GraphQL door, and
   each touches only the account of whoever armed it, so on the live site nobody can
   use one against somebody else. They fire on the website and in the phone app
-  alike (`bank-signup-bugs.spec.ts`, `tests/mobile/signup-bugs.spec.ts`), except
+  alike (`bank-signup-bugs.spec.ts`, `tests/mobile/functional/negative/signup-bugs.spec.ts`), except
   `bankSignupTermsIgnored`, which the website's own form hides.
 - `bankWalletSilentRefusal` (2027-01-01) is in the page alone (`web/src/pages/WalletPage.tsx`): the
   bank still refuses correctly and no coin moves, but the reason is not shown

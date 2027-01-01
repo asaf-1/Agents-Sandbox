@@ -683,10 +683,11 @@ function buildArgv(flow, options, shardIndex = 1) {
     return ["py-test", ...(flow.specs || [])];
   }
 
-  // A phone flow: the run script, every phone test of its kind, the same as
-  // npm run test:mobile (or test:mobile:py). One emulator, so one shard.
+  // A phone flow: the run script with the suite's name, the same as npm run
+  // test:mobile:smoke, :sanity or :functional (or test:mobile:py). One emulator,
+  // so one shard.
   if (flow.runner === "appium") {
-    return ["mobile-test"];
+    return ["mobile-test", ...(flow.suite ? ["--suite", flow.suite] : [])];
   }
   if (flow.runner === "appium-python") {
     return ["mobile-test", "--py"];

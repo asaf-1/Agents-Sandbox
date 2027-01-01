@@ -5,8 +5,8 @@
 // Adds a line to the running test's [RESULT] block, and the screens a
 // sign-in goes through.
 import { fact, step } from "./resultBlock";
-import { HomeScreen } from "./screens/HomeScreen";
-import { LoginScreen } from "./screens/LoginScreen";
+import { HomePage } from "./pom/home/HomePage";
+import { LoginPage } from "./pom/auth/LoginPage";
 
 // The app's Android id (mobile/app.json, android.package).
 export const APP_ID = "com.agentssandbox.sandboxbank";
@@ -23,8 +23,8 @@ export async function openWithRunKey(
 ): Promise<void> {
   await driver.waitUntil(
     async () =>
-      (await $("id=login-page").isExisting()) ||
-      (await $("id=home-page").isExisting()),
+      (await new LoginPage().page.isExisting()) ||
+      (await new HomePage().page.isExisting()),
     { timeout: 30_000, timeoutMsg: "the app never showed its first screen" },
   );
   const url =
@@ -41,8 +41,8 @@ export async function signInOnPhone(
   customer: { email: string; password: string; fullName: string },
   runKey: string,
 ): Promise<void> {
-  const login = new LoginScreen();
-  const home = new HomeScreen();
+  const login = new LoginPage();
+  const home = new HomePage();
   await step("open the app with the test's run key", () =>
     openWithRunKey(runKey),
   );

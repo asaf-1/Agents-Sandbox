@@ -4,9 +4,9 @@
 // never changed (the iron rule). The customer's session cookie is kept, so
 // later calls act as them. Every call goes into the test's [RESULT] block.
 
-// The test password, a unique email (shared with the website's tests), and
-// the result block.
-import { PASSWORD, uniqueEmail } from "../helpers/testData";
+// The test password, a unique email and run key (shared with the website's
+// tests), and the result block.
+import { PASSWORD, uniqueEmail, uniqueRunKey } from "../helpers/testData";
 import { fact, recordCall } from "./resultBlock";
 
 // The bank this run started (framework/mobile/wdio.conf.ts sets it).
@@ -282,4 +282,275 @@ export async function heldQuantity(
 export async function armBugs(runKey: string, flags: string[]): Promise<void> {
   fact("armed", flags.join(", "));
   await must(200, "POST", "/api/practice", { runKey, body: { flags } });
+}
+
+// --- What a screen shows, made from the computer --------------------------------
+
+// Somebody the customer can pay, and the customer's payees now.
+export type Payee = { id: string; name: string; reference: string };
+export async function addPayee(
+  customer: Customer,
+  name = "City Water",
+): Promise<Payee> {
+  const body = await must<{ payee: Payee }>(201, "POST", "/api/bank/payees", {
+    cookie: customer.cookie,
+    body: { name, reference: "WATER-100234" },
+  });
+  return body.payee;
+}
+export async function payeesOf(customer: Customer): Promise<Payee[]> {
+  const body = await must<{ payees: Payee[] }>(200, "GET", "/api/bank/payees", {
+    cookie: customer.cookie,
+  });
+  return body.payees;
+}
+
+// The customer's scheduled payments, as the bank has them now.
+export async function scheduledOf(
+  customer: Customer,
+): Promise<{ id: string; status: string; repeat: string }[]> {
+  const body = await must<{
+    payments: { id: string; status: string; repeat: string }[];
+  }>(200, "GET", "/api/bank/scheduled-payments", { cookie: customer.cookie });
+  return body.payments;
+}
+
+// One request for money. The asker asks the payer, paid into the asker's first
+// account; and the requests a customer was asked (incoming) or made (outgoing).
+export type MoneyRequest = { id: string; status: string; amountCents: number };
+export async function askForMoney(
+  asker: Customer,
+  payerAccountNumber: string,
+  amountCents: number,
+): Promise<MoneyRequest> {
+  const [into] = (await accountsOf(asker)).accounts;
+  const body = await must<{ request: MoneyRequest }>(
+    201,
+    "POST",
+    "/api/bank/requests",
+    {
+      cookie: asker.cookie,
+      body: {
+        toAccountId: into.id,
+        fromAccountNumber: payerAccountNumber,
+        amountCents,
+        memo: "Half of dinner",
+      },
+    },
+  );
+  return body.request;
+}
+export function requestsOf(
+  customer: Customer,
+): Promise<{ incoming: MoneyRequest[]; outgoing: MoneyRequest[] }> {
+  return must(200, "GET", "/api/bank/requests", { cookie: customer.cookie });
+}
+
+// The customer's loans, as the bank has them now.
+export async function loansOf(
+  customer: Customer,
+): Promise<{ id: string; status: string; termMonths: number }[]> {
+  const body = await must<{
+    loans: { id: string; status: string; termMonths: number }[];
+  }>(200, "GET", "/api/bank/loans", { cookie: customer.cookie });
+  return body.loans;
+}
+
+// The kinds of spending Insights shows, in its order.
+export async function insightsTypes(customer: Customer): Promise<string[]> {
+  const body = await must<{ insights: { types: { type: string }[] } }>(
+    200,
+    "GET",
+    "/api/bank/insights",
+    { cookie: customer.cookie },
+  );
+  return body.insights.types.map((type) => type.type);
+}
+
+// Coins bought for the customer with this much money from their first account;
+// the trade's id.
+export async function buyCoin(
+  customer: Customer,
+  symbol: string,
+  spendCents: number,
+): Promise<string> {
+  const [account] = (await accountsOf(customer)).accounts;
+  const quote = await must<{ id: string }>(
+    200,
+    "POST",
+    "/api/bank/trades/quote",
+    {
+      cookie: customer.cookie,
+      body: { symbol, side: "buy", spendCents },
+    },
+  );
+  const body = await must<{ trade: { id: string } }>(
+    201,
+    "POST",
+    "/api/bank/trades",
+    {
+      cookie: customer.cookie,
+      body: { quoteId: quote.id, accountId: account.id },
+    },
+  );
+  fact("bought", `${usd(spendCents)} of ${symbol}`);
+  return body.trade.id;
+}
+
+// The customer's address for a coin, where others can send it.
+export async function addressOf(
+  customer: Customer,
+  symbol: string,
+): Promise<string> {
+  const body = await must<{ wallets: { symbol: string; address: string }[] }>(
+    200,
+    "GET",
+    "/api/bank/wallet",
+    { cookie: customer.cookie },
+  );
+  const wallet = body.wallets.find((w) => w.symbol === symbol);
+  if (!wallet) throw new Error(`the bank has no ${symbol} address`);
+  return wallet.address;
+}
+
+// A product of the test's own (the bank's test hook), so no two tests ever buy
+// the same one. It is reached through a cart or an order, never the list.
+export type Product = { id: string; name: string; listPriceCents: number };
+export async function ownProduct(): Promise<Product> {
+  const body = await must<{ product: Product }>(
+    201,
+    "POST",
+    "/api/bank/test/products",
+    { body: { runKey: uniqueRunKey("mobile-product"), stock: 10 } },
+  );
+  fact("own product", body.product.id);
+  return body.product;
+}
+
+// A product put in the customer's cart; what the cart comes to.
+export async function putInCart(
+  customer: Customer,
+  productId: string,
+  quantity = 1,
+): Promise<number> {
+  const body = await must<{ totalCents: number }>(
+    201,
+    "POST",
+    "/api/bank/shop/cart",
+    { cookie: customer.cookie, body: { productId, quantity } },
+  );
+  return body.totalCents;
+}
+
+// An order of the customer's: the product bought and paid for.
+export type Order = { id: string; number: string; totalCents: number };
+export async function placeOrder(
+  customer: Customer,
+  productId: string,
+): Promise<Order> {
+  const [account] = (await accountsOf(customer)).accounts;
+  const expectedTotalCents = await putInCart(customer, productId);
+  const body = await must<{ order: Order }>(
+    201,
+    "POST",
+    "/api/bank/shop/checkout",
+    {
+      cookie: customer.cookie,
+      body: { accountId: account.id, expectedTotalCents },
+    },
+  );
+  fact("order", body.order.number);
+  return body.order;
+}
+
+// The shop's products in the order the app lists them, which a test only reads.
+export type ShopProduct = {
+  id: string;
+  name: string;
+  stock: number;
+  status: string;
+};
+export async function shopProducts(): Promise<ShopProduct[]> {
+  const body = await must<{ products: ShopProduct[] }>(
+    200,
+    "GET",
+    "/api/products",
+  );
+  return body.products;
+}
+
+// A question to support, and the customer's questions now.
+export async function openTicket(
+  customer: Customer,
+  subject: string,
+): Promise<{ id: string }> {
+  const body = await must<{ ticket: { id: string } }>(
+    201,
+    "POST",
+    "/api/bank/support",
+    {
+      cookie: customer.cookie,
+      body: { subject, body: "Could somebody look at this?" },
+    },
+  );
+  fact("ticket", body.ticket.id);
+  return body.ticket;
+}
+export async function ticketsOf(
+  customer: Customer,
+): Promise<{ id: string; subject: string }[]> {
+  const body = await must<{ tickets: { id: string; subject: string }[] }>(
+    200,
+    "GET",
+    "/api/bank/support",
+    { cookie: customer.cookie },
+  );
+  return body.tickets;
+}
+
+// Staff mark a question solved, as they do on the website: the bank takes it from
+// staff only. The demo Admin does it; the question is the test's own.
+export async function staffSolve(ticketId: string): Promise<void> {
+  const admin = await signInCustomer("alex@sandboxbank.test", "demo1234");
+  await must(200, "PATCH", `/api/bank/support/${ticketId}`, {
+    cookie: admin.cookie,
+    body: { status: "solved" },
+  });
+}
+
+// The customer's notifications, newest first.
+export async function notificationsOf(
+  customer: Customer,
+): Promise<{ id: string; title: string }[]> {
+  const body = await must<{ notifications: { id: string; title: string }[] }>(
+    200,
+    "GET",
+    "/api/bank/notifications",
+    { cookie: customer.cookie },
+  );
+  return body.notifications;
+}
+
+// The places the customer is signed in. `current` is the one that asks: this
+// customer's cookie, made on the computer.
+export async function sessionsOf(
+  customer: Customer,
+): Promise<{ id: string; current: boolean }[]> {
+  const body = await must<{ sessions: { id: string; current: boolean }[] }>(
+    200,
+    "GET",
+    "/api/bank/sessions",
+    { cookie: customer.cookie },
+  );
+  return body.sessions;
+}
+
+// The planted bugs' names, in the order the app lists them.
+export async function bugFlags(): Promise<string[]> {
+  const body = await must<{ bugs: { flag: string }[] }>(
+    200,
+    "GET",
+    "/api/practice",
+  );
+  return body.bugs.map((bug) => bug.flag);
 }

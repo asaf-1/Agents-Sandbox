@@ -210,7 +210,7 @@ The top-level report schema did not change:
 - `tests/e2e/infra/` (the repository's own checks)
 - `tests/e2e/scenarios/`
 
-The full suite currently contains `975` tests (57 of them UI-only, `npm run test:ui-only`; the 15-test Python suite runs apart, `npm run test:py`). Default local regression passes `973` and skips `2` (the live OpenAI smoke and the healer demo) unless explicitly enabled. The auth + RBAC scenarios live under `tests/e2e/scenarios/` (`auth-session.spec.ts`, `rbac.spec.ts`).
+The full suite currently contains `977` tests (57 of them UI-only, `npm run test:ui-only`; the 15-test Python suite runs apart, `npm run test:py`). Default local regression passes `975` and skips `2` (the live OpenAI smoke and the healer demo) unless explicitly enabled. The auth + RBAC scenarios live under `tests/e2e/scenarios/` (`auth-session.spec.ts`, `rbac.spec.ts`).
 
 ## What Each Scenario Does
 
@@ -308,7 +308,7 @@ Browse to `http://127.0.0.1:4173` (it opens the bank at `/app`).
 npm.cmd run test:e2e
 ```
 
-Success looks like `973` passing and `2` skipped out of `975` tests.
+Success looks like `975` passing and `2` skipped out of `977` tests.
 
 ### Run category suites
 

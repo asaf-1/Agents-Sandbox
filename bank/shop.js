@@ -3,6 +3,7 @@
 const crypto = require("crypto");
 const { InsufficientFundsError, cents, insertTransaction } = require("./money");
 const { notify } = require("./notify");
+const { waitForTheOther } = require("./raceWindow");
 
 // The gear shop ("a more real back end", phases 2 and 3). The 48 products are
 // rows with real stock; a customer fills a cart and pays from one of their bank
@@ -186,10 +187,6 @@ class TooLateToRefundError extends Error {}
 const MAX_LINE_QUANTITY = 99;
 // An Admin may set a product's stock from 0 to this.
 const MAX_STOCK = 9999;
-// How long the planted oversell bug waits between reading the stock and
-// writing it, so two checkouts sent together reliably both read the same
-// number (the same window the transfer race bug uses).
-const RACE_WINDOW_MS = 250;
 
 // The loyalty discount: the more a customer has spent in the shop (orders not
 // refunded), the bigger the share off their next order. Policy values, like
@@ -579,7 +576,9 @@ async function checkout(
     for (const line of seen) {
       checkBuyable(line, line.quantity, backorderBug);
     }
-    await new Promise((resolve) => setTimeout(resolve, RACE_WINDOW_MS));
+    // The other checkout is one of the same products.
+    const products = seen.map((line) => line.productId).sort();
+    await waitForTheOther(`checkout of ${products.join(", ")}`);
   }
 
   const orderId = await db.transaction(async (tx) => {

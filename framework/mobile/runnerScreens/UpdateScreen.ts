@@ -3,7 +3,7 @@
 // found by the testID the app gives it
 // (mobile-runner/src/screens/UpdateScreen.tsx).
 
-export class UpdatePage {
+export class UpdateScreen {
   // The whole screen, and its parts.
   get page() {
     return $("id=update-screen");

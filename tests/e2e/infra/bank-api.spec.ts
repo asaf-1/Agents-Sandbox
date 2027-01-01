@@ -17,10 +17,16 @@ import {
 // back office's sign-in, the docs page and the like.
 const OUTSIDE = ["TestHooksApi.ts", "SiteApi.ts"];
 
-// Where the bank website's tests are, and the helpers they share.
-const FOLDERS = ["tests/backend", "tests/e2e", "framework/helpers"];
-// Not the bank: the test runner's own server.
-const NOT_THE_BANK = ["framework/helpers/runner.ts"];
+// Where the tests of the bank's website and of the test runner's are, and the
+// helpers they share. The runner has a class of its own for its API
+// (framework/runner/RunnerApi.ts).
+const FOLDERS = [
+  "tests/backend",
+  "tests/e2e",
+  "tests/runner",
+  "framework/helpers",
+  "framework/runner",
+];
 
 // Every method of some API classes, with the verb and the address it sends.
 function methods(files: string[]): Map<string, string> {
@@ -74,10 +80,11 @@ test("every address in the bank's contract has a method in framework/api", () =>
 });
 
 // An address written by hand in a call goes stale by itself when the bank
-// moves it; through framework/api it is changed in one place.
-test("no test and no helper writes a bank address by hand", () => {
+// moves it; through framework/api it is changed in one place. The same for the
+// test runner's own API.
+test("no test and no helper writes a bank address, or one of the runner's, by hand", () => {
   expected(
-    'no .get("/api/..."), .post(...), .put(...), .patch(...), .delete(...) or .fetch(...) in the bank website\'s tests and helpers',
+    "no .get(\"/api/...\"), .post(...), .put(...), .patch(...), .delete(...) or .fetch(...) in the tests of the bank's website and of the runner's, nor in their helpers",
   );
   // A call that starts with an address of the bank's API.
   const byHand = /\.(get|post|put|patch|delete|head|fetch)\(\s*["'`]\/api\//g;
@@ -86,7 +93,7 @@ test("no test and no helper writes a bank address by hand", () => {
       .map((file) => `${folder}/${file.replaceAll("\\", "/")}`)
       // The infra checks are about files, and hold such lines as samples.
       .filter((file) => file.endsWith(".ts") && !file.includes("/infra/")),
-  ).filter((file) => !NOT_THE_BANK.includes(file));
+  );
   fact("files read", files.length);
   expect(files.length, "the files were found").toBeGreaterThan(200);
   const found = files.flatMap((file) =>
@@ -94,5 +101,8 @@ test("no test and no helper writes a bank address by hand", () => {
       (match) => `${file}: ${match[0]}`,
     ),
   );
-  expect(found, "use new BankApi(request) instead").toEqual([]);
+  expect(
+    found,
+    "use new BankApi(request), or new RunnerApi(request) for the test runner",
+  ).toEqual([]);
 });

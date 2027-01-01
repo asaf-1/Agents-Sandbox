@@ -7,11 +7,11 @@ import {
   expected,
   fact,
   test,
-} from "../../framework/fixtures/resultBlock";
+} from "../../../framework/fixtures/resultBlock";
 // The runner's triage rules: which kind of problem a failure message is.
-import { classify } from "../../test-runner/src/triage.js";
+import { classify } from "../../../test-runner/src/triage.js";
 // The runner's "similar known problems" search.
-import { similarProblems } from "../../test-runner/src/knowledge.js";
+import { similarProblems } from "../../../test-runner/src/knowledge.js";
 // The runner's report building and its HTML and CSV downloads.
 import {
   buildReport,
@@ -20,21 +20,21 @@ import {
   signatureOf,
   toCsv,
   toHtml,
-} from "../../test-runner/src/reports.js";
+} from "../../../test-runner/src/reports.js";
 // The knowledge-base builder: what the file should say, and where it is.
 import {
   build,
   serialize,
   OUTPUT,
-} from "../../scripts/test-runner/build-knowledge.js";
+} from "../../../scripts/test-runner/build-knowledge.js";
 
 // The Triage tab's logic, without a browser or a server: how a failure is
 // categorised, what the "similar known problems" search finds, how errors are
 // grouped, and that the downloads cannot be turned against the person who
 // opens them. Fast enough to run on every `npm run test:runner`.
 
-// The repository root, two folders up from this file.
-const ROOT = path.resolve(__dirname, "..", "..");
+// The repository root, three folders up from this file.
+const ROOT = path.resolve(__dirname, "..", "..", "..");
 
 test.describe("Failure categories (FailureClassifier's names)", () => {
   // One message per category the stub and real runs produce, and the traps:

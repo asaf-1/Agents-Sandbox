@@ -1,7 +1,7 @@
 // A new person in the Test Runner app, from the invite code to coming back
 // another day (Asaf, 2026-12-20: "the create new user e2e workflow and other
 // scenarios"). The runner is set up like the live one: only invited people. The
-// same on the website: tests/runner/runner-new-user.spec.ts. Accounts that last
+// same on the website: tests/runner/functional/positive/runner-new-user.spec.ts. Accounts that last
 // through a restart: kept-accounts.spec.ts.
 
 // Scrolling; the app on a runner of the test's own; the result block; the screens.

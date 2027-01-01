@@ -1,91 +1,45 @@
-// Files, the system's temporary folder, and paths.
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-// Playwright's types, and its test tools with the [RESULT] block printed after
-// every test.
-import type { APIRequestContext } from "@playwright/test";
+// Playwright's test tools, with the [RESULT] block printed after every test.
 import {
   expect,
   expected,
   fact,
   test as base,
-} from "../../framework/fixtures/resultBlock";
-// A Postgres of the test's own, and runners that start and stop on it.
-import { PgliteServer } from "../../framework/helpers/pgliteServer";
-import { startRunnerServer } from "../../framework/mobile/runnerServer";
-// The runner's own way to hash a password, for the account in TR_USERS.
-import { hashPassword } from "../../test-runner/src/auth.js";
+} from "../../../framework/fixtures/resultBlock";
+// Files, the system's temporary folder, and paths.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+// The runner's API.
+import { RunnerApi } from "../../../framework/runner/RunnerApi";
+// A database of the test's own, and runners that start and stop on it.
+import {
+  INVITE,
+  OWNER,
+  PASSWORD,
+  ownDatabase,
+  type OwnDatabase,
+  type Person,
+} from "../../../framework/runner/ownRunner";
 
 // Accounts and sessions kept in a database (Part 6 of md/plans/runner-app-plan.md):
 // the live runner's host has no disk, so an account made there must be in Neon
 // to exist tomorrow. Every test here has a database of its own (a real Postgres
 // inside the test, never Neon) and its own runners, and the restart is a real
-// one: the process ends, and another one starts with nothing but the database.
+// one: the process ends, and another one starts with nothing but the database. The same on the
+// website: runner-accounts-website.spec.ts.
 
-// The invite code, the account the operator declares, and everybody's password.
-const INVITE = "an-invite-code-for-tests-only-0001";
-const PASSWORD = "database-test-pass-1";
-const OWNER = "the-owner";
+// Each test's own database, and the runners it starts on it.
+const test = base.extend<OwnDatabase>(ownDatabase);
 
-// A person's browser: their own cookies, on one runner.
-type Person = APIRequestContext;
-
-// What each test gets: its database, and a way to start runners on it and to
-// open a browser on one. All of it is stopped after the test.
-type Runner = Awaited<ReturnType<typeof startRunnerServer>>;
-const test = base.extend<{
-  database: PgliteServer;
-  start: (settings?: Record<string, string>) => Promise<Runner>;
-  visit: (runner: Runner, from?: Person) => Promise<Person>;
-}>({
-  // Playwright wants the first argument written out, even when it is empty.
-  // eslint-disable-next-line no-empty-pattern
-  database: async ({}, use) => {
-    const database = await PgliteServer.start();
-    await use(database);
-    await database.stop();
-  },
-  start: async ({ database }, use) => {
-    const started: Runner[] = [];
-    const owner = `${OWNER}:admin:${await hashPassword(PASSWORD)}`;
-    await use(async (settings = {}) => {
-      const runner = await startRunnerServer({
-        TR_DATABASE_URL: database.url,
-        TR_SIGNUP_MODE: "invite",
-        TR_INVITE_CODE: INVITE,
-        TR_USERS: owner,
-        ...settings,
-      });
-      started.push(runner);
-      return runner;
-    });
-    for (const runner of started) await runner.stop();
-  },
-  visit: async ({ playwright }, use) => {
-    const opened: Person[] = [];
-    await use(async (runner, from) => {
-      // The same person on another runner keeps their cookies.
-      const person = await playwright.request.newContext({
-        baseURL: runner.baseURL,
-        storageState: from ? await from.storageState() : undefined,
-      });
-      opened.push(person);
-      return person;
-    });
-    for (const person of opened) await person.dispose();
-  },
-});
-
-// Signing up, signing in, and who the runner says somebody is.
+// What a person asks the runner, with their own cookies: signing up, signing in,
+// and who the runner says they are.
+const as = (person: Person) => new RunnerApi(person);
 const signUp = (person: Person, username: string, inviteCode = INVITE) =>
-  person.post("/api/signup", {
-    data: { username, password: PASSWORD, inviteCode },
-  });
+  as(person).signUp({ username, password: PASSWORD, inviteCode });
 const signIn = (person: Person, username: string, password = PASSWORD) =>
-  person.post("/api/login", { data: { username, password } });
+  as(person).logIn({ username, password });
 async function whoIs(person: Person): Promise<string | null> {
-  const { username } = await (await person.get("/api/session")).json();
+  const { username } = await (await as(person).getSession()).json();
   return username;
 }
 
@@ -137,39 +91,6 @@ test.describe("Accounts kept in a database", () => {
       (await signIn(other, "dana")).status(),
       "and the password works on another one",
     ).toBe(200);
-  });
-
-  // The same through the website, the way a person does it.
-  test("on the website: create an account with the invite code, and stay signed in when the runner restarts", async ({
-    page,
-    start,
-  }) => {
-    expected(
-      "Create account with a name, a password and the invite code opens the Dashboard as dana; the runner restarts; after a reload she is still on the Dashboard, signed in as dana",
-    );
-    const first = await start();
-    await page.goto(first.baseURL);
-    await test.step("create the account", async () => {
-      await page.getByTestId("auth-tab-signup").click();
-      await page.getByTestId("signup-username").fill("dana");
-      await page.getByTestId("signup-password").fill(PASSWORD);
-      await page.getByTestId("signup-invite").fill(INVITE);
-      await page.getByTestId("signup-submit").click();
-      await expect(
-        page.getByTestId("session-username"),
-        "the new account is signed in",
-      ).toHaveText("dana");
-    });
-    await test.step("the runner restarts at the same address", async () => {
-      await first.stop();
-      await start({ TR_PORT: new URL(first.baseURL).port });
-      await page.reload();
-      await expect(
-        page.getByTestId("session-username"),
-        "she did not have to sign in again",
-      ).toHaveText("dana");
-      await expect(page.getByTestId("runner-screen")).toBeVisible();
-    });
   });
 
   // His decision (2026-12-20): only invited people, for now.
@@ -254,23 +175,19 @@ test.describe("Accounts kept in a database", () => {
       ).length;
 
     await test.step("dana becomes an administrator", async () => {
-      const changed = await owner.patch("/api/users/dana", {
-        data: { role: "admin" },
-      });
+      const changed = await as(owner).setRole("dana", "admin");
       expect(changed.status(), "the role is changed").toBe(200);
       expect(await whoIs(dana), "she has to sign in again").toBeNull();
       expect(await sessionsOf("dana"), "also in the database").toBe(0);
     });
     await test.step("dana's password is reset", async () => {
       await signIn(dana, "dana");
-      const reset = await owner.post("/api/users/dana/password", {
-        data: { password: `${PASSWORD}-new` },
-      });
+      const reset = await as(owner).resetPassword("dana", `${PASSWORD}-new`);
       expect(reset.status(), "the password is changed").toBe(200);
       expect(await sessionsOf("dana"), "her session is gone").toBe(0);
     });
     await test.step("lee's account is deleted", async () => {
-      const gone = await owner.delete("/api/users/lee");
+      const gone = await as(owner).deleteUser("lee");
       expect(gone.status(), "the account is deleted").toBe(200);
       expect(await whoIs(lee), "he is signed out").toBeNull();
       expect(await sessionsOf("lee"), "also in the database").toBe(0);
@@ -311,13 +228,12 @@ test.describe("Accounts kept in a database", () => {
     const [one, two] = [await visit(runner), await visit(runner)];
     await signUp(one, "admin-one");
     await signUp(two, "admin-two");
-    await one.patch("/api/users/admin-two", { data: { role: "admin" } });
+    await as(one).setRole("admin-two", "admin");
     await signIn(two, "admin-two");
 
-    const demote = { data: { role: "user" } };
     const answers = await Promise.all([
-      one.patch("/api/users/admin-two", demote),
-      two.patch("/api/users/admin-one", demote),
+      as(one).setRole("admin-two", "user"),
+      as(two).setRole("admin-one", "user"),
     ]);
     const statuses = answers.map((answer) => answer.status());
     fact("answers", statuses);
@@ -327,7 +243,7 @@ test.describe("Accounts kept in a database", () => {
     ).toHaveLength(1);
 
     const left = statuses[0] === 200 ? one : two;
-    const { users } = await (await left.get("/api/users")).json();
+    const { users } = await (await as(left).listUsers()).json();
     expect(
       users.filter((user: { role: string }) => user.role === "admin"),
       "one administrator is left",
@@ -370,7 +286,7 @@ test.describe("Accounts kept in a database", () => {
     // Her cookie, as somebody who had copied it would hold it.
     const copied = await visit(first, dana);
     expect(await whoIs(copied), "the copy works while she is in").toBe("dana");
-    await dana.post("/api/logout");
+    await as(dana).logOut();
     expect(await whoIs(copied), "not after she signs out").toBeNull();
 
     await first.stop();
@@ -396,10 +312,9 @@ test.describe("Accounts kept in a database", () => {
     await database.close();
 
     await test.step("on the runner that was already up", async () => {
-      expect(
-        (await dana.get("/api/runs")).status(),
-        "dana notices nothing",
-      ).toBe(200);
+      expect((await as(dana).listRuns()).status(), "dana notices nothing").toBe(
+        200,
+      );
       const refused = await signUp(await visit(runner), "newcomer");
       expect(refused.status(), "nobody can sign up").toBe(503);
       fact("said", (await refused.json()).message);
@@ -411,7 +326,7 @@ test.describe("Accounts kept in a database", () => {
     const late = await start();
     await test.step("on a runner started meanwhile", async () => {
       expect(
-        (await (await visit(late)).get("/api/health")).status(),
+        (await as(await visit(late)).getHealth()).status(),
         "it is up",
       ).toBe(200);
       const owner = await visit(late);
@@ -419,7 +334,7 @@ test.describe("Accounts kept in a database", () => {
         (await signIn(owner, OWNER)).status(),
         "the owner signs in: that account needs no database",
       ).toBe(200);
-      const session = await (await owner.get("/api/session")).json();
+      const session = await (await as(owner).getSession()).json();
       fact("owner is told", session.configDetails);
       expect(
         session.configDetails.join(" "),
@@ -521,7 +436,7 @@ test.describe("Accounts kept in a database", () => {
     });
     const owner = await visit(runner);
     expect((await signIn(owner, OWNER)).status(), "the owner").toBe(200);
-    const session = await (await owner.get("/api/session")).text();
+    const session = await (await as(owner).getSession()).text();
     expect(session, "told which setting").toContain("TR_DATABASE_URL");
     expect(session, "without the password").not.toContain(secret);
 

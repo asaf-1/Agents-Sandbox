@@ -224,3 +224,95 @@ test.describe("Every phone screen's tests (guard)", () => {
     ).toEqual([]);
   });
 });
+
+// The same rule for the test runner's website (Asaf, 2027-01-01): one page object
+// per screen in framework/runner/pom, a smoke and a sanity test for each, and no
+// test that finds a part by itself. Its tests run on the PC only
+// (npm run test:runner); these checks only read files.
+
+// The one row whose id the page puts together (options.prefix + "-row").
+const PUT_TOGETHER = ["quick-row"];
+
+// Every screen of the runner's website, by the name of its page object: each
+// panel of the page, and the sign-in card.
+function runnerScreens(): string[] {
+  const page = readFileSync("test-runner/public/index.html", "utf8");
+  const names = [...page.matchAll(/id="panel-([a-z-]+)"/g)].map((match) =>
+    match[1]
+      .split("-")
+      .map((word) => word[0].toUpperCase() + word.slice(1))
+      .join(""),
+  );
+  return ["SignInPage", ...names.map((name) => `${name}Page`)].sort();
+}
+
+test.describe("Every screen of the test runner's website (guard)", () => {
+  // One page object each, and the quick tests that open it and press it.
+  test("every runner screen has one page object, a smoke test and a sanity test", () => {
+    expected(
+      "the sign-in card and each panel in test-runner/public/index.html have one file in framework/runner/pom, used in tests/runner/smoke and in tests/runner/sanity",
+    );
+    const objects = sources("framework/runner/pom");
+    const names = runnerScreens();
+    fact("screens", names);
+    expect(names.length, "the page's screens were read").toBeGreaterThan(7);
+    for (const name of names) {
+      expect(
+        objects.filter((file) => file.endsWith(`/${name}.ts`)),
+        `${name} has one page object`,
+      ).toHaveLength(1);
+    }
+    for (const kind of ["smoke", "sanity"]) {
+      const text = sources(`tests/runner/${kind}`)
+        .map((file) => readFileSync(file, "utf8"))
+        .join("\n");
+      const missing = names.filter((name) => !text.includes(`new ${name}(`));
+      expect(missing, `every screen has a ${kind} test`).toEqual([]);
+    }
+  });
+
+  // A lookup in a test, or an id the page no longer gives, is found here on
+  // every pull request, though the runner's own tests run on the PC only.
+  test("no runner test finds a part by itself, and every part's id is one the page gives", () => {
+    expected(
+      "no getByTestId, getByRole, getByText, getByLabel, getByPlaceholder or locator(...) in tests/runner; every data-testid in framework/runner/pom is in test-runner/public",
+    );
+    const lookup =
+      /\b\w+\s*\.(getBy(TestId|Role|Text|Label|Placeholder|Title|AltText)|locator)\(/;
+    // The triage rules are tested with error messages that quote such calls.
+    const tests = sources("tests/runner").filter(
+      (file) => !file.startsWith("tests/runner/unit/"),
+    );
+    fact("test files", tests.length);
+    expect(tests.length, "the files were found").toBeGreaterThan(30);
+    expect(
+      tests.filter((file) => lookup.test(readFileSync(file, "utf8"))),
+      "the part belongs in the screen's page object",
+    ).toEqual([]);
+
+    // The page's own code, where each id is given.
+    const page = ["index.html", "app.js"]
+      .map((file) => readFileSync(`test-runner/public/${file}`, "utf8"))
+      .join("\n");
+    const parts = sources("framework/runner/pom").flatMap((file) =>
+      [
+        ...readFileSync(file, "utf8").matchAll(
+          /getByTestId\(["`]([^"`]+)["`]\)|\[data-testid="([^"]+)"\]/g,
+        ),
+      ].map((match) => ({ file, id: match[1] ?? match[2] })),
+    );
+    fact("parts", parts.length);
+    expect(parts.length, "the parts were read").toBeGreaterThan(150);
+    // A whole id is written in the page as it is; one with a changing end
+    // (tab-<name>) is there as its start.
+    const unknown = parts.filter(({ id }) => {
+      if (PUT_TOGETHER.includes(id)) return false;
+      const start = id.split("${")[0];
+      return !page.includes(start === id ? `"${id}"` : `"${start}`);
+    });
+    expect(
+      unknown.map(({ file, id }) => `${file}: ${id}`),
+      "the page gives this data-testid",
+    ).toEqual([]);
+  });
+});

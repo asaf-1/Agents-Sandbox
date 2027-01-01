@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "discovery": "playwright",
   "totals": {
-    "flows": 510,
+    "flows": 511,
     "specFiles": 293,
-    "e2eTests": 976,
+    "e2eTests": 978,
     "visualTests": 1,
     "unitTestFiles": 6,
     "pythonTests": 15,
@@ -67,7 +67,7 @@
       "specs": [],
       "grep": null,
       "path": null,
-      "testCount": 976,
+      "testCount": 978,
       "maxShards": 8,
       "needsApp": true,
       "tags": [
@@ -308,7 +308,7 @@
       ],
       "grep": null,
       "path": null,
-      "testCount": 157,
+      "testCount": 159,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -4094,7 +4094,7 @@
       "id": "spec-infra-screen-tests",
       "kind": "spec",
       "name": "infra:screen-tests",
-      "description": "5 checks in tests/e2e/infra/screen-tests.spec.ts; under a minute",
+      "description": "7 checks in tests/e2e/infra/screen-tests.spec.ts; under a minute",
       "summary": "The guard on the screens' tests (Asaf, 2027-01-01): every screen of the bank website has one page object, a smoke test (it renders, every part in its place) and a sanity test (its buttons,…",
       "area": "infra",
       "runner": "playwright",
@@ -4103,7 +4103,7 @@
       ],
       "grep": null,
       "path": "tests/e2e/infra/screen-tests.spec.ts",
-      "testCount": 5,
+      "testCount": 7,
       "maxShards": 1,
       "needsApp": true,
       "tags": [
@@ -10055,6 +10055,26 @@
         "tests/e2e/infra/screen-tests.spec.ts"
       ],
       "grep": "Every phone screen's tests \\(guard\\)",
+      "path": "tests/e2e/infra/screen-tests.spec.ts",
+      "testCount": 2,
+      "maxShards": 1,
+      "needsApp": true,
+      "tags": [
+        "infra"
+      ]
+    },
+    {
+      "id": "suite-infra-screen-tests-every-screen-of-the-test-runner-s-website-guard",
+      "kind": "suite",
+      "name": "infra:screen-tests > every-test",
+      "description": "2 checks in \"Every screen of the test runner's website (guard)\"; seconds",
+      "title": "Every screen of the test runner's website (guard)",
+      "area": "infra",
+      "runner": "playwright",
+      "specs": [
+        "tests/e2e/infra/screen-tests.spec.ts"
+      ],
+      "grep": "Every screen of the test runner's website \\(guard\\)",
       "path": "tests/e2e/infra/screen-tests.spec.ts",
       "testCount": 2,
       "maxShards": 1,

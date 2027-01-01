@@ -2,7 +2,8 @@ import { defineConfig } from "@playwright/test";
 // Builds the paths below from the repository root.
 import path from "node:path";
 
-// The test runner's own browser tests: `npm run test:runner`.
+// The test runner's own tests: `npm run test:runner`, or one type alone with
+// `test:runner:smoke`, `:sanity` or `:functional` (the folders in tests/runner).
 //
 // A separate config, not a folder inside tests/e2e, because the thing under
 // test is a different server. The main suite boots server.js (the site); this

@@ -18,7 +18,7 @@ pipeline and the token are never exposed. An [Android client](test-runner-app.md
 flowchart LR
   colleague["Colleague<br/>user + password"] --> runner["Test runner app<br/>one token, server-side"]
   runner --> gha["GitHub Actions<br/>your pipeline"]
-  gha --> tests["510 flows / 976 tests"]
+  gha --> tests["511 flows / 978 tests"]
 ```
 
 <p align="center">
@@ -78,7 +78,7 @@ flowchart LR
   workflow's form uses 11 of the 25 inputs GitHub allows, and a check fails
   at 20 so there is room to plan the next one.
 - **Stub mode.** `TR_GITHUB_STUB=1` swaps GitHub for a stub
-  inside the runner, so its own 93 tests (`npm run test:runner`, or
+  inside the runner, so its own 110 tests (`npm run test:runner`, or
   `npm run test:runner:headed` to watch them in Chrome) run without triggering a pipeline. Off
   unless set, and the header says so when it is on.
 - **Automatic catalog.** `flow-catalog.yml` regenerates the catalog on every push, so
@@ -138,6 +138,7 @@ npm run flows:list                        # every flow, with its id
 npm run test:flow -- --flow group-sanity  # run one locally
 npm run test:remote -- --flow group-sanity
 npm run test:runner                       # the runner's own tests, stubbed
+npm run test:runner:smoke                 # one type: smoke, sanity or functional
 npm run test:runner:headed                # the same, in a Chrome window
 npm run knowledge:build                   # refresh the Triage notes from bank/practice.js
 ```

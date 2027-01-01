@@ -3,10 +3,19 @@ import {
   expect,
   expected,
   fact,
-  test,
-} from "../../framework/fixtures/resultBlock";
-// A reason nobody else uses.
-import { uniqueReason } from "../../framework/helpers/runner";
+  test as base,
+} from "../../../framework/fixtures/resultBlock";
+// A signed-out start, and a reason nobody else uses.
+import { SIGNED_OUT, uniqueReason } from "../../../framework/helpers/runner";
+// A runner of the test's own, and its owner.
+import {
+  OWNER,
+  ownRunner,
+  signInOwner,
+  type OwnRunner,
+} from "../../../framework/runner/ownRunner";
+// The runner's API.
+import { RunnerApi } from "../../../framework/runner/RunnerApi";
 
 // Every start gets its own run (2026-12-08). GitHub tells nobody which run a
 // dispatch created, so the runner sends a start code of its own, the workflow
@@ -19,6 +28,11 @@ import { uniqueReason } from "../../framework/helpers/runner";
 // How many starts at once: the same number that broke it.
 const STARTS = 13;
 
+// A runner of the test's own: 13 more runs on a shared one would push the runs
+// that other tests read off its lists.
+const test = base.extend<OwnRunner>(ownRunner);
+test.use({ storageState: SIGNED_OUT });
+
 // One run as the start answer gives it.
 type StartedRun = { id: string | number; displayTitle?: string | null };
 
@@ -26,17 +40,17 @@ test.describe("Start codes", () => {
   // The case that broke: one account, one suite, many starts at the same
   // moment.
   test("13 starts of the same suite at once, by one account, each get their own run", async ({
-    page,
+    request,
   }) => {
     expected(
-      "13 Smoke starts sent together by runner-admin: every answer 202 with a run; 13 different run ids; each run's name is 'group-smoke · #<8 letters or digits> · requested by runner-admin', with 13 different codes",
+      "13 Smoke starts sent together by the owner: every answer 202 with a run; 13 different run ids; each run's name is 'group-smoke · #<8 letters or digits> · requested by the-owner', with 13 different codes",
     );
+    await signInOwner(request);
+    const api = new RunnerApi(request);
     const reason = uniqueReason("start codes");
     const answers = await Promise.all(
       Array.from({ length: STARTS }, (_, i) =>
-        page.request.post("/api/runs", {
-          data: { flowId: "group-smoke", reason: `${reason} #${i}` },
-        }),
+        api.startRun("group-smoke", `${reason} #${i}`),
       ),
     );
 
@@ -55,7 +69,7 @@ test.describe("Start codes", () => {
     expect(new Set(ids).size, "13 different runs, none shared").toBe(STARTS);
     for (const title of titles) {
       expect(title, "the run's name carries its start code").toMatch(
-        /^group-smoke · #[a-z0-9]{8} · requested by runner-admin$/,
+        new RegExp(`^group-smoke · #[a-z0-9]{8} · requested by ${OWNER}$`),
       );
     }
     const codes = titles.map((title) => title.split(" · ")[1]);

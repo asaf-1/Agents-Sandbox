@@ -4,8 +4,9 @@
 // of a second, so every test gets a runner of its own: its own accounts, runs
 // and history, and its own sign-up limit (a runner takes 8 sign-ups from one
 // address, then one every 20 seconds). framework/mobile/runnerApp.ts starts one
-// for a phone test and stops it after; tests/runner/runner-accounts-database.spec.ts
-// uses it too, for runners that stop and start again on one database.
+// for a phone test and stops it after; framework/runner/ownRunner.ts
+// starts one for a test of the runner's website, and runners that stop and start
+// again on one database.
 
 // Child processes, files, waiting for an event, and paths.
 import { spawn } from "node:child_process";

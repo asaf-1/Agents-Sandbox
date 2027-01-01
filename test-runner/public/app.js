@@ -1568,8 +1568,11 @@
       return;
     }
 
-    // History: the runs.
+    // History: the runs, and the flows: each row's name and its Run again come
+    // from the catalog. Opened straight from its address, or refreshed, nothing
+    // had loaded it, and every Run again was locked (found 2027-01-01).
     if (tab === "history") {
+      if (!state.loaded.flows) loadFlows({ quiet: true });
       if (force || !state.loaded.history) {
         loadRuns({ quiet: false }).then(function () {
           schedulePolling();
@@ -1578,8 +1581,10 @@
       return;
     }
 
-    // Users: the accounts, and the runs for the Running now line.
+    // Users: the accounts, and the runs for the Running now line, which names
+    // them from the catalog.
     if (tab === "users") {
+      if (!state.loaded.flows) loadFlows({ quiet: true });
       if (force || !state.loaded.users) loadUsers({ quiet: false });
       refreshLiveRuns();
       return;

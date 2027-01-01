@@ -1,14 +1,18 @@
 // Node's file and path tools.
 import fs from "node:fs";
 import path from "node:path";
-// Playwright's expect, and the types of a request context and a page.
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+// Playwright's expect, and the type of a request context.
+import { expect, type APIRequestContext } from "@playwright/test";
 // Adds a line to the running test's [RESULT] block.
 import { fact } from "../fixtures/resultBlock";
+// The runner's API.
+import { RunnerApi, type Account } from "../runner/RunnerApi";
 
-// Shared helpers for the test runner's own specs. The runner is started by
-// config/playwright.runner.config.ts with GitHub stubbed, so every "run" here is
-// pretend and nothing reaches a pipeline.
+// What the test runner's own tests share: its two accounts, its catalog, and a
+// reason of a test's own. The runner is started by
+// config/playwright.runner.config.ts with GitHub stubbed, so every "run" is
+// pretend and nothing reaches a pipeline. The steps on its pages are in
+// framework/runner/steps.ts.
 
 // The two accounts the setup project makes: an administrator and a plain user.
 // They exist only on the local stub runner the suite starts.
@@ -85,15 +89,16 @@ export function flowById(id: string): CatalogFlow {
 // project creates the admin before the user.
 export async function signInOrUp(
   request: APIRequestContext,
-  account: { username: string; password: string },
+  account: Account,
 ): Promise<void> {
   // The block names the account, never its password.
   fact("account", account.username);
-  const login = await request.post("/api/login", { data: account });
+  const api = new RunnerApi(request);
+  const login = await api.logIn(account);
   if (login.ok()) return;
 
   // No such account yet: sign up instead.
-  const signup = await request.post("/api/signup", { data: account });
+  const signup = await api.signUp(account);
   expect(signup.status(), await signup.text()).toBe(201);
 }
 
@@ -104,44 +109,4 @@ let counter = 0;
 export function uniqueReason(prefix: string): string {
   counter += 1;
   return `${prefix} ${Date.now().toString(36)}-${process.pid}-${counter}`;
-}
-
-// Opens the runner's main screen.
-export async function openRunner(page: Page): Promise<void> {
-  await page.goto("/");
-  await expect(page.getByTestId("runner-screen")).toBeVisible();
-}
-
-// Opens the Run tab and waits for its list of flows.
-export async function openRunTab(page: Page): Promise<void> {
-  await openRunner(page);
-  await page.getByTestId("tab-run").click();
-  await expect(page.getByTestId("flow-row").first()).toBeVisible();
-}
-
-// The Run button of one flow.
-export function runButton(page: Page, flowId: string) {
-  return page.locator(`[data-testid="flow-run"][data-flow-id="${flowId}"]`);
-}
-
-// Presses Run on a suite, answers the question, and lands on the run page.
-export async function startRun(
-  page: Page,
-  flowId: string,
-  reason: string,
-): Promise<void> {
-  fact("run", `${flowId}: ${reason}`);
-  await openRunTab(page);
-  await runButton(page, flowId).click();
-  await expect(page.getByTestId("run-confirm")).toBeVisible();
-  await page.getByTestId("run-confirm-reason").fill(reason);
-  await page.getByTestId("run-confirm-start").click();
-  await expect(page.getByTestId("panel-run-view")).toBeVisible();
-}
-
-// Waits up to 20 seconds for the run page to show an outcome.
-export async function expectOutcome(page: Page, text: RegExp | string) {
-  await expect(page.getByTestId("run-view-outcome")).toHaveText(text, {
-    timeout: 20_000,
-  });
 }

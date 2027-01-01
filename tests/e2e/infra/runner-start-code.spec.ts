@@ -16,7 +16,7 @@ import {
 // "<flow> · #<code> · requested by <name>"; test-runner/src/github.js finds
 // its run by that code, and the fake GitHub (github-stub.js) names runs the
 // same way. If any one of the four drifts, two starts can be handed the same
-// run again, so each is checked here. tests/runner/runner-start-codes.spec.ts
+// run again, so each is checked here. tests/runner/api/runner-start-codes.spec.ts
 // proves the behaviour with 13 starts at once.
 //
 // GitHub allows at most 25 inputs on a workflow_dispatch form (10 until

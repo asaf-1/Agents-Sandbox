@@ -4,7 +4,9 @@ import {
   expected,
   fact,
   test,
-} from "../../framework/fixtures/resultBlock";
+} from "../../../framework/fixtures/resultBlock";
+// The runner's API.
+import { RunnerApi } from "../../../framework/runner/RunnerApi";
 
 // A run that went red because GitHub's machine broke is not a test failure.
 // GitHub says "failure" for both, so the runner looks inside each failed run.
@@ -23,11 +25,13 @@ test("History, the Dashboard and Reports say the same thing about every run", as
     "every finished run has one outcome on all three; a broken pipeline is never 'failed'",
   );
 
+  const api = new RunnerApi(request);
+
   // All three at once, the way a page opening asks for them.
   const [list, dashboard, report] = await Promise.all([
-    request.get("/api/runs?limit=50").then((answer) => answer.json()),
-    request.get("/api/dashboard").then((answer) => answer.json()),
-    request.get("/api/reports?window=14d").then((answer) => answer.json()),
+    api.listRuns({ query: "?limit=50" }).then((answer) => answer.json()),
+    api.getDashboard().then((answer) => answer.json()),
+    api.getReport({ query: "?window=14d" }).then((answer) => answer.json()),
   ]);
   const listed = new Map<number, Run>(
     (list.runs as Run[]).map((run) => [run.id, run]),

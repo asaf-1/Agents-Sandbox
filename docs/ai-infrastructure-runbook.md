@@ -319,7 +319,9 @@ mixed: senior leader -> ordered pods -> governance closeout
 
 ```powershell
 npm.cmd run format:check
+npm.cmd run test:smoke
 npm.cmd run test:sanity
+npm.cmd run test:backend
 npm.cmd run test:contract
 npm.cmd run test:canary
 npm.cmd run test:e2e

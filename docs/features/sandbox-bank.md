@@ -7,7 +7,7 @@
 </p>
 
 Sandbox Bank is a full-stack banking and crypto-exchange application for test engineers, with
-simulated funds, persistent accounts and 59 seeded defects. Run it locally with `npm start` and
+simulated funds, persistent accounts and 60 seeded defects. Run it locally with `npm start` and
 open `/app`, or use the [live instance](https://agents-playground-app.onrender.com/app).
 
 ```mermaid
@@ -187,7 +187,7 @@ Related documentation: [database schema](../database.md) ·
   would raise. One is marked HEAL: nothing is broken for a person, and it is
   the test that should adapt. Distinguishing the two is a core skill in test maintenance.
 - **Progress page.** `/app/practice/progress`, under the guide in the menu,
-  lists all 59 seeded defects as a checklist, one thin line each: a round
+  lists all 60 seeded defects as a checklist, one thin line each: a round
   tick, the title with its kind and verdict, and an On/Off switch. Press a
   line to open it: where to go, what to try, and a reveal you open when you
   want to check yourself. A dot per fault at the top turns green as you tick
@@ -195,7 +195,7 @@ Related documentation: [database schema](../database.md) ·
   what you found, what is on, or all. Its own instructions name every control
   on it.
 - **Selective activation.** Turn on a single fault, or a whole level,
-  instead of all 59 (13 Easy, 22 Medium, 24 Hard). Each is marked Easy (you
+  instead of all 60 (14 Easy, 22 Medium, 24 Hard). Each is marked Easy (you
   see it in the browser), Medium
   (it takes care: two places, timing, a second account, the raw answer) or
   Hard (only with requests you send yourself, or two at the same instant).

@@ -234,7 +234,7 @@ function count(n, word) {
 }
 
 // A spec file's heading, with its full path so no two are alike:
-// "File: `tests/e2e/app/react-bank-locale.spec.ts`".
+// "File: `tests/e2e/functional/positive/react-bank-locale.spec.ts`".
 function fileHeading(file) {
   return `File: \`${file}\``;
 }

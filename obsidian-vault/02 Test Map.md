@@ -2,28 +2,38 @@
 
 ## Test Folder Contract
 
-- `tests/e2e/sanity/`
-  - fastest smoke coverage for the three core pages
-- `tests/e2e/functional/positive/`
-  - healthy end-to-end product behavior
-- `tests/e2e/functional/negative/`
-  - intentionally broken inputs and failure-state validation
-- `tests/e2e/non-functional/`
-  - local quality gates such as latency, responsive behavior, and render quality
-- `tests/e2e/contracts/`
-  - response-shape governance for the core API
+One folder per type since 2027-01-01 (before, most of them sat together in one mixed folder). Counts are of that day:
+
+- `tests/backend/api/` (318 tests, 47 files)
+  - the bank's API: REST, GraphQL, health, and the OpenAPI contract; no browser
+- `tests/e2e/smoke/` (47)
+  - one test per screen: it renders, every part is in place, and nothing fails in the page, the console or the network; nothing is pressed
+- `tests/e2e/sanity/` (71)
+  - one test per screen: its buttons, drop-downs, dialogs and links are pressed and each does what it says; the bank canary is here
+- `tests/e2e/functional/positive/` (215)
+  - journeys and features that succeed
+- `tests/e2e/functional/negative/` (109)
+  - refusals, wrong input, outages, and the planted bugs; each planted-bug spec arms one flag per `runKey` (see `docs/react-surface-defects.md`)
+- `tests/e2e/non-functional/` (9)
+  - accessibility, latency, phone size, and render quality
+- `tests/e2e/infra/` (155)
+  - the repository's own checks; they read files and start no browser
 - `tests/e2e/scenarios/`
   - recovery, diagnosis, validation, and self-healing stories that demonstrate agent behavior
 - `tests/e2e/generated/`
   - specs produced by the `playwright-test-generator` agent off the seed; one generated spec per plan item
-- `tests/e2e/app/`
-  - the React `/app` surface: shell/routing, Orders/Users/Products/Account flows, axe accessibility, and OpenAPI schema contract tests (ajv); each defect spec arms one flag per `runKey` (see `docs/react-surface-defects.md`)
 
-The phone app's tests live in `tests/mobile/` (since 2026-12-13): Appium with WebdriverIO and Mocha, not Playwright, so `npm test` never loads them. Their helpers and screen objects are in `framework/mobile/`; they run on an Android emulator on the PC with `npm run test:mobile` (37 tests in 20 files since 2026-12-21: the keyboard on all 13 forms (`keyboard.spec.ts`, 3), sign-in, sign-up, a new customer's whole way and every mistake in the form (`new-user.spec.ts`), the five planted bugs about signing up and existing users (`signup-bugs.spec.ts`), Home, history scroll, transfer and keyboard, cards, the back button, rotation, background and reopen, no network, links, permissions, a planted bug, screen readers, a coin buy, scrolling that must not refresh (`refresh.spec.ts`), and an app too old for the bank, `app-version.spec.ts`, which starts a second bank of its own with `BANK_OLDEST_APP_VERSION`), each run on a bank of its own and each test on a cleared app, and never on the PR gate. Three more are in Python (`tests/mobile/test_phone.py`, Appium's Python client with pytest, `config/pytest-mobile.ini`), run with `npm run test:mobile:py`. The gate reads files only: `tests/e2e/infra/mobile-app.spec.ts` (6 for the bank app, two of them since 2026-12-20: only the live build has the live address, and no test or workflow touches a live app; the fourth since 2026-12-15: the app's version in `mobile/app.json` is one its bank serves and every call sends it) and a phone rule in `result-block.spec.ts`. The bank's side of the versions is `tests/e2e/app/api-bank-app-version.spec.ts` (5: status names `oldestAppVersion`, no header and the oldest or a newer version are served, an older one gets 426 `APP_TOO_OLD`, status and health still answer it, a bad header gets 400). Since 2026-12-25 `scripts/mobile/test.js` keeps the emulator's Play Store off while either app's tests run (its background update of Android's WebView closes every app that uses it, in the middle of a test), and `bringAppBack` waits until the app itself is on the screen.
+How every test is built, and the checks that hold it:
+
+- **Page objects:** one per screen, shared by every test of that screen (`framework/pom/`). A test never looks up an element by itself; `tests/e2e/infra/screen-tests.spec.ts` checks it, and that every screen has a smoke and a sanity test.
+- **API calls:** through `framework/api` (`new BankApi(request)`); `tests/e2e/infra/bank-api.spec.ts` checks that it matches `bank/openapi.json` and that no test writes an address by hand.
+- **Left on purpose:** `functional-negative.spec.ts` looks for the Refresh button by its words, for the healer; the AI agents' scenarios look for parts that are not there, because healing them is the test.
+
+The phone app's tests live in `tests/mobile/` (since 2026-12-13): Appium with WebdriverIO and Mocha, not Playwright, so `npm test` never loads them. Their helpers and screen objects are in `framework/mobile/`; they run on an Android emulator on the PC with `npm run test:mobile` (37 tests in 20 files since 2026-12-21: the keyboard on all 13 forms (`keyboard.spec.ts`, 3), sign-in, sign-up, a new customer's whole way and every mistake in the form (`new-user.spec.ts`), the five planted bugs about signing up and existing users (`signup-bugs.spec.ts`), Home, history scroll, transfer and keyboard, cards, the back button, rotation, background and reopen, no network, links, permissions, a planted bug, screen readers, a coin buy, scrolling that must not refresh (`refresh.spec.ts`), and an app too old for the bank, `app-version.spec.ts`, which starts a second bank of its own with `BANK_OLDEST_APP_VERSION`), each run on a bank of its own and each test on a cleared app, and never on the PR gate. Three more are in Python (`tests/mobile/test_phone.py`, Appium's Python client with pytest, `config/pytest-mobile.ini`), run with `npm run test:mobile:py`. The gate reads files only: `tests/e2e/infra/mobile-app.spec.ts` (6 for the bank app, two of them since 2026-12-20: only the live build has the live address, and no test or workflow touches a live app; the fourth since 2026-12-15: the app's version in `mobile/app.json` is one its bank serves and every call sends it) and a phone rule in `result-block.spec.ts`. The bank's side of the versions is `tests/backend/api/api-bank-app-version.spec.ts` (5: status names `oldestAppVersion`, no header and the oldest or a newer version are served, an older one gets 426 `APP_TOO_OLD`, status and health still answer it, a bad header gets 400). Since 2026-12-25 `scripts/mobile/test.js` keeps the emulator's Play Store off while either app's tests run (its background update of Android's WebView closes every app that uses it, in the middle of a test), and `bringAppBack` waits until the app itself is on the screen.
 
 The test runner's phone app (`mobile-runner/`, since 2026-12-20) has 38 Appium tests in 18 files under `tests/mobile-runner/`, run with `npm run test:mobile:runner` (about 15 minutes on the PC, never on the PR gate): the keyboard on every typing screen (3, `keyboard.spec.ts`), a runner that is still waking up (1, `waking-up.spec.ts`), sign-in (4), sign-up (3), a new person's whole way and every mistake in the form (2, `new-user.spec.ts`), an account that lasts through a restart and works on the website too (1, `kept-accounts.spec.ts`), starting a run that passes and one that fails (2), cancel (1), the console output (2), Users for an administrator only (2), the back button on every screen (4), rotation (2), background and reopen (2), no connection (2), search (2), the six tabs' size (1), an app too old for the runner, on opening and while signed in (2, `app-version.spec.ts`, each on a runner with `TR_OLDEST_APP_VERSION`), and a scroll that never refreshes while a pull does (2, all 8 screens that load something). Each test starts its own runner in stub mode (`framework/mobile/runnerServer.ts`) and its own users; a relay (`relay.ts`) stands between the phone and that runner to count the app's calls and to cut the line. The runner's side of the versions is `tests/runner/runner-app-version.spec.ts` (5). The gate reads files only: 4 checks in `tests/e2e/infra/mobile-app.spec.ts` (the runner page's menu against the app's screens, the app's calls against the routes in `test-runner/server.js`, the ignore files and the one address, the app's version against the oldest the runner serves) and the phone rule in `result-block.spec.ts`.
 
-Signing up has the same whole way tested in all four products: the bank's website (`tests/e2e/app/react-bank-new-user-flow.spec.ts`, UI only), its app (`tests/mobile/new-user.spec.ts`), the test runner's website (`tests/runner/runner-new-user.spec.ts`) and its app (`tests/mobile-runner/new-user.spec.ts`). Accounts kept in a database are `tests/runner/runner-accounts-database.spec.ts` (13): real runners that stop and start on a real Postgres inside the test (`framework/helpers/pgliteServer.ts`), never Neon. The runner's own suite is 93 (`npm run test:runner`).
+Signing up has the same whole way tested in all four products: the bank's website (`tests/e2e/functional/positive/react-bank-new-user-flow.spec.ts`, UI only), its app (`tests/mobile/new-user.spec.ts`), the test runner's website (`tests/runner/runner-new-user.spec.ts`) and its app (`tests/mobile-runner/new-user.spec.ts`). Accounts kept in a database are `tests/runner/runner-accounts-database.spec.ts` (13): real runners that stop and start on a real Postgres inside the test (`framework/helpers/pgliteServer.ts`), never Neon. The runner's own suite is 93 (`npm run test:runner`).
 
 Component/unit tests for the React surface live under `web/src/**/*.test.tsx` (Vitest + Testing Library + MSW); run with `npm run test:unit`. Opt-in visual snapshots live in `tests/visual/` (`npm run test:visual`, separate config, excluded from the gated suite): the Orders page against its saved picture in `visual.spec.ts-snapshots/` (`win32` for the PC, `linux` for GitHub), with the moving price strip covered.
 
@@ -69,14 +79,16 @@ These are asserted by tests; visual changes must preserve them (see [[Tasks/010 
 - Full regression: `npm run test:e2e`
 - NPM alias: `npm test`
 - Regression alias: `npm run test:regression`
-- Sanity smoke: `npm run test:sanity`
+- Smoke, every screen: `npm run test:smoke`
+- Sanity, every screen: `npm run test:sanity`
+- All the API tests: `npm run test:backend`
 - Bank canary (both canaries run it after a merge): `npm run test:canary`
 - Load tests (k6, never a deployed site): `npm run k6:baseline`, `k6:load`, `k6:stress`, `k6:spike`, `k6:soak`, `k6:breakpoint` (`tests/k6/`, run by `scripts/k6/run.js`); on GitHub only from the test runner's Performance (k6) suites, by hand
 - Phone app (Appium, an Android emulator, this PC only): `npm run test:mobile`, or `npm run test:mobile:headed` to watch the emulator; one file with `npm run test:mobile -- --spec tests/mobile/<file>.spec.ts`; the Python ones with `npm run test:mobile:py`
 - Test Runner app (same emulator): `npm run test:mobile:runner`, or `npm run test:mobile:runner:headed`; one file with `npm run test:mobile:runner -- --spec tests/mobile-runner/<file>.spec.ts`
 - Functional positive: `npm run test:functional:positive`
 - Functional negative: `npm run test:functional:negative`
-- Non-functional quality: `npm run test:nonfunctional`
+- Non-functional quality, accessibility included: `npm run test:nonfunctional`
 - API contract governance: `npm run test:contract`
 - UI healing scenario: `npm run test:ui-heal`
 - Flaky network recovery scenario: `npm run test:flaky`
@@ -123,7 +135,7 @@ These are asserted by tests; visual changes must preserve them (see [[Tasks/010 
 
 ### API Contract Governance
 
-- `tests/e2e/contracts/api-contract-governance.spec.ts`
+- `tests/backend/api/api-contract-governance.spec.ts`
 - Covers the contract of the bank's health checks, `orders`, a new back-office user, `products` and one product, and the bank's validation error (since 2026-11-20; it covered the original demo site's API before)
 - Use it to show 2026-style contract governance and schema drift protection
 - Success looks like response shapes matching the expected contract on both positive and negative API cases
@@ -211,7 +223,7 @@ When a new UI-heavy page is added, extend the fixture model instead of scatterin
 - Scenario artifacts are written to `.artifacts/scenarios/<scenario>/`
 - Test run output is written to `.artifacts/test-results`
 - HTML reports are written to `.artifacts/playwright-report`
-- The current full suite count is `864` tests across the `setup`, `authenticated`, and `default` projects (862 passed / 2 skipped); the skips are the live OpenAI smoke (unless `RUN_LIVE_OPENAI_AGENT_TEST=true` and `OPENAI_API_KEY` are set) and the `test.fixme()` stale-CTA healer demo in `tests/e2e/generated/`
+- The current full suite count is `975` tests across the `setup`, `authenticated`, and `default` projects (973 passed / 2 skipped); the skips are the live OpenAI smoke (unless `RUN_LIVE_OPENAI_AGENT_TEST=true` and `OPENAI_API_KEY` are set) and the `test.fixme()` stale-CTA healer demo in `tests/e2e/generated/`
 - Auth storageState is written to `.artifacts/auth/admin.json` by the `setup` project
 
 ## Exact Commands
@@ -222,7 +234,7 @@ When a new UI-heavy page is added, extend the fixture model instead of scatterin
 npm.cmd run test:e2e
 ```
 
-Use this for full regression. Success looks like 862 deterministic tests passing with 2 skipped by default (the live OpenAI smoke and the `tests/e2e/generated/` stale-CTA healer demo), and the HTML report under `.artifacts/playwright-report/`.
+Use this for full regression. Success looks like 973 deterministic tests passing with 2 skipped by default (the live OpenAI smoke and the `tests/e2e/generated/` stale-CTA healer demo), and the HTML report under `.artifacts/playwright-report/`.
 
 ### Run the category suites
 

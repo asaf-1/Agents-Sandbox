@@ -337,6 +337,17 @@ const BUGS = [
     reveal:
       "The decimal is multiplied as a float and then cut off, so 0.29 becomes 0.28999999. Binary floating point cannot hold most decimals exactly — the same reason 0.1 + 0.2 is 0.30000000000000004. The fix is to read the digits as text, which is what the correct path does.",
   },
+  {
+    flag: "bankWalletSilentRefusal",
+    value: true,
+    title: "The bank refuses a swap or a send, and the page says nothing",
+    where: "/app/wallet — send or swap",
+    kind: "Error handling",
+    verdict: "REPORT",
+    hint: "Swap far more coin than you hold, and look for the page to tell you why it didn't happen.",
+    reveal:
+      "The bank refuses correctly (409, There isn't enough to cover that) and no coin moves, but the page only shows messages that belong to a field and drops every other one, so the button seems to do nothing. A refusal the user never sees is a bug too: check what the page says, not only that the money is safe.",
+  },
 
   // --- Devices ------------------------------------------------------------
   {
@@ -748,6 +759,7 @@ const LEVELS = {
     "bankNotificationCount",
     "bankProfitSign",
     "bankCryptoFloat",
+    "bankWalletSilentRefusal",
     "insightsOpeningCounted",
     "insightsShareOfIncome",
     "bankSignupPasswordCut",

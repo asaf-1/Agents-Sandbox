@@ -803,8 +803,8 @@ function toSpawn(argv) {
 }
 
 // Whether a suite's spec filter picks this spec file. A filter is a file
-// ("tests/e2e/app/x.spec.ts"), a folder ("tests/e2e/sanity") or the start of
-// file names inside one folder ("tests/e2e/app/api-"): Playwright reads a file
+// ("tests/e2e/smoke/x.spec.ts"), a folder ("tests/e2e/sanity") or the start of
+// file names inside one folder ("tests/backend/api/api-"): Playwright reads a file
 // filter on its command line the same way, so the count shown and the tests
 // run agree. The runner app's stub (test-runner/src/github-stub.js) keeps a
 // copy of this rule, because that app ships on its own.

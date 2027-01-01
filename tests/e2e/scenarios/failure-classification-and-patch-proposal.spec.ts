@@ -15,6 +15,8 @@ import {
 /** Arms a planted bug for one runKey, and makes a runKey of the test's own. */
 import { armFlags } from "../../../framework/helpers/flags";
 import { uniqueRunKey } from "../../../framework/helpers/bank";
+// The bank's API, every call in one place.
+import { BankApi } from "../../../framework/api/BankApi";
 
 /**
  * The bank's broken product page (the test flag productRenderBroken) is
@@ -41,7 +43,9 @@ test("classifies UI render failures and API contract drift and produces determin
 
   try {
     await test.step("the broken product page: check, class, propose", async () => {
-      const catalogue = await (await request.get("/api/products")).json();
+      const catalogue = await (
+        await new BankApi(request).backOffice.getProducts()
+      ).json();
       await productPage.goto(catalogue.products[0].id, runKey);
       await expect(
         productPage.price,
@@ -81,8 +85,12 @@ test("classifies UI render failures and API contract drift and produces determin
     });
 
     await test.step("the products price drift: diagnose it", async () => {
-      const requestUrl = `/api/products?runKey=${encodeURIComponent(runKey)}`;
-      const response = await request.get(requestUrl);
+      const response = await new BankApi(request).backOffice.getProducts({
+        query: `?runKey=${encodeURIComponent(runKey)}`,
+      });
+      // The address that was asked, without the host, for the agent.
+      const { pathname, search } = new URL(response.url());
+      const requestUrl = `${pathname}${search}`;
       const diagnosis = await new ApiDiagnosisAgent().diagnose({
         requestUrl,
         responseHeaders: response.headers(),
@@ -107,8 +115,6 @@ test("classifies UI render failures and API contract drift and produces determin
       ).toContain("server.js");
     });
   } finally {
-    await request.delete(
-      `/api/test/flags?runKey=${encodeURIComponent(runKey)}`,
-    );
+    await new BankApi(request).testHooks.clearFlags(runKey);
   }
 });

@@ -5,11 +5,11 @@
 // Playwright's test and expect.
 import { expect, test as base } from "@playwright/test";
 // The page objects.
-import { AccountPage } from "../pom/AccountPage";
-import { HomePage } from "../pom/HomePage";
-import { OrdersPage } from "../pom/OrdersPage";
-import { ProductPage } from "../pom/ProductPage";
-import { UsersPage } from "../pom/UsersPage";
+import { AccountPage } from "../pom/you/AccountPage";
+import { HomePage } from "../pom/home/HomePage";
+import { OrdersPage } from "../pom/back-office/OrdersPage";
+import { ProductPage } from "../pom/shop/ProductPage";
+import { UsersPage } from "../pom/back-office/UsersPage";
 
 // The page-object fixtures and their types.
 type AppFixtures = {

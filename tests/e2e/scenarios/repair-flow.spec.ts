@@ -27,7 +27,7 @@ test("PatchPlanner blocks production environments and approves QA repairs", asyn
   const planner = new PatchPlanner();
   const baseProposal = {
     classification: "ui-missing-locator" as const,
-    likelyFileTargets: ["framework/pom/HomePage.ts"],
+    likelyFileTargets: ["framework/pom/home/HomePage.ts"],
     likelyFixArea: "UI locator contract",
     qaAutoMitigationEligible: true,
     recommendedPermanentFixDirection: "Update locator.",
@@ -102,7 +102,7 @@ test("PatchApplier writes patch artifact only when plan is permitted", async () 
       {
         action: "edit-file",
         description: "edit",
-        target: "framework/pom/HomePage.ts",
+        target: "framework/pom/home/HomePage.ts",
       },
     ],
     validationPlan: ["Run the full Playwright suite."],

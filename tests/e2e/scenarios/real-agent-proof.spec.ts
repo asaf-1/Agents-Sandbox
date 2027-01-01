@@ -23,6 +23,8 @@ import { ObsidianMemoryAgent } from "../../../framework/agents/obsidian/Obsidian
 /** Arms a planted bug for one runKey, and makes a runKey of the test's own. */
 import { armFlags } from "../../../framework/helpers/flags";
 import { uniqueRunKey } from "../../../framework/helpers/bank";
+/** The Orders page's page object, shared with the other tests. */
+import { OrdersPage } from "../../../framework/pom/back-office/OrdersPage";
 
 /**
  * The stale control every LLM test here starts from: /app/orders' Refresh
@@ -38,7 +40,7 @@ async function openRenamedRefresh(
 ) {
   await armFlags(page.request, runKey, { ordersRefreshLabel: "Reload" });
   await page.goto(`/app/orders?runKey=${encodeURIComponent(runKey)}`);
-  await page.getByTestId("orders-table").waitFor({ state: "visible" });
+  await new OrdersPage(page).table.waitFor({ state: "visible" });
 }
 
 /** A stand-in for the LLM: it answers with `decideWith` and records each call. */

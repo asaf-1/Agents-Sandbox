@@ -41,7 +41,7 @@ const INSIGHTS_DEPLOYMENT = "deployment/sandbox-insights";
 // regression in CI belongs in main-validation.yml.
 const FULL = process.argv.includes("--full");
 // Which npm suites run: the whole suite with --full, else the bank canary
-// (tests/e2e/canary/bank-canary.spec.ts).
+// (tests/e2e/sanity/bank-canary.spec.ts).
 const SUITES = FULL ? ["test:e2e"] : ["test:canary"];
 
 // Commands are passed as one string with shell: true, not as an argv array.

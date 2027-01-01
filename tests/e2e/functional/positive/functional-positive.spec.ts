@@ -13,6 +13,8 @@ import {
 } from "../../../../framework/fixtures/appTest";
 /** A back-office user the API accepts. */
 import { validBackOfficeUser } from "../../../../framework/data/scenarioPayloads";
+// The bank's API, every call in one place.
+import { BankApi } from "../../../../framework/api/BankApi";
 
 test("functional positive coverage validates the ready bank, a new back-office user, the orders, and a product page", async ({
   ordersPage,
@@ -23,16 +25,17 @@ test("functional positive coverage validates the ready bank, a new back-office u
   expected(
     "ready 200; POST /api/users 201 with the same name and role, as Active; 3 orders on /app/orders; the first product's page valid",
   );
+  const bankApi = new BankApi(request);
 
   await test.step("the bank is ready", async () => {
-    const ready = await request.get("/api/bank/health/ready");
+    const ready = await bankApi.health.getBankReady();
     expect(ready.status(), "the ready check answers 200").toBe(200);
   });
 
   await test.step("the back office adds a user", async () => {
     const user = validBackOfficeUser();
     fact("user", user.name);
-    const response = await request.post("/api/users", { data: user });
+    const response = await bankApi.backOffice.createUser({ data: user });
     expect(response.status(), "a new user is created").toBe(201);
     const body = await response.json();
     expect(body.user.name, "with the name sent").toBe(user.name);
@@ -47,7 +50,7 @@ test("functional positive coverage validates the ready bank, a new back-office u
   });
 
   await test.step("a product page passes the page checker", async () => {
-    const catalogue = await (await request.get("/api/products")).json();
+    const catalogue = await (await bankApi.backOffice.getProducts()).json();
     fact("product", catalogue.products[0].id);
     await productPage.goto(catalogue.products[0].id);
     const validation = await new PageValidationAgent(

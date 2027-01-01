@@ -108,7 +108,7 @@ refused. See the [UI-only and Python tests documentation](ui-only-and-python-tes
 
 ## Seeded defects
 
-Five of the bank's 59 seeded defects live in Insights, off for everyone and
+Five of the bank's 60 seeded defects live in Insights, off for everyone and
 armed per run key only, like the rest:
 
 | Bug                          | Level  | What goes wrong                                                   |
@@ -124,7 +124,7 @@ with each call; the service takes only its own three names, behind the secret.
 
 ## Test coverage
 
-- `tests/e2e/app/api-insights-service.spec.ts`: the service alone (every
+- `tests/backend/api/api-insights-service.spec.ts`: the service alone (every
   figure is the sum of the rows the test sent; the secret; the limits).
 - `api-bank-insights.spec.ts`: through the bank, including a service that
   hangs, drops the connection or fails, through a gate the test switches.

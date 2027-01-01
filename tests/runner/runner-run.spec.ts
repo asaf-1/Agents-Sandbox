@@ -138,7 +138,7 @@ test.describe("Starting a run", () => {
   // A failed run names each failed test with its file and its own error.
   test("names the tests that failed, in their own words", async ({ page }) => {
     expected(
-      "Failed, the Tests step bad; 2 failures, the first 'check 1' in tests/e2e/canary/ with Expected 200 / Received 500; counts say 2 failed",
+      "Failed, the Tests step bad; 2 failures, the first 'check 1' in tests/e2e/smoke/ with Expected 200 / Received 500; counts say 2 failed",
     );
     // A reason containing [stub:fail] makes the stub run fail. Its own suite,
     // never one another test in this file runs at the same time: a run page
@@ -155,7 +155,7 @@ test.describe("Starting a run", () => {
     await expect(page.getByTestId("run-view-failure")).toHaveCount(2);
     const first = page.getByTestId("run-view-failure").first();
     await expect(first).toContainText("check 1");
-    await expect(first).toContainText("tests/e2e/canary/");
+    await expect(first).toContainText("tests/e2e/smoke/");
     await expect(first).toContainText("Expected: 200");
     await expect(first).toContainText("Received: 500");
     await expect(page.getByTestId("run-view-counts")).toContainText("2");

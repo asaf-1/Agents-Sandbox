@@ -30,8 +30,10 @@ const OUTPUT = path.join(
   "src",
   "knowledge-base.json",
 );
-// Where the browser specs are.
-const E2E_ROOT = path.join(REPO_ROOT, "tests", "e2e");
+// Where the website's specs are: the API's, then the pages'.
+const SPEC_ROOTS = ["backend", "e2e"].map((folder) =>
+  path.join(REPO_ROOT, "tests", folder),
+);
 // The file's format version.
 const SCHEMA_VERSION = 1;
 
@@ -62,7 +64,7 @@ function relative(file) {
 function build() {
   // The planted bugs, and the text of every spec.
   const { BUGS } = require(path.join(REPO_ROOT, "bank", "practice.js"));
-  const specs = specFiles(E2E_ROOT).map((file) => ({
+  const specs = SPEC_ROOTS.flatMap(specFiles).map((file) => ({
     file: relative(file),
     text: fs.readFileSync(file, "utf8"),
   }));
@@ -89,7 +91,7 @@ function build() {
   return {
     schemaVersion: SCHEMA_VERSION,
     source:
-      "practice.js (BUGS) and the specs under tests/e2e that name each flag",
+      "practice.js (BUGS) and the specs under tests/backend and tests/e2e that name each flag",
     notes,
   };
 }

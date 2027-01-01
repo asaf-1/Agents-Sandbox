@@ -5,6 +5,8 @@
 // Playwright's page and route types, and the status check.
 import type { Page, Route } from "@playwright/test";
 import { expectStatus } from "./apiCheck";
+// The bank's API, every call in one place.
+import { BankApi } from "../api/BankApi";
 
 // What the server says about this visitor's practice mode.
 export type PracticeTruth = {
@@ -21,7 +23,7 @@ const PRACTICE = "**/api/practice";
 // Asks the server directly which faults are on for this visitor, and lists the
 // catalogue's flags in order, so a test never writes a flag into its file.
 export async function practiceTruth(page: Page): Promise<PracticeTruth> {
-  const response = await page.request.get("/api/practice");
+  const response = await new BankApi(page.request).practice.getPractice();
   await expectStatus(response, 200, "the server answers the practice state");
   const state = await response.json();
   return {
@@ -34,7 +36,7 @@ export async function practiceTruth(page: Page): Promise<PracticeTruth> {
 
 // Turns exactly these faults on for this visitor (every other one off).
 export async function armFaults(page: Page, flags: string[]): Promise<void> {
-  const response = await page.request.post("/api/practice", {
+  const response = await new BankApi(page.request).practice.setPractice({
     data: { flags },
   });
   await expectStatus(response, 200, "the server turns the faults on");

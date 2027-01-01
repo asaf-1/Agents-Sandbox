@@ -18,6 +18,8 @@ import {
 /** Arms a planted bug for one runKey, and makes a runKey of the test's own. */
 import { armFlags } from "../../../framework/helpers/flags";
 import { uniqueRunKey } from "../../../framework/helpers/bank";
+// The bank's API, every call in one place.
+import { BankApi } from "../../../framework/api/BankApi";
 
 /**
  * One checker, several contracts: the bank's home, Orders, Users, the
@@ -73,7 +75,9 @@ test("validates reusable page contracts across the bank's home, back office, acc
       expect(result.valid, result.explanation).toBe(true);
     });
 
-    const catalogue = await (await request.get("/api/products")).json();
+    const catalogue = await (
+      await new BankApi(request).backOffice.getProducts()
+    ).json();
     const productId: string = catalogue.products[0].id;
 
     await test.step("a product, as it is", async () => {
@@ -107,8 +111,6 @@ test("validates reusable page contracts across the bank's home, back office, acc
       }
     });
   } finally {
-    await request.delete(
-      `/api/test/flags?runKey=${encodeURIComponent(runKey)}`,
-    );
+    await new BankApi(request).testHooks.clearFlags(runKey);
   }
 });

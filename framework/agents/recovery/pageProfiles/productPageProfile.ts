@@ -1,5 +1,5 @@
 // A gear-shop product page's actions (/app/products/:id), for the healing page
-// object in pom/ProductPage.ts.
+// object in pom/shop/ProductPage.ts.
 
 // The shape of a page profile.
 import type { PageProfile } from "./types";

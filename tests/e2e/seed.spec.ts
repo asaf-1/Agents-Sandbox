@@ -8,13 +8,15 @@
 // Keep this side-effect-only: NO business assertions (they belong in tests).
 // (Until 2026-11-20 it warmed the original demo site, removed that day.)
 import { expected, test } from "../../framework/fixtures/resultBlock";
+// The bank's API, every call in one place.
+import { BankApi } from "../../framework/api/BankApi";
 
 test.describe("Seed", () => {
   test("seed", async ({ page }) => {
     expected("the bank's ready check 2xx, and /app loaded");
     // (1) Readiness probe: the bank answers and its database is up. A dead
     //     server fails here once, not as many noisy failures later.
-    const ready = await page.request.get("/api/bank/health/ready");
+    const ready = await new BankApi(page.request).health.getBankReady();
     if (!ready.ok()) {
       throw new Error(
         `Seed ready probe failed: ${ready.status()} ${await ready.text()}`,
@@ -31,8 +33,8 @@ test.describe("Seed", () => {
 });
 
 // Determinism cheat-sheet for tests generated off this seed:
-//   - Planted bugs are off until armed: POST /api/test/flags with a runKey
-//     of the test's own, then open the page with ?runKey=<it>. Never arm
+//   - Planted bugs are off until armed: armFlags() in framework/helpers/flags.ts
+//     with a runKey of the test's own, then open the page with ?runKey=<it>. Never arm
 //     "global": parallel tests would see it.
 //   - Money pages need a customer: sign one up with signUpCustomer() in
 //     framework/helpers/bank.ts; the demo accounts are read-only.

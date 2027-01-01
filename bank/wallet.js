@@ -319,7 +319,7 @@ async function send(
         kind: "money_received",
         title: `Received ${trading.formatAtoms(quantityAtoms)} ${coin.symbol}`,
         body: memo || "Sent to your wallet.",
-        link: "/app/wallet",
+        link: "/wallet",
       });
     }
 

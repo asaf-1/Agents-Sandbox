@@ -18,7 +18,7 @@ pipeline and the token are never exposed. An [Android client](test-runner-app.md
 flowchart LR
   colleague["Colleague<br/>user + password"] --> runner["Test runner app<br/>one token, server-side"]
   runner --> gha["GitHub Actions<br/>your pipeline"]
-  gha --> tests["326 flows / 863 tests"]
+  gha --> tests["507 flows / 974 tests"]
 ```
 
 <p align="center">
@@ -118,7 +118,7 @@ the longest period.
   `ui-missing-locator`, `permissions-or-rbac`…), read from the error message by
   ordered rules, and a line on where to look.
 - **Similar known problems (RAG, retrieval only).** For each failing test, the
-  three notes most likely to explain it, chosen from the 59 seeded defects (built
+  three notes most likely to explain it, chosen from the 60 seeded defects (built
   from `bank/practice.js` by `npm run knowledge:build`) and the failure kinds. The
   ranking is BM25, the classic search-engine formula, in plain JavaScript: no
   embeddings, no model, and nothing leaves the server. An eval in the runner's

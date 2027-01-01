@@ -204,7 +204,7 @@ boots and serves traffic. It is an early-warning signal, not a merge gate.
    and every migration ran. The answer names the commit under test
    (`APP_REVISION`).
 5. Runs the bank canary, `npm run test:canary -- --retries=0
---trace=retain-on-failure` (`tests/e2e/canary/bank-canary.spec.ts`): the
+--trace=retain-on-failure` (`tests/e2e/sanity/bank-canary.spec.ts`): the
    home page and Page not found, a sign-up through the form, one transfer
    with its receipt, the practice list, and the bank's answers against
    `bank/openapi.json`. Every browser step fails on a page error, a console

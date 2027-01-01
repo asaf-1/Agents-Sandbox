@@ -74,7 +74,7 @@ const AREAS: Area[] = [
     label: "Classic site",
     icon: "globe",
     tone: "infra",
-    test: /^(sanity|functional|contract|nonfunctional|generated|e2e):/,
+    test: /^(smoke|sanity|functional|contract|nonfunctional|generated|e2e):/,
   },
   {
     key: "agents",
@@ -233,7 +233,7 @@ const TYPES: Pick[] = [
   {
     key: "e2e",
     label: "E2E screens",
-    page: /^app:react-|^sanity:|^e2e:/,
+    page: /^app:react-|^(smoke|sanity):|^e2e:/,
     suites: ["group-e2e", "group-python-e2e"],
   },
   { key: "ui-only", label: "UI-only", tag: "ui-only" },
@@ -265,7 +265,7 @@ const TYPES: Pick[] = [
   {
     key: "smoke",
     label: "Smoke & sanity",
-    page: /^canary:|^sanity:/,
+    page: /^(canary|smoke|sanity):|-(smoke|sanity)( |$)/,
     suites: ["group-smoke", "group-sanity"],
   },
   { key: "infra", label: "Infra", page: /^infra:/, suites: ["group-infra"] },

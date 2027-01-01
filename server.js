@@ -228,6 +228,7 @@ const FLAG_DEFAULTS = {
   // Wallets (bank/wallet.js, /app/wallet).
   bankBadAddress: false,
   bankCryptoFloat: false,
+  bankWalletSilentRefusal: false,
   // The security pack (bank/accounts.js, /app/devices).
   bankEndOthersKeepsOne: false,
   // Scheduled payments (bank/schedule.js, /app/bank/bills).
@@ -316,6 +317,7 @@ const FLAG_CATALOG = {
   bankFeeHidden: { values: [true, false] },
   bankBadAddress: { values: [true, false] },
   bankCryptoFloat: { values: [true, false] },
+  bankWalletSilentRefusal: { values: [true, false] },
   bankEndOthersKeepsOne: { values: [true, false] },
   bankMonthlyRepeatOverflow: { values: [true, false] },
   bankCardLimitPerCharge: { values: [true, false] },

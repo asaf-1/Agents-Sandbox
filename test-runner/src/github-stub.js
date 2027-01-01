@@ -280,14 +280,14 @@ const BUILT_IN_CATALOG = {
       kind: "spec",
       name: "app:react-orders",
       description:
-        "7 checks in tests/e2e/app/react-orders.spec.ts; under a minute",
+        "7 checks in tests/e2e/functional/negative/react-orders.spec.ts; under a minute",
       summary:
         "The orders screen of the React app: list, filters and the refresh button.",
       area: "app",
       runner: "playwright",
-      specs: ["tests/e2e/app/react-orders.spec.ts"],
+      specs: ["tests/e2e/functional/negative/react-orders.spec.ts"],
       grep: null,
-      path: "tests/e2e/app/react-orders.spec.ts",
+      path: "tests/e2e/functional/negative/react-orders.spec.ts",
       testCount: 7,
       maxShards: 1,
       needsApp: true,
@@ -301,9 +301,9 @@ const BUILT_IN_CATALOG = {
       title: "Orders page",
       area: "app",
       runner: "playwright",
-      specs: ["tests/e2e/app/react-orders.spec.ts"],
+      specs: ["tests/e2e/functional/negative/react-orders.spec.ts"],
       grep: "Orders page",
-      path: "tests/e2e/app/react-orders.spec.ts",
+      path: "tests/e2e/functional/negative/react-orders.spec.ts",
       testCount: 5,
       maxShards: 1,
       needsApp: true,
@@ -469,7 +469,7 @@ function filesOf(flow) {
 }
 
 // Whether a suite's spec filter picks this file: a file, a folder, or the
-// start of file names in one folder ("tests/e2e/app/api-"). A copy of
+// start of file names in one folder ("tests/backend/api/api-"). A copy of
 // scripts/test-runner/catalog.js specFilterPicks, because this app ships on
 // its own; tests/e2e/infra/runner-suites.spec.ts checks the two agree.
 function specFilterPicks(filter, specPath) {

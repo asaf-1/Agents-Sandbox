@@ -202,14 +202,15 @@ The top-level report schema did not change:
 
 ## Test Layout
 
-- `tests/e2e/sanity/`
+- `tests/backend/api/` (the API, no browser)
+- `tests/e2e/smoke/` and `tests/e2e/sanity/` (one test each for every screen)
 - `tests/e2e/functional/positive/`
 - `tests/e2e/functional/negative/`
 - `tests/e2e/non-functional/`
-- `tests/e2e/contracts/`
+- `tests/e2e/infra/` (the repository's own checks)
 - `tests/e2e/scenarios/`
 
-The full suite currently contains `864` tests (43 of them UI-only, `npm run test:ui-only`; the 15-test Python suite runs apart, `npm run test:py`). Default local regression passes `862` and skips `2` (the live OpenAI smoke and the healer demo) unless explicitly enabled. The auth + RBAC scenarios live under `tests/e2e/scenarios/` (`auth-session.spec.ts`, `rbac.spec.ts`).
+The full suite currently contains `975` tests (57 of them UI-only, `npm run test:ui-only`; the 15-test Python suite runs apart, `npm run test:py`). Default local regression passes `973` and skips `2` (the live OpenAI smoke and the healer demo) unless explicitly enabled. The auth + RBAC scenarios live under `tests/e2e/scenarios/` (`auth-session.spec.ts`, `rbac.spec.ts`).
 
 ## What Each Scenario Does
 
@@ -307,7 +308,7 @@ Browse to `http://127.0.0.1:4173` (it opens the bank at `/app`).
 npm.cmd run test:e2e
 ```
 
-Success looks like `862` passing and `2` skipped out of `864` tests.
+Success looks like `973` passing and `2` skipped out of `975` tests.
 
 ### Run category suites
 

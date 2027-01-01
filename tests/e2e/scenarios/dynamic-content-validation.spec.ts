@@ -16,6 +16,8 @@ import {
 /** Arms a planted bug for one runKey, and makes a runKey of the test's own. */
 import { armFlags } from "../../../framework/helpers/flags";
 import { uniqueRunKey } from "../../../framework/helpers/bank";
+// The bank's API, every call in one place.
+import { BankApi } from "../../../framework/api/BankApi";
 
 /**
  * A gear-shop product page passes the checker as it is, and fails it in the
@@ -37,7 +39,9 @@ test("validates both valid and broken dynamic product states", async ({
   const report = createScenarioReport(scenario);
   const validationAgent = new PageValidationAgent(page);
   const runKey = uniqueRunKey(scenario);
-  const catalogue = await (await request.get("/api/products")).json();
+  const catalogue = await (
+    await new BankApi(request).backOffice.getProducts()
+  ).json();
   const productId: string = catalogue.products[0].id;
   fact("product", productId);
   let scenarioError: unknown;
@@ -107,9 +111,7 @@ test("validates both valid and broken dynamic product states", async ({
       report,
       scenario,
     });
-    await request.delete(
-      `/api/test/flags?runKey=${encodeURIComponent(runKey)}`,
-    );
+    await new BankApi(request).testHooks.clearFlags(runKey);
   }
   fact("report", report.finalStatus);
 

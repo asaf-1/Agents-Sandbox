@@ -6,9 +6,9 @@
       "name": "smoke",
       "label": "Smoke Test",
       "category": "functional",
-      "description": "the bank canary: the new version is alive and its main path works; seconds",
+      "description": "every screen of the bank renders with each part in its place; under a minute",
       "runner": "playwright",
-      "specs": ["tests/e2e/canary"],
+      "specs": ["tests/e2e/smoke"],
       "maxShards": 1,
       "tags": ["fast", "smoke"]
     },
@@ -17,7 +17,7 @@
       "name": "sanity",
       "label": "Sanity Test",
       "category": "functional",
-      "description": "every sanity check of the site's pages; under a minute",
+      "description": "every screen's buttons, drop-downs and links work, and the bank canary; 1-2 minutes",
       "runner": "playwright",
       "specs": ["tests/e2e/sanity"],
       "maxShards": 1,
@@ -53,10 +53,9 @@
       "description": "every API test of the bank, its contract against openapi.json included; no browser",
       "runner": "playwright",
       "specs": [
-        "tests/e2e/app/api-",
-        "tests/e2e/app/bank-retry-safety.spec.ts",
-        "tests/e2e/app/bank-sandbox-name.spec.ts",
-        "tests/e2e/contracts"
+        "tests/backend/api/api-",
+        "tests/backend/api/bank-retry-safety.spec.ts",
+        "tests/backend/api/bank-sandbox-name.spec.ts"
       ],
       "maxShards": 4,
       "tags": ["api", "contract"]
@@ -81,7 +80,13 @@
       "category": "functional",
       "description": "every browser test of the bank's screens, as a customer and as staff",
       "runner": "playwright",
-      "specs": ["tests/e2e/app/react-"],
+      "specs": [
+        "tests/e2e/functional/positive/react-",
+        "tests/e2e/functional/negative/react-",
+        "tests/e2e/sanity/react-",
+        "tests/e2e/smoke/react-",
+        "tests/e2e/non-functional/react-"
+      ],
       "maxShards": 4,
       "tags": ["e2e", "ui"]
     },
@@ -106,19 +111,22 @@
       "description": "each planted fault fires only when it is switched on, and the site is correct when it is off",
       "runner": "playwright",
       "specs": [
-        "tests/e2e/app/bank-backoffice-bugs.spec.ts",
-        "tests/e2e/app/bank-card-bugs.spec.ts",
-        "tests/e2e/app/bank-data-bugs.spec.ts",
-        "tests/e2e/app/bank-insights-bugs.spec.ts",
-        "tests/e2e/app/bank-key-bugs.spec.ts",
-        "tests/e2e/app/bank-money-bugs.spec.ts",
-        "tests/e2e/app/bank-more-bugs.spec.ts",
-        "tests/e2e/app/bank-order-bugs.spec.ts",
-        "tests/e2e/app/bank-rules-bugs.spec.ts",
-        "tests/e2e/app/bank-schedule-bugs.spec.ts",
-        "tests/e2e/app/bank-security-bugs.spec.ts",
-        "tests/e2e/app/bank-shop-bugs.spec.ts",
-        "tests/e2e/app/bank-signup-bugs.spec.ts"
+        "tests/backend/api/bank-backoffice-bugs.spec.ts",
+        "tests/backend/api/bank-card-bugs.spec.ts",
+        "tests/backend/api/bank-data-bugs.spec.ts",
+        "tests/e2e/functional/negative/bank-insights-bugs.spec.ts",
+        "tests/backend/api/bank-key-bugs.spec.ts",
+        "tests/e2e/functional/negative/bank-money-bugs.spec.ts",
+        "tests/backend/api/bank-more-bugs.spec.ts",
+        "tests/backend/api/bank-order-bugs.spec.ts",
+        "tests/backend/api/bank-rules-bugs.spec.ts",
+        "tests/backend/api/bank-schedule-bugs.spec.ts",
+        "tests/backend/api/bank-security-bugs.spec.ts",
+        "tests/backend/api/bank-shop-bugs.spec.ts",
+        "tests/e2e/functional/negative/bank-signup-bugs.spec.ts",
+        "tests/backend/api/bank-insights-bugs-api.spec.ts",
+        "tests/backend/api/bank-money-bugs-api.spec.ts",
+        "tests/backend/api/bank-signup-bugs-api.spec.ts"
       ],
       "maxShards": 2,
       "tags": ["defects"]

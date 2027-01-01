@@ -1,5 +1,5 @@
 // The bank home page's actions (/app), for the healing page object in
-// pom/HomePage.ts.
+// pom/home/HomePage.ts.
 
 // The shape of a page profile.
 import type { PageProfile } from "./types";

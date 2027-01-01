@@ -1,5 +1,5 @@
 // The back office's Users page actions (/app/users), for the healing page
-// object in pom/UsersPage.ts.
+// object in pom/back-office/UsersPage.ts.
 
 // The shape of a page profile.
 import type { PageProfile } from "./types";

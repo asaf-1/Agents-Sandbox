@@ -38,6 +38,7 @@ const {
 // Where the browser specs, the visual specs, the unit tests and the Python
 // tests live.
 const E2E_ROOT = "tests/e2e";
+const BACKEND_ROOT = "tests/backend";
 const VISUAL_ROOT = "tests/visual";
 const UNIT_GLOB_ROOT = path.join("web", "src");
 const PYTHON_ROOT = "tests/python";
@@ -610,9 +611,29 @@ function specSummary(specPath) {
   return text ? firstSentence(text) : "";
 }
 
+// Since 2027-01-01 the bank's test files sit in folders by kind (smoke, sanity,
+// positive, negative, the API). Their flow ids, names and area stay what they
+// were while they shared tests/e2e/app: the run history, bookmarks and the
+// headings of the runner's page and phone app know them by those.
+const BANK_FILE =
+  /^tests\/(?:backend\/api|e2e\/(?:smoke|sanity|non-functional|functional\/(?:positive|negative)))\/((?:api|react|bank)-[^/]+)$/;
+
+// The path a spec is known by: its old one for the bank's files, else its own.
+function knownPath(specPath) {
+  const file = toPosix(specPath);
+  if (file === "tests/e2e/sanity/bank-canary.spec.ts") {
+    return "tests/e2e/canary/bank-canary.spec.ts";
+  }
+  if (file === "tests/backend/api/api-contract-governance.spec.ts") {
+    return "tests/e2e/contracts/api-contract-governance.spec.ts";
+  }
+  const bankFile = file.match(BANK_FILE);
+  return bankFile ? `tests/e2e/app/${bankFile[1]}` : file;
+}
+
 // Top directory under tests/e2e, used to group the runner list into sections.
 function resolveArea(specPath, root) {
-  const relative = toPosix(specPath).replace(`${root}/`, "");
+  const relative = knownPath(specPath).replace(`${root}/`, "");
   const segments = relative.split("/");
   return segments.length > 1 ? segments[0] : "root";
 }
@@ -620,7 +641,7 @@ function resolveArea(specPath, root) {
 // Flow ids read better without the redundant tests/e2e prefix that every spec
 // shares: tests/e2e/app/react-orders.spec.ts becomes spec-app-react-orders.
 function idSource(specPath) {
-  return toPosix(specPath)
+  return knownPath(specPath)
     .replace(/^tests\/e2e\//, "")
     .replace(/^tests\//, "")
     .replace(/\.spec\.ts$/, "");
@@ -1045,7 +1066,9 @@ function buildCatalog({ offline = false } = {}) {
         root: E2E_ROOT,
         runner: "playwright",
       })
-    : discoverFromFiles({ root: E2E_ROOT, runner: "playwright" });
+    : [BACKEND_ROOT, E2E_ROOT].flatMap((root) =>
+        discoverFromFiles({ root, runner: "playwright" }),
+      );
 
   // The visual spec files, the same way.
   const visualFiles = visualListing

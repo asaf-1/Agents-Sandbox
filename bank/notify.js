@@ -28,7 +28,9 @@ function toNotification(row) {
     kind: row.kind,
     title: row.title,
     body: row.body,
-    link: row.link,
+    // Notifications about coins were saved with "/app" in front until
+    // 2027-01-01, which opened Page not found.
+    link: row.link.replace(/^\/app(?=\/)/, ""),
     amountCents: row.amount_cents === null ? null : Number(row.amount_cents),
     read: row.read_at !== null,
     createdAt: new Date(row.created_at).toISOString(),

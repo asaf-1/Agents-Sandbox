@@ -241,7 +241,7 @@
       label: "Classic site",
       icon: "globe",
       tone: "infra",
-      test: /^(sanity|functional|contract|nonfunctional|generated|e2e):/,
+      test: /^(smoke|sanity|functional|contract|nonfunctional|generated|e2e):/,
     },
     {
       key: "agents",
@@ -271,7 +271,7 @@
     {
       key: "e2e",
       label: "E2E screens",
-      page: /^app:react-|^sanity:|^e2e:/,
+      page: /^app:react-|^(smoke|sanity):|^e2e:/,
       suites: ["group-e2e", "group-python-e2e"],
     },
     // From the tests' own @ui-only tag, which discovery copies into the
@@ -305,7 +305,7 @@
     {
       key: "smoke",
       label: "Smoke & sanity",
-      page: /^canary:|^sanity:/,
+      page: /^(canary|smoke|sanity):|-(smoke|sanity)( |$)/,
       suites: ["group-smoke", "group-sanity"],
     },
     {

@@ -40,7 +40,7 @@ const PARTS = [
   {
     key: "classic-site",
     label: "Classic site",
-    test: /^(sanity|functional|contract|nonfunctional|generated|e2e):/,
+    test: /^(smoke|sanity|functional|contract|nonfunctional|generated|e2e):/,
     memory: "2Gi",
   },
   {

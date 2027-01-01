@@ -108,7 +108,10 @@ function evalCases() {
       );
 
   // Each test titled "<flag>: <sentence>" whose flag is a planted bug is a case.
-  for (const file of walk(path.join(ROOT, "tests", "e2e"))) {
+  const folders = ["backend", "e2e"].map((name) =>
+    path.join(ROOT, "tests", name),
+  );
+  for (const file of folders.flatMap(walk)) {
     const text = fs.readFileSync(file, "utf8");
     for (const match of text.matchAll(
       /test\(\s*["'`]([A-Za-z]+): ([^"'`]+)["'`]/g,
@@ -176,7 +179,7 @@ test.describe("Similar known problems (retrieval, BM25)", () => {
     expected("the first hit is category:ui-missing-locator");
     const hits = similarProblems({
       title: "Cards › check 2",
-      file: "tests/e2e/app/react-bank-cards.spec.ts",
+      file: "tests/e2e/functional/positive/react-bank-cards.spec.ts",
       message:
         "locator.click: Timeout 5000ms exceeded.\nCall log:\n  - waiting for getByTestId('card-freeze')",
     });
@@ -252,7 +255,7 @@ test.describe("Report building", () => {
     });
     const failure = {
       title: "Cards › check 1",
-      file: "tests/e2e/app/api-bank-cards.spec.ts",
+      file: "tests/backend/api/api-bank-cards.spec.ts",
       line: 17,
       message: "Expected: 200\nReceived: 500",
     };

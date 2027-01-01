@@ -16,6 +16,8 @@ import {
 /** Arms a planted bug for one runKey, and makes a runKey of the test's own. */
 import { armFlags } from "../../../framework/helpers/flags";
 import { uniqueRunKey } from "../../../framework/helpers/bank";
+// The bank's API, every call in one place.
+import { BankApi } from "../../../framework/api/BankApi";
 
 /**
  * The bank's planted fault productSchemaDrift: GET /api/products sends each
@@ -38,13 +40,17 @@ test("diagnoses the products price type drift against the published schema", asy
   const report = createScenarioReport(scenario);
   const runKey = uniqueRunKey(scenario);
   await armFlags(request, runKey, { productSchemaDrift: true });
-  const requestUrl = `/api/products?runKey=${encodeURIComponent(runKey)}`;
   let scenarioError: unknown;
 
   try {
     // The page the answer feeds, for the report's screenshot, then the call.
     await page.goto(`/app/products?runKey=${encodeURIComponent(runKey)}`);
-    const response = await request.get(requestUrl);
+    const response = await new BankApi(request).backOffice.getProducts({
+      query: `?runKey=${encodeURIComponent(runKey)}`,
+    });
+    // The address that was asked, without the host, for the agent.
+    const { pathname, search } = new URL(response.url());
+    const requestUrl = `${pathname}${search}`;
 
     report.initialFailure =
       "GET /api/products answered every price as text, which its published ProductsResponse schema does not allow.";
@@ -103,9 +109,7 @@ test("diagnoses the products price type drift against the published schema", asy
       report,
       scenario,
     });
-    await request.delete(
-      `/api/test/flags?runKey=${encodeURIComponent(runKey)}`,
-    );
+    await new BankApi(request).testHooks.clearFlags(runKey);
   }
   fact("report", report.finalStatus);
 

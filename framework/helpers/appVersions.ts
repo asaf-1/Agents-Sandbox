@@ -1,6 +1,6 @@
 // Versions like 1.2.3, for the tests of the two phone apps: the bank and the
 // test runner each refuse an app older than they serve
-// (tests/e2e/app/api-bank-app-version.spec.ts, tests/runner/runner-app-version.spec.ts).
+// (tests/backend/api/api-bank-app-version.spec.ts, tests/runner/runner-app-version.spec.ts).
 // The oldest version is always read from the server, never written in a test.
 
 // A version just older than this one (1.0.0 → 0.999.999, 2.3.0 → 2.2.999).

@@ -2,6 +2,8 @@
 import type { APIRequestContext } from "@playwright/test";
 // Adds a line to the running test's [RESULT] block.
 import { fact } from "../fixtures/resultBlock";
+// The bank's API, every call in one place.
+import { BankApi } from "../api/BankApi";
 
 // Arms drift flags for a single runKey via the existing per-runKey flag store.
 // Each test uses a unique runKey so armed drift never leaks across tests.
@@ -13,7 +15,7 @@ export async function armFlags(
   // The block shows which flags were armed, and for which runKey.
   fact("runKey", runKey);
   fact("flags", flags);
-  const response = await request.post("/api/test/flags", {
+  const response = await new BankApi(request).testHooks.armFlags({
     data: { runKey, flags },
   });
   // A refusal stops the test here, with the server's answer.

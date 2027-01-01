@@ -7,7 +7,8 @@
 // The password every new test customer gets.
 export const PASSWORD = "practice123";
 
-// Counts the emails made by this worker, so two in the same millisecond differ.
+// Counts the emails and run keys made by this worker, so two in the same
+// millisecond differ.
 let counter = 0;
 
 // A new email nobody has used: the prefix, the time, the worker's process id,
@@ -18,7 +19,17 @@ export function uniqueEmail(prefix: string): string {
   return `${prefix}-${Date.now()}-${process.pid}-${counter}-${random}@example.test`;
 }
 
-// A unique runKey for arming planted bugs in one test only.
-export function uniqueRunKey(prefix: string): string {
-  return `${prefix}-${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+// A unique name for one test only: the runKey that arms its planted bugs, or the
+// Idempotency-Key of its payment. It starts with the flow under test, like
+// transfer-mycomeen-pfc-1: the flow, the time and the worker's process id (both
+// in base 36, so they stay short), and the counter. Two workers never share a
+// process id, and one worker never repeats a count.
+export function uniqueRunKey(flow: string): string {
+  counter += 1;
+  return `${flow}-${Date.now().toString(36)}-${process.pid.toString(36)}-${counter}`;
+}
+
+// A memo or a name no other test writes, so a test finds only its own rows.
+export function memoFor(what: string): string {
+  return `${what} ${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
